@@ -1,7 +1,7 @@
 {
-  "id": "com.example.my_mod",
-  "name": "My Mod",
-  "version": "1.0.0",
-  "author": "You",
-  "description": "An example Dusklight mod"
+  "id": "carco.carcos_music_mod",
+  "name": "Carco's Music Mod",
+  "version": "0.0.1",
+  "author": "Carco Games",
+  "description": "My music mod for Dusklight!"
 }
