@@ -34,6 +34,37 @@ struct GeneralAreaMusicEntries {
     MusicEntryConfigVars twilight;
     MusicEntryConfigVars twilightRealm;
     MusicEntryConfigVars shop;
+
+    std::vector<MusicEntryConfigVars*> getEntries() {
+        return {
+            &castleTown, &cave, &deathMountain, &faronWoods,
+            &gerudoDesert, &hiddenVillage, &hyruleFieldDay,
+            &hyruleFieldNight, &insideAHouse, &insideDeathMountain,
+            &kakarikoGraveyard, &kakarikoVillage, &kakarikoSanctuary,
+            &lakeHylia, &maloMart, &ordonRanch, &ordonVillage,
+            &twilight, &twilightRealm, &shop
+        };
+    }
+};
+
+struct DungeonMusicEntries {
+    MusicEntryConfigVars forestTemple;
+    MusicEntryConfigVars goronMines;
+    MusicEntryConfigVars lakebedTemple;
+    MusicEntryConfigVars arbitersGrounds;
+    MusicEntryConfigVars snowpeakRuins;
+    MusicEntryConfigVars templeOfTime;
+    MusicEntryConfigVars cityInTheSky;
+    MusicEntryConfigVars palaceOfTwilight;
+    MusicEntryConfigVars hyruleCastle;
+    
+    std::vector<MusicEntryConfigVars*> getEntries() {
+        return {
+            &forestTemple, &goronMines, &lakebedTemple,
+            &arbitersGrounds, &snowpeakRuins, &templeOfTime,
+            &cityInTheSky, &palaceOfTwilight, &hyruleCastle
+        };
+    }
 };
 
 struct BossMusicPhase {
@@ -119,14 +150,37 @@ struct BossMusicEntries {
         {"phase1"},
         {"duel"}
     };
+
+    std::vector<std::vector<BossMusicPhase>*> getEntries() {
+        return {
+            &diababa, &fyrus, &morpheel, &stallord, &blizzeta,
+            &armogohma, &argorok, &zant, &puppetZelda,
+            &ganon, &ganondorfHorseback, &ganondorf
+        };
+    }
 };
 
-struct Entries {
-    GeneralAreaMusicEntries generalAreas;
+struct MusicEntries {
+    GeneralAreaMusicEntries generalAreaEntries;
+    DungeonMusicEntries dungeonEntries;
     BossMusicEntries bosses;
 };
 
 class MusicEntryRegistry {
 public:
+    struct Entry {
+        const char* name;
+        bool playOriginalTrack;
+        std::string trackFilepath;
+        float volume;
+        int loopStartPosMs;
+        int fadeInDurationMs;
+        int fadeOutDurationMs;
+        Entry* nextTrack = nullptr;
+    };
+
     ModResult registerMusicEntries(ModError* error);
+
+    MusicEntries musicEntries;
+    std::vector<Entry> entryInterface;
 };

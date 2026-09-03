@@ -6,7 +6,45 @@ IMPORT_SERVICE(ConfigService, svc_config);
 namespace {
 
 // Globals
-static Entries g_musicEntries;
+static MusicEntries g_musicEntries;
+
+// ConfigVar Value Getters
+bool get_bool_option(ConfigVarHandle handle, bool fallback) {
+    bool value = fallback;
+    if (handle == 0 || svc_config->get_bool(mod_ctx, handle, &value) != MOD_OK) {
+        return fallback;
+    }
+    return value;
+}
+
+std::string get_str_option(ConfigVarHandle handle, const std::string& fallback) {
+    std::string value{};
+    size_t outLength{};
+    svc_config->get_string(mod_ctx, handle, NULL, 0, &outLength);
+    value.resize(outLength);
+    if (handle == 0 || svc_config->get_string(
+                           mod_ctx, handle, value.data(), value.size() + 1, &outLength) != MOD_OK)
+    {
+        return fallback;
+    }
+    return value;
+}
+
+float get_float_option(ConfigVarHandle handle, float fallback) {
+    double value = fallback;
+    if (handle == 0 || svc_config->get_float(mod_ctx, handle, &value) != MOD_OK) {
+        return fallback;
+    }
+    return value;
+}
+
+int get_int_option(ConfigVarHandle handle, int64_t fallback) {
+    int64_t value = fallback;
+    if (handle == 0 || svc_config->get_int(mod_ctx, handle, &value) != MOD_OK) {
+        return fallback;
+    }
+    return value;
+}
 
 template <typename T>
 bool registration_helper(
@@ -89,26 +127,38 @@ struct MusicEntry {
 };
 
 MusicEntry generalAreasRegistry[] = {
-    {"castleTown", g_musicEntries.generalAreas.castleTown},
-    {"cave", g_musicEntries.generalAreas.cave},
-    {"deathMountain", g_musicEntries.generalAreas.deathMountain},
-    {"faronWoods", g_musicEntries.generalAreas.faronWoods},
-    {"gerudoDesert", g_musicEntries.generalAreas.gerudoDesert},
-    {"hiddenVillage", g_musicEntries.generalAreas.hiddenVillage},
-    {"hyruleFieldDay", g_musicEntries.generalAreas.hyruleFieldDay},
-    {"hyruleFieldNight", g_musicEntries.generalAreas.hyruleFieldNight},
-    {"insideAHouse", g_musicEntries.generalAreas.insideAHouse},
-    {"insideDeathMountain", g_musicEntries.generalAreas.insideDeathMountain},
-    {"kakarikoGraveyard", g_musicEntries.generalAreas.kakarikoGraveyard},
-    {"kakarikoVillage", g_musicEntries.generalAreas.kakarikoVillage},
-    {"kakarikoSanctuary", g_musicEntries.generalAreas.kakarikoSanctuary},
-    {"lakeHylia", g_musicEntries.generalAreas.lakeHylia},
-    {"maloMart", g_musicEntries.generalAreas.maloMart},
-    {"ordonRanch", g_musicEntries.generalAreas.ordonRanch},
-    {"ordonVillage", g_musicEntries.generalAreas.ordonVillage},
-    {"twilight", g_musicEntries.generalAreas.twilight},
-    {"twilightRealm", g_musicEntries.generalAreas.twilightRealm},
-    {"shop", g_musicEntries.generalAreas.shop},
+    {"castleTown", g_musicEntries.generalAreaEntries.castleTown},
+    {"cave", g_musicEntries.generalAreaEntries.cave},
+    {"deathMountain", g_musicEntries.generalAreaEntries.deathMountain},
+    {"faronWoods", g_musicEntries.generalAreaEntries.faronWoods},
+    {"gerudoDesert", g_musicEntries.generalAreaEntries.gerudoDesert},
+    {"hiddenVillage", g_musicEntries.generalAreaEntries.hiddenVillage},
+    {"hyruleFieldDay", g_musicEntries.generalAreaEntries.hyruleFieldDay},
+    {"hyruleFieldNight", g_musicEntries.generalAreaEntries.hyruleFieldNight},
+    {"insideAHouse", g_musicEntries.generalAreaEntries.insideAHouse},
+    {"insideDeathMountain", g_musicEntries.generalAreaEntries.insideDeathMountain},
+    {"kakarikoGraveyard", g_musicEntries.generalAreaEntries.kakarikoGraveyard},
+    {"kakarikoVillage", g_musicEntries.generalAreaEntries.kakarikoVillage},
+    {"kakarikoSanctuary", g_musicEntries.generalAreaEntries.kakarikoSanctuary},
+    {"lakeHylia", g_musicEntries.generalAreaEntries.lakeHylia},
+    {"maloMart", g_musicEntries.generalAreaEntries.maloMart},
+    {"ordonRanch", g_musicEntries.generalAreaEntries.ordonRanch},
+    {"ordonVillage", g_musicEntries.generalAreaEntries.ordonVillage},
+    {"twilight", g_musicEntries.generalAreaEntries.twilight},
+    {"twilightRealm", g_musicEntries.generalAreaEntries.twilightRealm},
+    {"shop", g_musicEntries.generalAreaEntries.shop},
+};
+
+MusicEntry dungeonsRegistry[] = {
+    {"forestTemple", g_musicEntries.dungeonEntries.forestTemple},
+    {"goronMines", g_musicEntries.dungeonEntries.goronMines},
+    {"lakebedTemple", g_musicEntries.dungeonEntries.lakebedTemple},
+    {"arbitersGrounds", g_musicEntries.dungeonEntries.arbitersGrounds},
+    {"snowpeakRuins", g_musicEntries.dungeonEntries.snowpeakRuins},
+    {"templeOfTime", g_musicEntries.dungeonEntries.templeOfTime},
+    {"cityInTheSky", g_musicEntries.dungeonEntries.cityInTheSky},
+    {"palaceOfTwilight", g_musicEntries.dungeonEntries.palaceOfTwilight},
+    {"hyruleCastle", g_musicEntries.dungeonEntries.hyruleCastle},
 };
 
 struct BossMusicRegistry {
@@ -147,9 +197,57 @@ ModResult MusicEntryRegistry::registerMusicEntries(ModError* error) {
     for (auto& generalArea : generalAreasRegistry) {
         REGISTER_MUSIC_ENTRY(generalArea.name, generalArea.cvars);
     }
-
+    for (auto& dungeonArea : dungeonsRegistry) {
+        REGISTER_MUSIC_ENTRY(dungeonArea.name, dungeonArea.cvars);
+    }
     for (auto& bossEntry : bossRegistry) {
         REGISTER_BOSS_ENTRY(bossEntry);
+    }
+
+    musicEntries = g_musicEntries;
+
+    // Map cvars to entryInterface
+    for (auto* entry : musicEntries.generalAreaEntries.getEntries()) {
+        int idx = 0;
+        entryInterface.emplace_back(Entry{
+            generalAreasRegistry[idx].name,
+            get_bool_option(entry->playOriginalTrack, true),
+            get_str_option(entry->trackFilepath, ""),
+            get_float_option(entry->volume, 1.0f),
+            get_int_option(entry->loopStartPosMs, 0),
+            get_int_option(entry->fadeInDurationMs, 0),
+            get_int_option(entry->fadeOutDurationMs, 0),
+            nullptr
+        });
+        idx++;
+    }
+    for (auto* entry : musicEntries.generalAreaEntries.getEntries()) {
+        int idx = 0;
+        entryInterface.emplace_back(Entry{
+            dungeonsRegistry[idx].name,
+            get_bool_option(entry->playOriginalTrack, true),
+            get_str_option(entry->trackFilepath, ""),
+            get_float_option(entry->volume, 1.0f),
+            get_int_option(entry->loopStartPosMs, 0),
+            get_int_option(entry->fadeInDurationMs, 0),
+            get_int_option(entry->fadeOutDurationMs, 0),
+            nullptr
+        });
+        idx++;
+    }
+    for (auto* entry : musicEntries.bosses.getEntries()) {
+        for (auto& phase : *entry) {
+            entryInterface.emplace_back(Entry{
+                phase.name,
+                get_bool_option(phase.cvars.playOriginalTrack, true),
+                get_str_option(phase.cvars.trackFilepath, ""),
+                get_float_option(phase.cvars.volume, 1.0f),
+                get_int_option(phase.cvars.loopStartPosMs, 0),
+                get_int_option(phase.cvars.fadeInDurationMs, 0),
+                get_int_option(phase.cvars.fadeOutDurationMs, 0),
+                nullptr
+            });
+        }
     }
 
     return MOD_OK;
