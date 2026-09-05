@@ -1,3 +1,5 @@
+#pragma once
+
 #include <mods/svc/config.h>
 #include "../context.hpp"
 #include <variant>
@@ -282,10 +284,10 @@ public:
     };
 
     ModResult registerMusicEntries(ModError* error);
-    void assignNextTracks(int main_entry_id, int next_entry_id) { entryInterface[main_entry_id].nextTracks.emplace_back(entryInterface[next_entry_id]); }
+    void assignNextTracks(int main_entry_id, int next_entry_id) { entryInterface[main_entry_id].nextTracks.emplace_back(&entryInterface[next_entry_id]); }
     void assignNextTracks(int main_entry_id, std::vector<int> next_entry_ids) {
         for (const auto& entry_id : next_entry_ids) {
-            entryInterface[main_entry_id].nextTracks.emplace_back(entryInterface[entry_id]);
+            entryInterface[main_entry_id].nextTracks.emplace_back(&entryInterface[entry_id]);
         }
     }
     void mapNextTracks();
