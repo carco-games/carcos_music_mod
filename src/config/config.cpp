@@ -146,7 +146,6 @@ MusicEntry generalAreasRegistry[] = {
     {"ordonRanch", g_musicEntries.generalAreaEntries.ordonRanch},
     {"ordonVillage", g_musicEntries.generalAreaEntries.ordonVillage},
     {"twilight", g_musicEntries.generalAreaEntries.twilight},
-    {"twilightRealm", g_musicEntries.generalAreaEntries.twilightRealm},
     {"shop", g_musicEntries.generalAreaEntries.shop},
 };
 
@@ -192,8 +191,10 @@ struct BossMusicRegistry {
         );                                                  \
     }
 
-MusicEntryRegistry::Entry::Entry(const char* name, bool playOriginalTrack, std::string trackFilepath, float volume,
-                                 int loopStartPosMs, int fadeInDurationMs, int fadeOutDurationMs) {
+MusicEntryRegistry::Entry::Entry(MusicEntryConfigVars* cvars_p, const char* name, bool playOriginalTrack,
+                                 std::string trackFilepath, float volume, int loopStartPosMs,
+                                 int fadeInDurationMs, int fadeOutDurationMs) {
+    this->cvars_p = cvars_p;
     this->name = name;
     this->playOriginalTrack = playOriginalTrack;
     this->trackFilepath = trackFilepath;
@@ -207,6 +208,7 @@ MusicEntryRegistry::Entry::Entry(const char* name, bool playOriginalTrack, std::
 
 MusicEntryRegistry::Entry buildDefaultEntry(const char* name, MusicEntryConfigVars* entryCvars) {
     return MusicEntryRegistry::Entry{
+        entryCvars,
         name,
         get_bool_option(entryCvars->playOriginalTrack, true),
         get_str_option(entryCvars->trackFilepath, ""),
@@ -230,20 +232,20 @@ ModResult MusicEntryRegistry::registerMusicEntries(ModError* error) {
         REGISTER_BOSS_ENTRY(bossEntry);
     }
 
-    musicEntries = g_musicEntries;
+    musicEntries = &g_musicEntries;
 
     // Map cvars to entryInterface
-    for (auto* entryCvars : musicEntries.generalAreaEntries.getEntries()) {
+    for (auto* entryCvars : musicEntries->generalAreaEntries.getEntries()) {
         int idx = 0;
         entryInterface.emplace_back(buildDefaultEntry(generalAreasRegistry[idx].name, entryCvars));
         idx++;
     }
-    for (auto* entryCvars : musicEntries.generalAreaEntries.getEntries()) {
+    for (auto* entryCvars : musicEntries->generalAreaEntries.getEntries()) {
         int idx = 0;
         entryInterface.emplace_back(buildDefaultEntry(dungeonsRegistry[idx].name, entryCvars));
         idx++;
     }
-    for (auto phases : musicEntries.bosses.getEntries()) {
+    for (auto phases : musicEntries->bosses.getEntries()) {
         for (auto entryCvars : phases) {
             entryInterface.emplace_back(buildDefaultEntry(entryCvars.name, &entryCvars.cvars));
         }
@@ -253,45 +255,45 @@ ModResult MusicEntryRegistry::registerMusicEntries(ModError* error) {
 }
 
 void MusicEntryRegistry::mapNextTracks() {
-    assignNextTracks(TRCK_HYRULE_FIELD_DAY, TRCK_HYRULE_FIELD_NIGHT);
-    assignNextTracks(TRCK_DIABABA_INTRO, TRCK_DIABABA_PHASE_1);
-    assignNextTracks(TRCK_DIABABA_PHASE_1, TRCK_DIABABA_PHASE_2);
-    assignNextTracks(TRCK_DIABABA_PHASE_2, {TRCK_DIABABA_VULN, TRCK_DIABABA_END});
-    assignNextTracks(TRCK_DIABABA_OOK_APPEARS, TRCK_DIABABA_PHASE_2);
-    assignNextTracks(TRCK_DIABABA_VULN, {TRCK_DIABABA_PHASE_2, TRCK_DIABABA_END});
-    assignNextTracks(TRCK_FYRUS_INTRO, TRCK_FYRUS_PHASE_1);
-    assignNextTracks(TRCK_FYRUS_PHASE_1, {TRCK_FYRUS_VULN, TRCK_FYRUS_END});
-    assignNextTracks(TRCK_FYRUS_VULN, {TRCK_FYRUS_PHASE_1, TRCK_FYRUS_END});
-    assignNextTracks(TRCK_MORPHEEL_INTRO_1, TRCK_MORPHEEL_PHASE_1);
-    assignNextTracks(TRCK_MORPHEEL_PHASE_1, TRCK_MORPHEEL_INTRO_2);
-    assignNextTracks(TRCK_MORPHEEL_INTRO_2, TRCK_MORPHEEL_PHASE_2);
-    assignNextTracks(TRCK_MORPHEEL_PHASE_2, {TRCK_MORPHEEL_VULN, TRCK_MORPHEEL_END});
-    assignNextTracks(TRCK_MORPHEEL_VULN, {TRCK_MORPHEEL_PHASE_2, TRCK_MORPHEEL_END});
-    assignNextTracks(TRCK_STALLORD_INTRO_1, TRCK_STALLORD_PHASE_1);
-    assignNextTracks(TRCK_STALLORD_PHASE_1, TRCK_STALLORD_INTRO_2);
-    assignNextTracks(TRCK_STALLORD_INTRO_2, TRCK_STALLORD_PHASE_2);
-    assignNextTracks(TRCK_STALLORD_PHASE_2, {TRCK_STALLORD_VULN, TRCK_STALLORD_END});
-    assignNextTracks(TRCK_STALLORD_VULN, {TRCK_STALLORD_PHASE_2, TRCK_STALLORD_END});
-    assignNextTracks(TRCK_BLIZZETA_INTRO, TRCK_BLIZZETA_PHASE_1);
-    assignNextTracks(TRCK_BLIZZETA_PHASE_1, TRCK_BLIZZETA_PHASE_2);
-    assignNextTracks(TRCK_BLIZZETA_PHASE_2, TRCK_BLIZZETA_END);
-    assignNextTracks(TRCK_ARMOGOHMA_INTRO, TRCK_ARMOGOHMA_PHASE_1);
-    assignNextTracks(TRCK_ARMOGOHMA_PHASE_1, {TRCK_ARMOGOHMA_VULN, TRCK_ARMOGOHMA_PHASE_2});
-    assignNextTracks(TRCK_ARMOGOHMA_VULN, {TRCK_ARMOGOHMA_PHASE_1, TRCK_ARMOGOHMA_PHASE_2});
-    assignNextTracks(TRCK_ARMOGOHMA_PHASE_2, TRCK_ARMOGOHMA_END);
-    assignNextTracks(TRCK_ARGOROK_INTRO_1, TRCK_ARGOROK_PHASE_1);
-    assignNextTracks(TRCK_ARGOROK_PHASE_1, TRCK_ARGOROK_INTRO_2);
-    assignNextTracks(TRCK_ARGOROK_INTRO_2, TRCK_ARGOROK_PHASE_2);
-    assignNextTracks(TRCK_ARGOROK_PHASE_2, {TRCK_ARGOROK_VULN, TRCK_ARGOROK_END});
-    assignNextTracks(TRCK_ARGOROK_VULN, {TRCK_ARGOROK_PHASE_2, TRCK_ARGOROK_END});
-    assignNextTracks(TRCK_ZANT_INTRO, TRCK_ZANT_PHASE_1);
-    assignNextTracks(TRCK_ZANT_PHASE_1, TRCK_ZANT_PHASE_2);
-    assignNextTracks(TRCK_ZANT_PHASE_2, TRCK_ZANT_PHASE_3);
-    assignNextTracks(TRCK_ZANT_PHASE_3, TRCK_ZANT_PHASE_4);
-    assignNextTracks(TRCK_PUPPET_ZELDA_INTRO, TRCK_PUPPET_ZELDA_PHASE_1);
-    assignNextTracks(TRCK_GANON_INTRO, TRCK_GANON_PHASE_1);
-    assignNextTracks(TRCK_GANON_PHASE_1, TRCK_GANON_WARP);
-    assignNextTracks(TRCK_GANON_WARP, TRCK_GANON_PHASE_1);
-    assignNextTracks(TRCK_GNDRF_PHASE_1, TRCK_GNDRF_DUEL);
-    assignNextTracks(TRCK_GNDRF_DUEL, TRCK_GNDRF_PHASE_1);
+    assignNextTracks(TRACK_HYRULE_FIELD_DAY, TRACK_HYRULE_FIELD_NIGHT);
+    assignNextTracks(TRACK_DIABABA_INTRO, TRACK_DIABABA_PHASE_1);
+    assignNextTracks(TRACK_DIABABA_PHASE_1, TRACK_DIABABA_PHASE_2);
+    assignNextTracks(TRACK_DIABABA_PHASE_2, {TRACK_DIABABA_VULN, TRACK_DIABABA_END});
+    assignNextTracks(TRACK_DIABABA_OOK_APPEARS, TRACK_DIABABA_PHASE_2);
+    assignNextTracks(TRACK_DIABABA_VULN, {TRACK_DIABABA_PHASE_2, TRACK_DIABABA_END});
+    assignNextTracks(TRACK_FYRUS_INTRO, TRACK_FYRUS_PHASE_1);
+    assignNextTracks(TRACK_FYRUS_PHASE_1, {TRACK_FYRUS_VULN, TRACK_FYRUS_END});
+    assignNextTracks(TRACK_FYRUS_VULN, {TRACK_FYRUS_PHASE_1, TRACK_FYRUS_END});
+    assignNextTracks(TRACK_MORPHEEL_INTRO_1, TRACK_MORPHEEL_PHASE_1);
+    assignNextTracks(TRACK_MORPHEEL_PHASE_1, TRACK_MORPHEEL_INTRO_2);
+    assignNextTracks(TRACK_MORPHEEL_INTRO_2, TRACK_MORPHEEL_PHASE_2);
+    assignNextTracks(TRACK_MORPHEEL_PHASE_2, {TRACK_MORPHEEL_VULN, TRACK_MORPHEEL_END});
+    assignNextTracks(TRACK_MORPHEEL_VULN, {TRACK_MORPHEEL_PHASE_2, TRACK_MORPHEEL_END});
+    assignNextTracks(TRACK_STALLORD_INTRO_1, TRACK_STALLORD_PHASE_1);
+    assignNextTracks(TRACK_STALLORD_PHASE_1, TRACK_STALLORD_INTRO_2);
+    assignNextTracks(TRACK_STALLORD_INTRO_2, TRACK_STALLORD_PHASE_2);
+    assignNextTracks(TRACK_STALLORD_PHASE_2, {TRACK_STALLORD_VULN, TRACK_STALLORD_END});
+    assignNextTracks(TRACK_STALLORD_VULN, {TRACK_STALLORD_PHASE_2, TRACK_STALLORD_END});
+    assignNextTracks(TRACK_BLIZZETA_INTRO, TRACK_BLIZZETA_PHASE_1);
+    assignNextTracks(TRACK_BLIZZETA_PHASE_1, TRACK_BLIZZETA_PHASE_2);
+    assignNextTracks(TRACK_BLIZZETA_PHASE_2, TRACK_BLIZZETA_END);
+    assignNextTracks(TRACK_ARMOGOHMA_INTRO, TRACK_ARMOGOHMA_PHASE_1);
+    assignNextTracks(TRACK_ARMOGOHMA_PHASE_1, {TRACK_ARMOGOHMA_VULN, TRACK_ARMOGOHMA_PHASE_2});
+    assignNextTracks(TRACK_ARMOGOHMA_VULN, {TRACK_ARMOGOHMA_PHASE_1, TRACK_ARMOGOHMA_PHASE_2});
+    assignNextTracks(TRACK_ARMOGOHMA_PHASE_2, TRACK_ARMOGOHMA_END);
+    assignNextTracks(TRACK_ARGOROK_INTRO_1, TRACK_ARGOROK_PHASE_1);
+    assignNextTracks(TRACK_ARGOROK_PHASE_1, TRACK_ARGOROK_INTRO_2);
+    assignNextTracks(TRACK_ARGOROK_INTRO_2, TRACK_ARGOROK_PHASE_2);
+    assignNextTracks(TRACK_ARGOROK_PHASE_2, {TRACK_ARGOROK_VULN, TRACK_ARGOROK_END});
+    assignNextTracks(TRACK_ARGOROK_VULN, {TRACK_ARGOROK_PHASE_2, TRACK_ARGOROK_END});
+    assignNextTracks(TRACK_ZANT_INTRO, TRACK_ZANT_PHASE_1);
+    assignNextTracks(TRACK_ZANT_PHASE_1, TRACK_ZANT_PHASE_2);
+    assignNextTracks(TRACK_ZANT_PHASE_2, TRACK_ZANT_PHASE_3);
+    assignNextTracks(TRACK_ZANT_PHASE_3, TRACK_ZANT_PHASE_4);
+    assignNextTracks(TRACK_PUPPET_ZELDA_INTRO, TRACK_PUPPET_ZELDA_PHASE_1);
+    assignNextTracks(TRACK_GANON_INTRO, TRACK_GANON_PHASE_1);
+    assignNextTracks(TRACK_GANON_PHASE_1, TRACK_GANON_WARP);
+    assignNextTracks(TRACK_GANON_WARP, TRACK_GANON_PHASE_1);
+    assignNextTracks(TRACK_GNDRF_PHASE_1, TRACK_GNDRF_DUEL);
+    assignNextTracks(TRACK_GNDRF_DUEL, TRACK_GNDRF_PHASE_1);
 }

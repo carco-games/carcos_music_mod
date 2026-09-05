@@ -1,5 +1,6 @@
 #include "context.hpp"
 #include "config/config.hpp"
+#include "hooks/hooks.hpp"
 #include "mods/hook.hpp"
 #include "mods/svc/hook.h"
 
@@ -15,6 +16,10 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     MusicEntryRegistry registry;
     registry.registerMusicEntries(error);
     svc_log->info(mod_ctx, "music entries registered");
+    registry.mapNextTracks();
+    svc_log->info(mod_ctx, "entry nextTracks mapped");
+
+    HookManager* hookManager = new HookManager(&registry);
 
     return MOD_OK;
 }
