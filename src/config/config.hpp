@@ -33,7 +33,6 @@ struct GeneralAreaMusicEntries {
     MusicEntryConfigVars ordonRanch;
     MusicEntryConfigVars ordonVillage;
     MusicEntryConfigVars twilight;
-    MusicEntryConfigVars twilightRealm;
     MusicEntryConfigVars shop;
 
     std::vector<MusicEntryConfigVars*> getEntries() {
@@ -43,7 +42,7 @@ struct GeneralAreaMusicEntries {
             &hyruleFieldNight, &insideAHouse, &insideDeathMountain,
             &kakarikoGraveyard, &kakarikoVillage, &kakarikoSanctuary,
             &lakeHylia, &lostWoods, &maloMart, &ordonRanch, &ordonVillage,
-            &twilight, &twilightRealm, &shop
+            &twilight, &shop
         };
     }
 };
@@ -170,103 +169,107 @@ struct MusicEntries {
 // Must be in the same order that MusicEntryRegistry::entryInterface
 // receives entries
 enum Tracks {
-    /* 0x00 */ TRCK_CASTLE_TOWN,
-    /* 0x01 */ TRCK_CAVE,
-    /* 0x02 */ TRCK_DEATH_MOUNTAIN,
-    /* 0x03 */ TRCK_FARON_WOODS,
-    /* 0x04 */ TRCK_GERUDO_DESERT,
-    /* 0x05 */ TRCK_HIDDEN_VILLAGE,
-    /* 0x06 */ TRCK_HYRULE_FIELD_DAY,
-    /* 0x07 */ TRCK_HYRULE_FIELD_NIGHT,
-    /* 0x08 */ TRCK_INSIDE_A_HOUSE,
-    /* 0x09 */ TRCK_INSIDE_DEATH_MOUNTAIN,
-    /* 0x0A */ TRCK_KAKARIKO_GRAVEYARD,
-    /* 0x0B */ TRCK_KAKARIKO_VILLAGE,
-    /* 0x0C */ TRCK_KAKARIKO_SANCTUARY,
-    /* 0x0D */ TRCK_LAKE_HYLIA,
-    /* 0x0E */ TRCK_LOST_WOODS,
-    /* 0x0F */ TRCK_MALO_MART,
-    /* 0x10 */ TRCK_ORDON_RANCH,
-    /* 0x11 */ TRCK_ORDON_VILLAGE,
-    /* 0x12 */ TRCK_TWILIGHT,
-    /* 0x13 */ TRCK_TWILIGHT_REALM,
-    /* 0x14 */ TRCK_SHOP,
-    /* 0x15 */ TRCK_FOREST_TEMPLE,
-    /* 0x16 */ TRCK_GORON_MINES,
-    /* 0x17 */ TRCK_LAKEBED_TEMPLE,
-    /* 0x18 */ TRCK_ARBITERS_GROUNDS,
-    /* 0x19 */ TRCK_SNOWPEAK_RUINS,
-    /* 0x1A */ TRCK_TEMPLE_OF_TIME,
-    /* 0x1B */ TRCK_CITY_IN_THE_SKY,
-    /* 0x1C */ TRCK_PALACE_OF_TWILIGHT,
-    /* 0x1D */ TRCK_HYRULE_CASTLE,
-    /* 0x1E */ TRCK_DIABABA_INTRO,
-    /* 0x1F */ TRCK_DIABABA_PHASE_1,
-    /* 0x20 */ TRCK_DIABABA_PHASE_2,
-    /* 0x21 */ TRCK_DIABABA_OOK_APPEARS,
-    /* 0x22 */ TRCK_DIABABA_VULN,
-    /* 0x23 */ TRCK_DIABABA_END,
-    /* 0x24 */ TRCK_FYRUS_INTRO,
-    /* 0x25 */ TRCK_FYRUS_PHASE_1,
-    /* 0x26 */ TRCK_FYRUS_VULN,
-    /* 0x27 */ TRCK_FYRUS_END,
-    /* 0x28 */ TRCK_MORPHEEL_INTRO_1,
-    /* 0x29 */ TRCK_MORPHEEL_PHASE_1,
-    /* 0x2A */ TRCK_MORPHEEL_INTRO_2,
-    /* 0x2B */ TRCK_MORPHEEL_PHASE_2,
-    /* 0x2C */ TRCK_MORPHEEL_VULN,
-    /* 0x2D */ TRCK_MORPHEEL_END,
-    /* 0x2E */ TRCK_STALLORD_INTRO_1,
-    /* 0x2F */ TRCK_STALLORD_PHASE_1,
-    /* 0x30 */ TRCK_STALLORD_INTRO_2,
-    /* 0x31 */ TRCK_STALLORD_PHASE_2,
-    /* 0x32 */ TRCK_STALLORD_VULN,
-    /* 0x33 */ TRCK_STALLORD_END,
-    /* 0x34 */ TRCK_BLIZZETA_INTRO,
-    /* 0x35 */ TRCK_BLIZZETA_PHASE_1,
-    /* 0x36 */ TRCK_BLIZZETA_PHASE_2,
-    /* 0x37 */ TRCK_BLIZZETA_END,
-    /* 0x38 */ TRCK_ARMOGOHMA_INTRO,
-    /* 0x39 */ TRCK_ARMOGOHMA_PHASE_1,
-    /* 0x3A */ TRCK_ARMOGOHMA_VULN,
-    /* 0x3B */ TRCK_ARMOGOHMA_PHASE_2,
-    /* 0x3C */ TRCK_ARMOGOHMA_END,
-    /* 0x3D */ TRCK_ARGOROK_INTRO_1,
-    /* 0x3E */ TRCK_ARGOROK_PHASE_1,
-    /* 0x3F */ TRCK_ARGOROK_INTRO_2,
-    /* 0x40 */ TRCK_ARGOROK_PHASE_2,
-    /* 0x41 */ TRCK_ARGOROK_VULN,
-    /* 0x42 */ TRCK_ARGOROK_END,
-    /* 0x43 */ TRCK_ZANT_INTRO,
-    /* 0x44 */ TRCK_ZANT_PHASE_1,
-    /* 0x45 */ TRCK_ZANT_PHASE_2,
-    /* 0x46 */ TRCK_ZANT_PHASE_3,
-    /* 0x47 */ TRCK_ZANT_PHASE_4,
-    /* 0x48 */ TRCK_PUPPET_ZELDA_INTRO,
-    /* 0x49 */ TRCK_PUPPET_ZELDA_PHASE_1,
-    /* 0x4A */ TRCK_GANON_INTRO,
-    /* 0x4B */ TRCK_GANON_PHASE_1,
-    /* 0x4C */ TRCK_GANON_WARP,
-    /* 0x4D */ TRCK_GNDRF_HORSE_PHASE_1,
-    /* 0x4E */ TRCK_GNDRF_PHASE_1,
-    /* 0x4F */ TRCK_GNDRF_DUEL,
+    /* 0x00 */ TRACK_CASTLE_TOWN,
+    /* 0x01 */ TRACK_CAVE,
+    /* 0x02 */ TRACK_DEATH_MOUNTAIN,
+    /* 0x03 */ TRACK_FARON_WOODS,
+    /* 0x04 */ TRACK_GERUDO_DESERT,
+    /* 0x05 */ TRACK_HIDDEN_VILLAGE,
+    /* 0x06 */ TRACK_HYRULE_FIELD_DAY,
+    /* 0x07 */ TRACK_HYRULE_FIELD_NIGHT,
+    /* 0x08 */ TRACK_INSIDE_A_HOUSE,
+    /* 0x09 */ TRACK_INSIDE_DEATH_MOUNTAIN,
+    /* 0x0A */ TRACK_KAKARIKO_GRAVEYARD,
+    /* 0x0B */ TRACK_KAKARIKO_VILLAGE,
+    /* 0x0C */ TRACK_KAKARIKO_SANCTUARY,
+    /* 0x0D */ TRACK_LAKE_HYLIA,
+    /* 0x0E */ TRACK_LOST_WOODS,
+    /* 0x0F */ TRACK_MALO_MART,
+    /* 0x10 */ TRACK_ORDON_RANCH,
+    /* 0x11 */ TRACK_ORDON_VILLAGE,
+    /* 0x12 */ TRACK_TWILIGHT,
+    /* 0x13 */ TRACK_SHOP,
+    /* 0x14 */ TRACK_FOREST_TEMPLE,
+    /* 0x15 */ TRACK_GORON_MINES,
+    /* 0x16 */ TRACK_LAKEBED_TEMPLE,
+    /* 0x17 */ TRACK_ARBITERS_GROUNDS,
+    /* 0x18 */ TRACK_SNOWPEAK_RUINS,
+    /* 0x19 */ TRACK_TEMPLE_OF_TIME,
+    /* 0x1A */ TRACK_CITY_IN_THE_SKY,
+    /* 0x1B */ TRACK_PALACE_OF_TWILIGHT,
+    /* 0x1C */ TRACK_HYRULE_CASTLE,
+    /* 0x1D */ TRACK_DIABABA_INTRO,
+    /* 0x1E */ TRACK_DIABABA_PHASE_1,
+    /* 0x1F */ TRACK_DIABABA_PHASE_2,
+    /* 0x20 */ TRACK_DIABABA_OOK_APPEARS,
+    /* 0x21 */ TRACK_DIABABA_VULN,
+    /* 0x22 */ TRACK_DIABABA_END,
+    /* 0x23 */ TRACK_FYRUS_INTRO,
+    /* 0x24 */ TRACK_FYRUS_PHASE_1,
+    /* 0x25 */ TRACK_FYRUS_VULN,
+    /* 0x26 */ TRACK_FYRUS_END,
+    /* 0x27 */ TRACK_MORPHEEL_INTRO_1,
+    /* 0x28 */ TRACK_MORPHEEL_PHASE_1,
+    /* 0x29 */ TRACK_MORPHEEL_INTRO_2,
+    /* 0x2A */ TRACK_MORPHEEL_PHASE_2,
+    /* 0x2B */ TRACK_MORPHEEL_VULN,
+    /* 0x2C */ TRACK_MORPHEEL_END,
+    /* 0x2D */ TRACK_STALLORD_INTRO_1,
+    /* 0x2E */ TRACK_STALLORD_PHASE_1,
+    /* 0x2F */ TRACK_STALLORD_INTRO_2,
+    /* 0x30 */ TRACK_STALLORD_PHASE_2,
+    /* 0x31 */ TRACK_STALLORD_VULN,
+    /* 0x32 */ TRACK_STALLORD_END,
+    /* 0x33 */ TRACK_BLIZZETA_INTRO,
+    /* 0x34 */ TRACK_BLIZZETA_PHASE_1,
+    /* 0x35 */ TRACK_BLIZZETA_PHASE_2,
+    /* 0x36 */ TRACK_BLIZZETA_END,
+    /* 0x37 */ TRACK_ARMOGOHMA_INTRO,
+    /* 0x38 */ TRACK_ARMOGOHMA_PHASE_1,
+    /* 0x39 */ TRACK_ARMOGOHMA_VULN,
+    /* 0x3A */ TRACK_ARMOGOHMA_PHASE_2,
+    /* 0x3B */ TRACK_ARMOGOHMA_END,
+    /* 0x3C */ TRACK_ARGOROK_INTRO_1,
+    /* 0x3D */ TRACK_ARGOROK_PHASE_1,
+    /* 0x3E */ TRACK_ARGOROK_INTRO_2,
+    /* 0x3F */ TRACK_ARGOROK_PHASE_2,
+    /* 0x40 */ TRACK_ARGOROK_VULN,
+    /* 0x41 */ TRACK_ARGOROK_END,
+    /* 0x42 */ TRACK_ZANT_INTRO,
+    /* 0x43 */ TRACK_ZANT_PHASE_1,
+    /* 0x44 */ TRACK_ZANT_PHASE_2,
+    /* 0x45 */ TRACK_ZANT_PHASE_3,
+    /* 0x46 */ TRACK_ZANT_PHASE_4,
+    /* 0x47 */ TRACK_PUPPET_ZELDA_INTRO,
+    /* 0x48 */ TRACK_PUPPET_ZELDA_PHASE_1,
+    /* 0x49 */ TRACK_GANON_INTRO,
+    /* 0x4A */ TRACK_GANON_PHASE_1,
+    /* 0x4B */ TRACK_GANON_WARP,
+    /* 0x4C */ TRACK_GNDRF_HORSE_PHASE_1,
+    /* 0x4D */ TRACK_GNDRF_PHASE_1,
+    /* 0x4E */ TRACK_GNDRF_DUEL,
 };
 
 class MusicEntryRegistry {
 public:
     class Entry {
     public:
-        Entry(const char* name, bool playOriginalTrack,
-            std::string trackFilepath, float volume,
-            int loopStartPosMs, int fadeInDurationMs,
-            int fadeOutDurationMs
+        Entry(MusicEntryConfigVars* cvars_p, const char* name,
+              bool playOriginalTrack, std::string trackFilepath, float volume,
+              int loopStartPosMs, int fadeInDurationMs, int fadeOutDurationMs
         );
 
         enum BossFlow {
             /* 0x0 */ DYNAMIC,
             /* 0x1 */ END,
-        }
+        };
 
+        // Pointer to the actual instance of ConfigVarHandles allows
+        // for syncing settings changes wherever the music registry is used
+        // (will have to make function(s) for updating values when settings change)
+        // Other member variables that correspond to MusicEntryConfigVars members
+        // are simply for ease of access to those cvar values
+        MusicEntryConfigVars* cvars_p;
         const char* name;
         bool playOriginalTrack;
         std::string trackFilepath;
@@ -287,6 +290,6 @@ public:
     }
     void mapNextTracks();
 
-    MusicEntries musicEntries;
+    MusicEntries* musicEntries;
     std::vector<Entry> entryInterface;
 };

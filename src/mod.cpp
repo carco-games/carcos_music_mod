@@ -21,7 +21,7 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     registry.mapNextTracks();
     svc_log->info(mod_ctx, "entry nextTracks mapped");
 
-    HookManager hookManager = new HookManager(registry);
+    HookManager hookManager = new HookManager(&registry);
 
     return MOD_OK;
 }

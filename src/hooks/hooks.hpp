@@ -9,12 +9,14 @@ DEFINE_HOOK(&Z2SeqMgr::bgmStart, BgmStart);
 
 class HookManager {
 public:
-    HookManager(MusicEntryRegistry registry) {
+    HookManager(MusicEntryRegistry* registry) {
+        // Pass the music registry class to the constructor in order to
+        // access cvars in the hooks themselves
         this->registry = registry;
     }
 
     ModResult addHooks();
     void onBgmStart(ModContext*, void* args, void* retval, void*);
 
-    MusicEntryRegistry registry;
+    MusicEntryRegistry* registry;
 };
