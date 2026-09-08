@@ -1,12 +1,12 @@
 #include "context.hpp"
 #include "config/config.hpp"
 #include "hooks/hooks.hpp"
+#include "ui/ui.hpp"
 #include "mods/hook.hpp"
 #include "mods/svc/hook.h"
 
 DEFINE_MOD();
 
-IMPORT_SERVICE(LogService, svc_log);
 IMPORT_SERVICE(HookService, svc_hook);
 
 extern "C" {
@@ -20,6 +20,9 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     svc_log->info(mod_ctx, "entry nextTracks mapped");
 
     HookManager* hookManager = new HookManager(&registry);
+
+    UiHandler* uiHandler = new UiHandler(&registry);
+    uiHandler->initialize();
 
     return MOD_OK;
 }
