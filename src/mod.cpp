@@ -4,10 +4,11 @@
 #include "ui/ui.hpp"
 #include "mods/hook.hpp"
 #include "mods/svc/hook.h"
+#include "mods/svc/log.hpp"
 
 DEFINE_MOD();
 
-IMPORT_SERVICE(HookService, svc_hook);
+IMPORT_SERVICE(LogService, svc_log);
 
 extern "C" {
 MOD_EXPORT ModResult mod_initialize(ModError* error) {
@@ -20,8 +21,12 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     svc_log->info(mod_ctx, "entry nextTracks mapped");
 
     HookManager* hookManager = new HookManager(&registry);
+    // registry->entryInterface[0].name
 
-    UiHandler* uiHandler = new UiHandler(&registry);
+    mods::log::debug("First entry name: {}", registry.entryInterface[0].name);
+    mods::log::debug("Second entry name: {}", registry.entryInterface[1].name);
+
+    UiHandler* uiHandler = new UiHandler(registry);
     uiHandler->initialize();
 
     return MOD_OK;

@@ -1,4 +1,6 @@
 #include "config.hpp"
+#include "mods/svc/log.hpp"
+#include <cstdint>
 #include <type_traits>
 
 IMPORT_SERVICE(ConfigService, svc_config);
@@ -67,6 +69,7 @@ bool registration_helper(
         cvarDesc.type = CONFIG_VAR_INT;
         cvarDesc.default_int = defaultValue;
     }
+    mods::log::debug("cvar name: {}", cvarDesc.name);
 
     return svc_config->register_var(mod_ctx, &cvarDesc, &output) != MOD_OK;
 }
@@ -223,6 +226,7 @@ ModResult MusicEntryRegistry::registerMusicEntries(ModError* error) {
     ModResult result{};
 
     for (auto& generalArea : generalAreasRegistry) {
+        mods::log::debug("Registering: {}", generalArea.name);
         REGISTER_MUSIC_ENTRY(generalArea.name, generalArea.cvars);
     }
     for (auto& dungeonArea : dungeonsRegistry) {
@@ -235,15 +239,15 @@ ModResult MusicEntryRegistry::registerMusicEntries(ModError* error) {
     musicEntries = &g_musicEntries;
 
     // Map cvars to entryInterface
+    int64_t idx = 0;
     for (auto* entryCvars : musicEntries->generalAreaEntries.getEntries()) {
-        int idx = 0;
         entryInterface.emplace_back(buildDefaultEntry(generalAreasRegistry[idx].name, entryCvars));
         idx++;
     }
-    for (auto* entryCvars : musicEntries->generalAreaEntries.getEntries()) {
-        int idx = 0;
-        entryInterface.emplace_back(buildDefaultEntry(dungeonsRegistry[idx].name, entryCvars));
-        idx++;
+    int64_t idx2 = 0;
+    for (auto* entryCvars : musicEntries->dungeonEntries.getEntries()) {
+        entryInterface.emplace_back(buildDefaultEntry(dungeonsRegistry[idx2].name, entryCvars));
+        idx2++;
     }
     for (auto phases : musicEntries->bosses.getEntries()) {
         for (auto entryCvars : phases) {

@@ -2,10 +2,6 @@
 
 #include "../context.hpp"
 #include "../config/config.hpp"
-#include "mods/hook.hpp"
-#include "Z2AudioLib/Z2SeqMgr.h"
-
-DEFINE_HOOK(&Z2SeqMgr::bgmStart, BgmStart);
 
 class HookManager {
 public:
@@ -16,6 +12,7 @@ public:
     }
 
     ModResult addHooks();
+    static void onBgmStartCallback(ModContext*, void* args, void* retval, void*);
     void onBgmStart(ModContext*, void* args, void* retval, void*);
 
     MusicEntryRegistry* registry;

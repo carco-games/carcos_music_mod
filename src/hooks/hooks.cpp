@@ -1,18 +1,36 @@
 #include "hooks.hpp"
-#include <Z2SceneMgr.h>
-#include <Z2SoundMgr.h>
-#include <Z2LinkMgr.h>
-#include <Z2StatusMgr.h>
+#include "mods/hook.hpp"
+#include "mods/svc/hook.hpp"
+#include "mods/svc/log.hpp"
+#include "Z2AudioLib/Z2SeqMgr.h"
+#include "Z2AudioLib/Z2SceneMgr.h"
+#include "Z2AudioLib/Z2SoundMgr.h"
+#include "Z2AudioLib/Z2LinkMgr.h"
+#include "Z2AudioLib/Z2StatusMgr.h"
+#include "m_Do/m_Do_audio.h"
+
+IMPORT_SERVICE(HookService, svc_hook);
+
+DEFINE_HOOK(&Z2SeqMgr::bgmStart, BgmStart);
 
 ModResult HookManager::addHooks() {
     // Add all hooks here in order to have fewer lines in mod_initialize
     // for hook registration
-    if (mods::hook::replace<BgmStart>(onBgmStart) != MOD_OK) {
-
+    HookOptions options{};
+    options.userdata = this;
+    if (mods::hook::replace<BgmStart>(onBgmStartCallback, &options) != MOD_OK) {
+        mods::log::debug("");
     }
+
+    return MOD_OK;
 }
 
-void HookManager::onBgmStart(ModContext*, void* args, void* retval, void*) {
+void HookManager::onBgmStartCallback(ModContext* mod_ctx, void* args, void* retval, void* userdata) {
+    auto* self = static_cast<HookManager*>(userdata);
+    self->onBgmStart(mod_ctx, args, retval, userdata);
+}
+
+void HookManager::onBgmStart(ModContext*, void* args, void* retval, void* userdata) {
     // Get param references
     Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
     u32 bgmID = mods::arg<u32>(args, 1);

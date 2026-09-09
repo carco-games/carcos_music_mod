@@ -11,7 +11,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchDusklight.cmake")
 add_subdirectory("${DUSKLIGHT_DIR}/sdk" dusklight-sdk EXCLUDE_FROM_ALL)
 
 add_mod(carcos_music_mod
-        FEATURES game          # add webgpu for GfxService
+        FEATURES game fmt          # add webgpu for GfxService
         SOURCES 
             src/mod.cpp
             src/config/config.cpp
