@@ -6,11 +6,20 @@
 
 class UiHandler {
 public:
-    UiHandler(MusicEntryRegistry registry);
-    void initialize();
-    void addControl(UiElementHandle pane, const UiControlDesc& desc);
-
+    UiHandler(MusicEntryRegistry& registry) : registry(&registry) {}
+    ModResult initialize();
+    ModResult addControl(UiElementHandle pane, const UiControlDesc& desc);
     ModResult buildInitialPanel(ModContext*, UiElementHandle panel, void*, ModError*);
     void onOpenMainMenu();
-    ModResult buildAreasTab(ModContext* mod_ctx, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error);
+    void onOpenMusicPlayer();
+    ModResult addBossSection(UiElementHandle group_pane, UiElementHandle options_pane, size_t initial_idx,
+                             size_t num_of_phases, ModError* error);
+    ModResult buildAreasTab(ModContext*, UiWindowHandle, UiElementHandle, UiElementHandle, void*, ModError*);
+    ModResult buildDungeonsTab(ModContext*, UiWindowHandle, UiElementHandle, UiElementHandle, void*, ModError*);
+    ModResult buildBossesTab(ModContext*, UiWindowHandle, UiElementHandle, UiElementHandle, void*, ModError*);
+    ModResult buildCutscenesTab(ModContext*, UiWindowHandle, UiElementHandle, UiElementHandle, void*, ModError*);
+    ModResult buildMiscTab(ModContext*, UiWindowHandle, UiElementHandle, UiElementHandle, void*, ModError*);
+
+private:
+    MusicEntryRegistry* registry;
 };

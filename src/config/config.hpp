@@ -78,78 +78,81 @@ struct BossMusicPhase {
 
 struct BossMusicEntries {
     std::vector<BossMusicPhase> diababa = {
-        {"intro"},
-        {"phase1"},
-        {"phase2"},
-        {"ookAppears"},
-        {"vulnerable"},
-        {"ending"}
+        {"Intro"},
+        {"Phase 1"},
+        {"Phase 2"},
+        {"Ook Appears"},
+        {"Vulnerable"},
+        {"Ending"}
     };
     std::vector<BossMusicPhase> fyrus = {
-        {"intro"},
-        {"phase1"},
-        {"vulnerable"},
-        {"ending"}
+        {"Intro"},
+        {"Phase 1"},
+        {"Vulnerable"},
+        {"Ending"}
     };
     std::vector<BossMusicPhase> morpheel = {
-        {"intro1"},
-        {"phase1"},
-        {"intro2"},
-        {"phase2"},
-        {"vulnerable"},
-        {"ending"}
+        {"Intro 1"},
+        {"Phase 1"},
+        {"Intro 2"},
+        {"Phase 2"},
+        {"Vulnerable"},
+        {"Ending"}
     };
     std::vector<BossMusicPhase> stallord = {
-        {"intro1"},
-        {"phase1"},
-        {"intro2"},
-        {"phase2"},
-        {"vulnerable"},
-        {"ending"}
+        {"Intro 1"},
+        {"Phase 1"},
+        {"Intro 2"},
+        {"Phase 2"},
+        {"Vulnerable"},
+        {"Ending"}
     };
     std::vector<BossMusicPhase> blizzeta = {
-        {"intro"},
-        {"phase1"},
-        {"phase2"},
-        {"ending"}
+        {"Intro"},
+        {"Phase 1"},
+        {"Phase 2"},
+        {"Ending"}
     };
     std::vector<BossMusicPhase> armogohma = {
-        {"intro"},
-        {"phase1"},
-        {"vulnerable"},
-        {"phase2"},
-        {"ending"}
+        {"Intro"},
+        {"Phase 1"},
+        {"Vulnerable"},
+        {"Phase 2"},
+        {"Ending"}
     };
     std::vector<BossMusicPhase> argorok = {
-        {"intro1"},
-        {"phase1"},
-        {"intro2"},
-        {"phase2"},
-        {"vulnerable"},
-        {"ending"}
+        {"Intro 1"},
+        {"Phase 1"},
+        {"Intro 2"},
+        {"Phase 2"},
+        {"Vulnerable"},
+        {"Ending"}
     };
     std::vector<BossMusicPhase> zant = {
-        {"intro"},
-        {"phase1"},
-        {"phase2"},
-        {"phase3"},
-        {"phase4"}
+        {"Intro"},
+        {"Phase 1"},
+        {"Phase 2"},
+        {"Phase 3"},
+        {"Phase 4"}
     };
     std::vector<BossMusicPhase> puppetZelda = {
-        {"intro"},
-        {"phase1"}
+        {"Intro"},
+        {"Phase 1"}
     };
     std::vector<BossMusicPhase> ganon = {
-        {"intro"},
-        {"phase1"},
-        {"warp"}
+        {"Intro"},
+        {"Phase 1"},
+        {"Warp"}
     };
     std::vector<BossMusicPhase> ganondorfHorseback = {
-        {"phase1"}
+        {"Phase 1"}
     };
     std::vector<BossMusicPhase> ganondorf = {
-        {"phase1"},
-        {"duel"}
+        {"Phase 1"},
+        {"Duel"}
+    };
+    std::vector<size_t> numOfPhasesPerBoss = {
+        6, 4, 6, 6, 4, 5, 6, 5, 2, 3, 1, 2
     };
 
     std::vector<std::vector<BossMusicPhase>> getEntries() {
@@ -165,6 +168,24 @@ struct MusicEntries {
     GeneralAreaMusicEntries generalAreaEntries;
     DungeonMusicEntries dungeonEntries;
     BossMusicEntries bosses;
+
+    size_t getAreaEntriesNum() {
+        return generalAreaEntries.getEntries().size();
+    }
+
+    size_t getDungeonEntriesNum() {
+        return dungeonEntries.getEntries().size();
+    }
+
+    size_t getBossEntriesNum() {
+        size_t num = 0;
+        for (auto boss : bosses.getEntries()) {
+            for (auto phase : boss) {
+                num++;
+            }
+        }
+        return num;
+    }
 };
 
 // Enum table of original tracks that can be replaced by the mod
@@ -258,7 +279,8 @@ public:
     public:
         Entry(MusicEntryConfigVars* cvars_p, const char* name,
               bool playOriginalTrack, std::string trackFilepath, float volume,
-              int loopStartPosMs, int fadeInDurationMs, int fadeOutDurationMs
+              int loopStartPosMs, int fadeInDurationMs, int fadeOutDurationMs,
+              const char* baseName
         );
 
         enum BossFlow {
@@ -273,6 +295,7 @@ public:
         // are simply for ease of access to those cvar values
         MusicEntryConfigVars* cvars_p;
         const char* name;
+        const char* baseName;
         bool playOriginalTrack;
         std::string trackFilepath;
         float volume;

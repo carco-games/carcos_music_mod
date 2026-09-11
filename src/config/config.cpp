@@ -118,10 +118,10 @@ ModResult register_music_entry(const char* baseName, MusicEntryConfigVars& outEn
 
 }
 
-#define REGISTER_MUSIC_ENTRY(entryName, cvars)                  \
-    result = register_music_entry(entryName, cvars, error);     \
-    if (result != MOD_OK) {                                     \
-        return result;                                          \
+#define REGISTER_MUSIC_ENTRY(entryName, cvars)                                      \
+    result = register_music_entry(entryName, cvars, error);                         \
+    if (result != MOD_OK) {                                                         \
+        return mods::set_error(error, result, "Failed to register music entry");    \
     }
 
 struct MusicEntry {
@@ -182,23 +182,19 @@ struct BossMusicRegistry {
     {"Ganondorf", &BossMusicEntries::ganondorf}
 };
 
-#define REGISTER_BOSS_ENTRY(bossEntry)                      \
-    for (auto& phase :                                      \
-         g_musicEntries.bosses.*bossEntry.boss) {           \
-        std::string entryName =                             \
-            std::string(bossEntry.bossName) +               \
-            "." + phase.name;                               \
-        REGISTER_MUSIC_ENTRY(                               \
-            entryName.c_str(),                              \
-            phase.cvars                                     \
-        );                                                  \
+#define REGISTER_BOSS_ENTRY(bossEntry)                          \
+    for (auto& phase : g_musicEntries.bosses.*bossEntry.boss) { \
+        std::string entryName =                                 \
+            std::string(bossEntry.bossName) + "." + phase.name; \
+        REGISTER_MUSIC_ENTRY(entryName.c_str(), phase.cvars);   \
     }
 
 MusicEntryRegistry::Entry::Entry(MusicEntryConfigVars* cvars_p, const char* name, bool playOriginalTrack,
                                  std::string trackFilepath, float volume, int loopStartPosMs,
-                                 int fadeInDurationMs, int fadeOutDurationMs) {
+                                 int fadeInDurationMs, int fadeOutDurationMs, const char* baseName = "") {
     this->cvars_p = cvars_p;
     this->name = name;
+    this->baseName = baseName;
     this->playOriginalTrack = playOriginalTrack;
     this->trackFilepath = trackFilepath;
     this->volume = volume;
@@ -209,7 +205,7 @@ MusicEntryRegistry::Entry::Entry(MusicEntryConfigVars* cvars_p, const char* name
     this->playNextTrack = false;
 }
 
-MusicEntryRegistry::Entry buildDefaultEntry(const char* name, MusicEntryConfigVars* entryCvars) {
+MusicEntryRegistry::Entry buildDefaultEntry(const char* name, MusicEntryConfigVars* entryCvars, const char* baseName = "") {
     return MusicEntryRegistry::Entry{
         entryCvars,
         name,
@@ -218,12 +214,13 @@ MusicEntryRegistry::Entry buildDefaultEntry(const char* name, MusicEntryConfigVa
         get_float_option(entryCvars->volume, 1.0f),
         get_int_option(entryCvars->loopStartPosMs, 0),
         get_int_option(entryCvars->fadeInDurationMs, 0),
-        get_int_option(entryCvars->fadeOutDurationMs, 0)
+        get_int_option(entryCvars->fadeOutDurationMs, 0),
+        baseName
     };
 }
 
 ModResult MusicEntryRegistry::registerMusicEntries(ModError* error) {
-    ModResult result{};
+    ModResult result;
 
     for (auto& generalArea : generalAreasRegistry) {
         mods::log::debug("Registering: {}", generalArea.name);
@@ -244,18 +241,20 @@ ModResult MusicEntryRegistry::registerMusicEntries(ModError* error) {
         entryInterface.emplace_back(buildDefaultEntry(generalAreasRegistry[idx].name, entryCvars));
         idx++;
     }
-    int64_t idx2 = 0;
+    idx = 0;
     for (auto* entryCvars : musicEntries->dungeonEntries.getEntries()) {
-        entryInterface.emplace_back(buildDefaultEntry(dungeonsRegistry[idx2].name, entryCvars));
-        idx2++;
+        entryInterface.emplace_back(buildDefaultEntry(dungeonsRegistry[idx].name, entryCvars));
+        idx++;
     }
-    for (auto phases : musicEntries->bosses.getEntries()) {
-        for (auto entryCvars : phases) {
-            entryInterface.emplace_back(buildDefaultEntry(entryCvars.name, &entryCvars.cvars));
+    idx = 0;
+    for (auto boss : musicEntries->bosses.getEntries()) {
+        for (auto phase : boss) {
+            entryInterface.emplace_back(buildDefaultEntry(phase.name, &phase.cvars, bossRegistry[idx].bossName));
         }
+        idx++;
     }
 
-    return MOD_OK;
+    return result;
 }
 
 void MusicEntryRegistry::mapNextTracks() {
