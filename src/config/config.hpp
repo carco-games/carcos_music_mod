@@ -6,185 +6,46 @@
 #include <vector>
 
 struct MusicEntryConfigVars {
-    ConfigVarHandle playOriginalTrack;
-    ConfigVarHandle trackFilepath;
-    ConfigVarHandle volume;
-    ConfigVarHandle loopStartPosMs;
-    ConfigVarHandle fadeInDurationMs;
-    ConfigVarHandle fadeOutDurationMs;
+    ConfigVarHandle PlayOriginal;
+    ConfigVarHandle Filepath;
+    ConfigVarHandle Volume;
+    ConfigVarHandle LoopStartPosMs;
+    ConfigVarHandle FadeInDurationMs;
+    ConfigVarHandle FadeOutDurationMs;
+    std::string name;
 };
 
-// Add new track entries to the corresponding struct
-struct GeneralAreaMusicEntries {
-    MusicEntryConfigVars castleTown;
-    MusicEntryConfigVars cave;
-    MusicEntryConfigVars deathMountain;
-    MusicEntryConfigVars faronWoods;
-    MusicEntryConfigVars gerudoDesert;
-    MusicEntryConfigVars hiddenVillage;
-    MusicEntryConfigVars hyruleFieldDay;
-    MusicEntryConfigVars hyruleFieldNight;
-    MusicEntryConfigVars insideAHouse;
-    MusicEntryConfigVars insideDeathMountain;
-    MusicEntryConfigVars kakarikoGraveyard;
-    MusicEntryConfigVars kakarikoVillage;
-    MusicEntryConfigVars kakarikoSanctuary;
-    MusicEntryConfigVars lakeHylia;
-    MusicEntryConfigVars lostWoods;
-    MusicEntryConfigVars maloMart;
-    MusicEntryConfigVars ordonRanch;
-    MusicEntryConfigVars ordonVillage;
-    MusicEntryConfigVars twilight;
-    MusicEntryConfigVars shop;
+#define GET_ENTRIES(name)   \
+    &name,
+
+#define CREATE_ENTRIES(cvarName, trackName) \
+    MusicEntryConfigVars cvarName;          \
+    cvarName.name = trackName;
+
+struct GeneralAreaMusicCvars {
+    GENERAL_AREAS(CREATE_ENTRIES)
 
     std::vector<MusicEntryConfigVars*> getEntries() {
-        return {
-            &castleTown, &cave, &deathMountain, &faronWoods,
-            &gerudoDesert, &hiddenVillage, &hyruleFieldDay,
-            &hyruleFieldNight, &insideAHouse, &insideDeathMountain,
-            &kakarikoGraveyard, &kakarikoVillage, &kakarikoSanctuary,
-            &lakeHylia, &lostWoods, &maloMart, &ordonRanch, &ordonVillage,
-            &twilight, &shop
-        };
+        return {GENERAL_AREAS(GET_ENTRIES)};
     }
 };
 
-struct DungeonMusicEntries {
-    MusicEntryConfigVars forestTemple;
-    MusicEntryConfigVars goronMines;
-    MusicEntryConfigVars lakebedTemple;
-    MusicEntryConfigVars arbitersGrounds;
-    MusicEntryConfigVars snowpeakRuins;
-    MusicEntryConfigVars templeOfTime;
-    MusicEntryConfigVars cityInTheSky;
-    MusicEntryConfigVars palaceOfTwilight;
-    MusicEntryConfigVars hyruleCastle;
+struct DungeonMusicCvars {
+    DUNGEONS(CREATE_ENTRIES)
     
     std::vector<MusicEntryConfigVars*> getEntries() {
-        return {
-            &forestTemple, &goronMines, &lakebedTemple,
-            &arbitersGrounds, &snowpeakRuins, &templeOfTime,
-            &cityInTheSky, &palaceOfTwilight, &hyruleCastle
-        };
+        return {DUNGEONS(GET_ENTRIES)};
     }
 };
 
-struct BossMusicPhase {
-    const char* name;
-    MusicEntryConfigVars cvars;
-
-    BossMusicPhase(const char* name) : name(name) {}
-};
-
-struct BossMusicEntries {
-    std::vector<BossMusicPhase> diababa = {
-        {"Intro"},
-        {"Phase 1"},
-        {"Phase 2"},
-        {"Ook Appears"},
-        {"Vulnerable"},
-        {"Ending"}
-    };
-    std::vector<BossMusicPhase> fyrus = {
-        {"Intro"},
-        {"Phase 1"},
-        {"Vulnerable"},
-        {"Ending"}
-    };
-    std::vector<BossMusicPhase> morpheel = {
-        {"Intro 1"},
-        {"Phase 1"},
-        {"Intro 2"},
-        {"Phase 2"},
-        {"Vulnerable"},
-        {"Ending"}
-    };
-    std::vector<BossMusicPhase> stallord = {
-        {"Intro 1"},
-        {"Phase 1"},
-        {"Intro 2"},
-        {"Phase 2"},
-        {"Vulnerable"},
-        {"Ending"}
-    };
-    std::vector<BossMusicPhase> blizzeta = {
-        {"Intro"},
-        {"Phase 1"},
-        {"Phase 2"},
-        {"Ending"}
-    };
-    std::vector<BossMusicPhase> armogohma = {
-        {"Intro"},
-        {"Phase 1"},
-        {"Vulnerable"},
-        {"Phase 2"},
-        {"Ending"}
-    };
-    std::vector<BossMusicPhase> argorok = {
-        {"Intro 1"},
-        {"Phase 1"},
-        {"Intro 2"},
-        {"Phase 2"},
-        {"Vulnerable"},
-        {"Ending"}
-    };
-    std::vector<BossMusicPhase> zant = {
-        {"Intro"},
-        {"Phase 1"},
-        {"Phase 2"},
-        {"Phase 3"},
-        {"Phase 4"}
-    };
-    std::vector<BossMusicPhase> puppetZelda = {
-        {"Intro"},
-        {"Phase 1"}
-    };
-    std::vector<BossMusicPhase> ganon = {
-        {"Intro"},
-        {"Phase 1"},
-        {"Warp"}
-    };
-    std::vector<BossMusicPhase> ganondorfHorseback = {
-        {"Phase 1"}
-    };
-    std::vector<BossMusicPhase> ganondorf = {
-        {"Phase 1"},
-        {"Duel"}
-    };
+struct BossMusicCvars {
+    BOSSES(CREATE_ENTRIES)
     std::vector<size_t> numOfPhasesPerBoss = {
         6, 4, 6, 6, 4, 5, 6, 5, 2, 3, 1, 2
     };
 
-    std::vector<std::vector<BossMusicPhase>> getEntries() {
-        return {
-            diababa, fyrus, morpheel, stallord, blizzeta,
-            armogohma, argorok, zant, puppetZelda,
-            ganon, ganondorfHorseback, ganondorf
-        };
-    }
-};
-
-struct MusicEntries {
-    GeneralAreaMusicEntries generalAreaEntries;
-    DungeonMusicEntries dungeonEntries;
-    BossMusicEntries bosses;
-
-    size_t getAreaEntriesNum() {
-        return generalAreaEntries.getEntries().size();
-    }
-
-    size_t getDungeonEntriesNum() {
-        return dungeonEntries.getEntries().size();
-    }
-
-    size_t getBossEntriesNum() {
-        size_t num = 0;
-        for (auto boss : bosses.getEntries()) {
-            for (auto phase : boss) {
-                num++;
-            }
-        }
-        return num;
+    std::vector<MusicEntryConfigVars*> getEntries() {
+        return {BOSSES(GET_ENTRIES)};
     }
 };
 
@@ -273,7 +134,39 @@ enum Tracks {
     /* 0x4E */ TRACK_GNDRF_DUEL,
 };
 
-class MusicEntryRegistry {
+#define ENTRY_CVARS(X)                  \
+    X(PlayOriginal, bool, false)        \
+    X(Filepath, std::string, "")        \
+    X(Volume, float, 1.0f)              \
+    X(LoopStartPosMs, int64_t, 0)       \
+    X(FadeInDurationMs, int64_t, 0)     \
+    X(FadeOutDurationMs, int64_t, 0)    \
+
+#define DEFINE_AREA_GETTERS(cvar, type, default)                                        \
+    ConfigVarHandle getGeneralAreaCvar##cvar(int64_t track) {                           \
+        return generalAreaCvars.getEntries()[track]->cvar;                              \
+    }                                                                                   \
+    type getGeneralArea##cvar(int64_t track) {                                          \
+        return getOption<type>(generalAreaCvars.getEntries()[track]->cvar, default);    \
+    }
+
+#define DEFINE_DUNGEON_GETTERS(cvar, type, default)                                 \
+    ConfigVarHandle getDungeonCvar##cvar(int64_t track) {                           \
+        return dungeonCvars.getEntries()[track]->cvar;                              \
+    }                                                                               \
+    type getDungeon##cvar(int64_t track) {                                          \
+        return getOption<type>(dungeonCvars.getEntries()[track]->cvar, default);    \
+    }
+
+#define DEFINE_BOSS_GETTERS(cvar, type, default)                                 \
+    ConfigVarHandle getBossCvar##cvar(int64_t track) {                           \
+        return bossCvars.getEntries()[track]->cvar;                              \
+    }                                                                               \
+    type getBoss##cvar(int64_t track) {                                          \
+        return getOption<type>(bossCvars.getEntries()[track]->cvar, default);    \
+    }
+
+class ConfigHandler {
 public:
     class Entry {
     public:
@@ -287,6 +180,8 @@ public:
             /* 0x0 */ DYNAMIC,
             /* 0x1 */ END,
         };
+
+        std::string getTrackFilepath() { return trackFilepath; }
 
         // Pointer to the actual instance of ConfigVarHandles allows
         // for syncing settings changes wherever the music registry is used
@@ -306,15 +201,34 @@ public:
         bool playNextTrack;
     };
 
-    ModResult registerMusicEntries(ModError* error);
-    void assignNextTracks(int main_entry_id, int next_entry_id) { entryInterface[main_entry_id].nextTracks.emplace_back(&entryInterface[next_entry_id]); }
-    void assignNextTracks(int main_entry_id, std::vector<int> next_entry_ids) {
-        for (const auto& entry_id : next_entry_ids) {
-            entryInterface[main_entry_id].nextTracks.emplace_back(&entryInterface[entry_id]);
-        }
-    }
-    void mapNextTracks();
+    ConfigHandler();
+    ModResult initialize(ModError* error);
 
-    MusicEntries* musicEntries;
-    std::vector<Entry> entryInterface;
+    template <typename T>
+    T getOption(ConfigVarHandle handle, T fallback) {
+        T value = fallback;
+        auto result = MOD_OK;
+        if constexpr (std::is_same_v<T, bool>) {
+            result = svc_config->get_bool(mod_ctx, handle, &value);
+        } else {
+            result = svc_config->get_int(mod_ctx, handle, &value);
+        }
+        if (handle == 0 || result != MOD_OK) {
+            return fallback;
+        }
+        return value;
+    }
+
+    GeneralAreaMusicCvars* getGeneralAreaCvars() { return &generalAreaCvars; }
+    DungeonMusicCvars* getDungeonCvars() { return &dungeonCvars; }
+    BossMusicCvars* getBossCvars() { return &bossCvars; }
+
+    ENTRY_CVARS(DEFINE_AREA_GETTERS)
+    ENTRY_CVARS(DEFINE_DUNGEON_GETTERS)
+    ENTRY_CVARS(DEFINE_BOSS_GETTERS)
+
+    GeneralAreaMusicCvars generalAreaCvars;
+    DungeonMusicCvars dungeonCvars;
+    BossMusicCvars bossCvars;
+    // std::vector<Entry> entryInterface;
 };

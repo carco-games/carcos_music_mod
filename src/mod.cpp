@@ -32,6 +32,11 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
         return mods::set_error(error, result, "Failed to initialize ui");
     }
 
+    result = g_hookManager.addHooks(error);
+    if (result != MOD_OK) {
+        return mods::set_error(error, result, "Failed to add hooks");
+    }
+
     return result;
 }
 

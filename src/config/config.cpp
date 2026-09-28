@@ -8,7 +8,7 @@ IMPORT_SERVICE(ConfigService, svc_config);
 namespace {
 
 // Globals
-static MusicEntries g_musicEntries;
+ConfigHandler* g_self;
 
 // ConfigVar Value Getters
 bool get_bool_option(ConfigVarHandle handle, bool fallback) {
@@ -91,12 +91,12 @@ struct MusicEntryCvar {
 };
 
 static MusicEntryCvar musicEntryParts[] = {
-    {".playOriginal", true, &MusicEntryConfigVars::playOriginalTrack},
-    {".trackFilepath", "", &MusicEntryConfigVars::trackFilepath},
-    {".volume", 1.0f, &MusicEntryConfigVars::volume},
-    {".loopStartPosMs", 0, &MusicEntryConfigVars::loopStartPosMs},
-    {".fadeInDurationMs", 0, &MusicEntryConfigVars::fadeInDurationMs},
-    {".fadeOutDurationMs", 0, &MusicEntryConfigVars::fadeOutDurationMs},
+    {".playOriginal", true, &MusicEntryConfigVars::PlayOriginal},
+    {".trackFilepath", "", &MusicEntryConfigVars::Filepath},
+    {".volume", 1.0f, &MusicEntryConfigVars::Volume},
+    {".loopStartPosMs", 0, &MusicEntryConfigVars::LoopStartPosMs},
+    {".fadeInDurationMs", 0, &MusicEntryConfigVars::FadeInDurationMs},
+    {".fadeOutDurationMs", 0, &MusicEntryConfigVars::FadeOutDurationMs},
 };
 
 ModResult register_music_entry(const char* baseName, MusicEntryConfigVars& outEntry, ModError* error) {
@@ -129,57 +129,25 @@ struct MusicEntry {
     MusicEntryConfigVars& cvars;
 };
 
+#define GA_REGISTRY(cvarName, name)                     \
+    {name, g_self->getGeneralAreaCvars()->cvarName},
+
 MusicEntry generalAreasRegistry[] = {
-    {"Castle Town", g_musicEntries.generalAreaEntries.castleTown},
-    {"Cave", g_musicEntries.generalAreaEntries.cave},
-    {"Death Mountain", g_musicEntries.generalAreaEntries.deathMountain},
-    {"Faron Woods", g_musicEntries.generalAreaEntries.faronWoods},
-    {"Gerudo Desert", g_musicEntries.generalAreaEntries.gerudoDesert},
-    {"Hidden Village", g_musicEntries.generalAreaEntries.hiddenVillage},
-    {"Hyrule Field - Day", g_musicEntries.generalAreaEntries.hyruleFieldDay},
-    {"Hyrule Field - Night", g_musicEntries.generalAreaEntries.hyruleFieldNight},
-    {"Inside A House", g_musicEntries.generalAreaEntries.insideAHouse},
-    {"Inside Death Mountain", g_musicEntries.generalAreaEntries.insideDeathMountain},
-    {"Kakariko Graveyard", g_musicEntries.generalAreaEntries.kakarikoGraveyard},
-    {"Kakariko Village", g_musicEntries.generalAreaEntries.kakarikoVillage},
-    {"Kakariko Sanctuary", g_musicEntries.generalAreaEntries.kakarikoSanctuary},
-    {"Lake Hylia", g_musicEntries.generalAreaEntries.lakeHylia},
-    {"Lost Woods", g_musicEntries.generalAreaEntries.lostWoods},
-    {"Malo Mart", g_musicEntries.generalAreaEntries.maloMart},
-    {"Ordon Ranch", g_musicEntries.generalAreaEntries.ordonRanch},
-    {"Ordon Village", g_musicEntries.generalAreaEntries.ordonVillage},
-    {"Twilight", g_musicEntries.generalAreaEntries.twilight},
-    {"Shop", g_musicEntries.generalAreaEntries.shop},
+    GENERAL_AREAS(GA_REGISTRY)
 };
+
+#define DUNGEONS_REGISTRY(cvarName, name)           \
+    {name, g_self->getDungeonCvars()->cvarName},
 
 MusicEntry dungeonsRegistry[] = {
-    {"Forest Temple", g_musicEntries.dungeonEntries.forestTemple},
-    {"Goron Mines", g_musicEntries.dungeonEntries.goronMines},
-    {"Lakebed Temple", g_musicEntries.dungeonEntries.lakebedTemple},
-    {"Arbiter's Grounds", g_musicEntries.dungeonEntries.arbitersGrounds},
-    {"Snowpeak Ruins", g_musicEntries.dungeonEntries.snowpeakRuins},
-    {"Temple Of Time", g_musicEntries.dungeonEntries.templeOfTime},
-    {"City In The Sky", g_musicEntries.dungeonEntries.cityInTheSky},
-    {"Palace Of Twilight", g_musicEntries.dungeonEntries.palaceOfTwilight},
-    {"Hyrule Castle", g_musicEntries.dungeonEntries.hyruleCastle},
+    DUNGEONS(DUNGEONS_REGISTRY)
 };
 
-struct BossMusicRegistry {
-    const char* bossName;
-    std::vector<BossMusicPhase> BossMusicEntries::* boss;
-} bossRegistry[12] = {
-    {"Diababa", &BossMusicEntries::diababa},
-    {"Fyrus", &BossMusicEntries::fyrus},
-    {"Morpheel", &BossMusicEntries::morpheel},
-    {"Stallord", &BossMusicEntries::stallord},
-    {"Blizzeta", &BossMusicEntries::blizzeta},
-    {"Armogohma", &BossMusicEntries::armogohma},
-    {"Argorok", &BossMusicEntries::argorok},
-    {"Zant", &BossMusicEntries::zant},
-    {"Puppet Zelda", &BossMusicEntries::puppetZelda},
-    {"Ganon", &BossMusicEntries::ganon},
-    {"Ganondorf Horseback", &BossMusicEntries::ganondorfHorseback},
-    {"Ganondorf", &BossMusicEntries::ganondorf}
+#define BOSS_REGISTRY(cvarName, name)           \
+    {name, g_self->getBossCvars()->cvarName},
+
+MusicEntry bossesRegistry[] = {
+    BOSSES(BOSS_REGISTRY)
 };
 
 #define REGISTER_BOSS_ENTRY(bossEntry)                          \
@@ -189,7 +157,7 @@ struct BossMusicRegistry {
         REGISTER_MUSIC_ENTRY(entryName.c_str(), phase.cvars);   \
     }
 
-MusicEntryRegistry::Entry::Entry(MusicEntryConfigVars* cvars_p, const char* name, bool playOriginalTrack,
+ConfigHandler::Entry::Entry(MusicEntryConfigVars* cvars_p, const char* name, bool playOriginalTrack,
                                  std::string trackFilepath, float volume, int loopStartPosMs,
                                  int fadeInDurationMs, int fadeOutDurationMs, const char* baseName = "") {
     this->cvars_p = cvars_p;
@@ -205,98 +173,36 @@ MusicEntryRegistry::Entry::Entry(MusicEntryConfigVars* cvars_p, const char* name
     this->playNextTrack = false;
 }
 
-MusicEntryRegistry::Entry buildDefaultEntry(const char* name, MusicEntryConfigVars* entryCvars, const char* baseName = "") {
-    return MusicEntryRegistry::Entry{
+ConfigHandler::Entry buildDefaultEntry(const char* name, MusicEntryConfigVars* entryCvars, const char* baseName = "") {
+    return ConfigHandler::Entry{
         entryCvars,
         name,
-        get_bool_option(entryCvars->playOriginalTrack, true),
-        get_str_option(entryCvars->trackFilepath, ""),
-        get_float_option(entryCvars->volume, 1.0f),
-        get_int_option(entryCvars->loopStartPosMs, 0),
-        get_int_option(entryCvars->fadeInDurationMs, 0),
-        get_int_option(entryCvars->fadeOutDurationMs, 0),
+        get_bool_option(entryCvars->PlayOriginal, true),
+        get_str_option(entryCvars->Filepath, ""),
+        get_float_option(entryCvars->Volume, 1.0f),
+        get_int_option(entryCvars->LoopStartPosMs, 0),
+        get_int_option(entryCvars->FadeInDurationMs, 0),
+        get_int_option(entryCvars->FadeOutDurationMs, 0),
         baseName
     };
 }
 
-ModResult MusicEntryRegistry::registerMusicEntries(ModError* error) {
+ConfigHandler::ConfigHandler() {
+    g_self = this;
+}
+
+ModResult ConfigHandler::initialize(ModError* error) {
     ModResult result;
 
     for (auto& generalArea : generalAreasRegistry) {
-        mods::log::debug("Registering: {}", generalArea.name);
         REGISTER_MUSIC_ENTRY(generalArea.name, generalArea.cvars);
     }
     for (auto& dungeonArea : dungeonsRegistry) {
         REGISTER_MUSIC_ENTRY(dungeonArea.name, dungeonArea.cvars);
     }
-    for (auto& bossEntry : bossRegistry) {
-        REGISTER_BOSS_ENTRY(bossEntry);
-    }
-
-    musicEntries = &g_musicEntries;
-
-    // Map cvars to entryInterface
-    int64_t idx = 0;
-    for (auto* entryCvars : musicEntries->generalAreaEntries.getEntries()) {
-        entryInterface.emplace_back(buildDefaultEntry(generalAreasRegistry[idx].name, entryCvars));
-        idx++;
-    }
-    idx = 0;
-    for (auto* entryCvars : musicEntries->dungeonEntries.getEntries()) {
-        entryInterface.emplace_back(buildDefaultEntry(dungeonsRegistry[idx].name, entryCvars));
-        idx++;
-    }
-    idx = 0;
-    for (auto boss : musicEntries->bosses.getEntries()) {
-        for (auto phase : boss) {
-            entryInterface.emplace_back(buildDefaultEntry(phase.name, &phase.cvars, bossRegistry[idx].bossName));
-        }
-        idx++;
+    for (auto& boss : bossesRegistry) {
+        REGISTER_MUSIC_ENTRY(boss.name, boss.cvars);
     }
 
     return result;
-}
-
-void MusicEntryRegistry::mapNextTracks() {
-    assignNextTracks(TRACK_HYRULE_FIELD_DAY, TRACK_HYRULE_FIELD_NIGHT);
-    assignNextTracks(TRACK_DIABABA_INTRO, TRACK_DIABABA_PHASE_1);
-    assignNextTracks(TRACK_DIABABA_PHASE_1, TRACK_DIABABA_PHASE_2);
-    assignNextTracks(TRACK_DIABABA_PHASE_2, {TRACK_DIABABA_VULN, TRACK_DIABABA_END});
-    assignNextTracks(TRACK_DIABABA_OOK_APPEARS, TRACK_DIABABA_PHASE_2);
-    assignNextTracks(TRACK_DIABABA_VULN, {TRACK_DIABABA_PHASE_2, TRACK_DIABABA_END});
-    assignNextTracks(TRACK_FYRUS_INTRO, TRACK_FYRUS_PHASE_1);
-    assignNextTracks(TRACK_FYRUS_PHASE_1, {TRACK_FYRUS_VULN, TRACK_FYRUS_END});
-    assignNextTracks(TRACK_FYRUS_VULN, {TRACK_FYRUS_PHASE_1, TRACK_FYRUS_END});
-    assignNextTracks(TRACK_MORPHEEL_INTRO_1, TRACK_MORPHEEL_PHASE_1);
-    assignNextTracks(TRACK_MORPHEEL_PHASE_1, TRACK_MORPHEEL_INTRO_2);
-    assignNextTracks(TRACK_MORPHEEL_INTRO_2, TRACK_MORPHEEL_PHASE_2);
-    assignNextTracks(TRACK_MORPHEEL_PHASE_2, {TRACK_MORPHEEL_VULN, TRACK_MORPHEEL_END});
-    assignNextTracks(TRACK_MORPHEEL_VULN, {TRACK_MORPHEEL_PHASE_2, TRACK_MORPHEEL_END});
-    assignNextTracks(TRACK_STALLORD_INTRO_1, TRACK_STALLORD_PHASE_1);
-    assignNextTracks(TRACK_STALLORD_PHASE_1, TRACK_STALLORD_INTRO_2);
-    assignNextTracks(TRACK_STALLORD_INTRO_2, TRACK_STALLORD_PHASE_2);
-    assignNextTracks(TRACK_STALLORD_PHASE_2, {TRACK_STALLORD_VULN, TRACK_STALLORD_END});
-    assignNextTracks(TRACK_STALLORD_VULN, {TRACK_STALLORD_PHASE_2, TRACK_STALLORD_END});
-    assignNextTracks(TRACK_BLIZZETA_INTRO, TRACK_BLIZZETA_PHASE_1);
-    assignNextTracks(TRACK_BLIZZETA_PHASE_1, TRACK_BLIZZETA_PHASE_2);
-    assignNextTracks(TRACK_BLIZZETA_PHASE_2, TRACK_BLIZZETA_END);
-    assignNextTracks(TRACK_ARMOGOHMA_INTRO, TRACK_ARMOGOHMA_PHASE_1);
-    assignNextTracks(TRACK_ARMOGOHMA_PHASE_1, {TRACK_ARMOGOHMA_VULN, TRACK_ARMOGOHMA_PHASE_2});
-    assignNextTracks(TRACK_ARMOGOHMA_VULN, {TRACK_ARMOGOHMA_PHASE_1, TRACK_ARMOGOHMA_PHASE_2});
-    assignNextTracks(TRACK_ARMOGOHMA_PHASE_2, TRACK_ARMOGOHMA_END);
-    assignNextTracks(TRACK_ARGOROK_INTRO_1, TRACK_ARGOROK_PHASE_1);
-    assignNextTracks(TRACK_ARGOROK_PHASE_1, TRACK_ARGOROK_INTRO_2);
-    assignNextTracks(TRACK_ARGOROK_INTRO_2, TRACK_ARGOROK_PHASE_2);
-    assignNextTracks(TRACK_ARGOROK_PHASE_2, {TRACK_ARGOROK_VULN, TRACK_ARGOROK_END});
-    assignNextTracks(TRACK_ARGOROK_VULN, {TRACK_ARGOROK_PHASE_2, TRACK_ARGOROK_END});
-    assignNextTracks(TRACK_ZANT_INTRO, TRACK_ZANT_PHASE_1);
-    assignNextTracks(TRACK_ZANT_PHASE_1, TRACK_ZANT_PHASE_2);
-    assignNextTracks(TRACK_ZANT_PHASE_2, TRACK_ZANT_PHASE_3);
-    assignNextTracks(TRACK_ZANT_PHASE_3, TRACK_ZANT_PHASE_4);
-    assignNextTracks(TRACK_PUPPET_ZELDA_INTRO, TRACK_PUPPET_ZELDA_PHASE_1);
-    assignNextTracks(TRACK_GANON_INTRO, TRACK_GANON_PHASE_1);
-    assignNextTracks(TRACK_GANON_PHASE_1, TRACK_GANON_WARP);
-    assignNextTracks(TRACK_GANON_WARP, TRACK_GANON_PHASE_1);
-    assignNextTracks(TRACK_GNDRF_PHASE_1, TRACK_GNDRF_DUEL);
-    assignNextTracks(TRACK_GNDRF_DUEL, TRACK_GNDRF_PHASE_1);
 }
