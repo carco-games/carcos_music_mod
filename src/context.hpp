@@ -1,7 +1,9 @@
 #pragma once
 
 #include "mods/service.hpp"
+#include "mods/svc/log.hpp"
 #include <string>
+#include <vector>
 
 extern "C" {
     extern ModContext* mod_ctx;
@@ -52,16 +54,16 @@ extern "C" {
     X(Z2BGM_TWILIGHT, GA_TWILIGHT)                      \
     X(Z2BGM_SHOP01, GA_SHOP)
 
-#define DUNGEONS(X)                             \
-    X(ForestTemple, "Forest Temple")            \
-    X(GoronMines, "Goron Mines")                \
-    X(LakebedTemple, "Lakebed Temple")          \
-    X(ArbitersGrounds, "Arbiter's Grounds")     \
-    X(SnowpeakRuins, "Snowpeak Ruins")          \
-    X(TempleOfTime, "Temple Of Time")           \
-    X(CityInTheSky, "City In The Sky")          \
-    X(PalaceOfTwilight, "Palace Of Twilight")   \
-    X(HyruleCastle, "Hyrule Castle")
+#define DUNGEONS(X)                                                     \
+    X(ForestTemple, "Forest Temple", DUNG_FOREST_TEMPLE)                \
+    X(GoronMines, "Goron Mines", DUNG_GORON_MINES)                      \
+    X(LakebedTemple, "Lakebed Temple", DUNG_LAKEBED_TEMPLE)             \
+    X(ArbitersGrounds, "Arbiter's Grounds", DUNG_ARBITERS_GROUNDS)      \
+    X(SnowpeakRuins, "Snowpeak Ruins", DUNG_SNOWPEAK_RUINS)             \
+    X(TempleOfTime, "Temple Of Time", DUNG_TEMPLE_OF_TIME)              \
+    X(CityInTheSky, "City In The Sky", DUNG_CITY_IN_THE_SKY)            \
+    X(PalaceOfTwilight, "Palace Of Twilight", DUNG_PALACE_OF_TWILIGHT)  \
+    X(HyruleCastle, "Hyrule Castle", DUNG_HYRULE_CASTLE)
 
 #define DUNGEON_BGM_START_MAP(X)                    \
     X(Z2BGM_DUNGEON_FOREST, DUNG_FOREST_TEMPLE)     \
@@ -74,84 +76,84 @@ extern "C" {
     X(Z2BGM_DUNGEON_LV8, DUNG_PALACE_OF_TWILIGHT)   \
     X(Z2BGM_DUNGEON_LV9_02, DUNG_HYRULE_CASTLE)
 
-#define BOSS_PHASE(X, cvarName, name, phase, phaseName) \
-    X(cvarName##phase, #name " - " phaseName)
+#define BOSS_PHASE(X, cvarName, name, phase, phaseName, trackID)    \
+    X(cvarName##phase, #name " - " phaseName, trackID)
 
-#define DIABABA(X)                                              \
-    BOSS_PHASE(X, Diababa, Diababa, Intro, "Intro")             \
-    BOSS_PHASE(X, Diababa, Diababa, Phase1, "Phase 1")          \
-    BOSS_PHASE(X, Diababa, Diababa, Phase2, "Phase 2")          \
-    BOSS_PHASE(X, Diababa, Diababa, OokAppears, "Ook Appears")  \
-    BOSS_PHASE(X, Diababa, Diababa, Vuln, "Vulnerable")         \
-    BOSS_PHASE(X, Diababa, Diababa, End, "Ending")
+#define DIABABA(X)                                                                          \
+    BOSS_PHASE(X, Diababa, Diababa, Intro, "Intro", BOSS_DIABABA_INTRO)                     \
+    BOSS_PHASE(X, Diababa, Diababa, Phase1, "Phase 1", BOSS_DIABABA_PHASE_1)                \
+    BOSS_PHASE(X, Diababa, Diababa, Phase2, "Phase 2", BOSS_DIABABA_PHASE_2)                \
+    BOSS_PHASE(X, Diababa, Diababa, OokAppears, "Ook Appears", BOSS_DIABABA_OOK_APPEARS)    \
+    BOSS_PHASE(X, Diababa, Diababa, Vuln, "Vulnerable", BOSS_DIABABA_VULN)                  \
+    BOSS_PHASE(X, Diababa, Diababa, End, "Ending", BOSS_DIABABA_END)
 
-#define FYRUS(X)                                    \
-    BOSS_PHASE(X, Fyrus, Fyrus, Intro, "Intro")     \
-    BOSS_PHASE(X, Fyrus, Fyrus, Phase1, "Phase 1")  \
-    BOSS_PHASE(X, Fyrus, Fyrus, Vuln, "Vulnerable") \
-    BOSS_PHASE(X, Fyrus, Fyrus, End, "Ending")
+#define FYRUS(X)                                                        \
+    BOSS_PHASE(X, Fyrus, Fyrus, Intro, "Intro", BOSS_FYRUS_INTRO)       \
+    BOSS_PHASE(X, Fyrus, Fyrus, Phase1, "Phase 1", BOSS_FYRUS_PHASE_1)  \
+    BOSS_PHASE(X, Fyrus, Fyrus, Vuln, "Vulnerable", BOSS_FYRUS_VULN)    \
+    BOSS_PHASE(X, Fyrus, Fyrus, End, "Ending", BOSS_FYRUS_END)
 
-#define MORPHEEL(X)                                         \
-    BOSS_PHASE(X, Morpheel, Morpheel, Intro1, "Intro 1")    \
-    BOSS_PHASE(X, Morpheel, Morpheel, Phase1, "Phase 1")    \
-    BOSS_PHASE(X, Morpheel, Morpheel, Intro2, "Intro 2")    \
-    BOSS_PHASE(X, Morpheel, Morpheel, Phase2, "Phase 2")    \
-    BOSS_PHASE(X, Morpheel, Morpheel, Vuln, "Vulnerable")   \
-    BOSS_PHASE(X, Morpheel, Morpheel, End, "Ending")
+#define MORPHEEL(X)                                                             \
+    BOSS_PHASE(X, Morpheel, Morpheel, Intro1, "Intro 1", BOSS_MORPHEEL_INTRO_1) \
+    BOSS_PHASE(X, Morpheel, Morpheel, Phase1, "Phase 1", BOSS_MORPHEEL_PHASE_1) \
+    BOSS_PHASE(X, Morpheel, Morpheel, Intro2, "Intro 2", BOSS_MORPHEEL_INTRO_2) \
+    BOSS_PHASE(X, Morpheel, Morpheel, Phase2, "Phase 2", BOSS_MORPHEEL_PHASE_2) \
+    BOSS_PHASE(X, Morpheel, Morpheel, Vuln, "Vulnerable", BOSS_MORPHEEL_VULN)   \
+    BOSS_PHASE(X, Morpheel, Morpheel, End, "Ending", BOSS_MORPHEEL_END)
 
-#define STALLORD(X)                                         \
-    BOSS_PHASE(X, Stallord, Stallord, Intro1, "Intro 1")    \
-    BOSS_PHASE(X, Stallord, Stallord, Phase1, "Phase 1")    \
-    BOSS_PHASE(X, Stallord, Stallord, Intro2, "Intro 2")    \
-    BOSS_PHASE(X, Stallord, Stallord, Phase2, "Phase 2")    \
-    BOSS_PHASE(X, Stallord, Stallord, Vuln, "Vulnerable")   \
-    BOSS_PHASE(X, Stallord, Stallord, End, "Ending")
+#define STALLORD(X)                                                             \
+    BOSS_PHASE(X, Stallord, Stallord, Intro1, "Intro 1", BOSS_STALLORD_INTRO_1) \
+    BOSS_PHASE(X, Stallord, Stallord, Phase1, "Phase 1", BOSS_STALLORD_PHASE_1) \
+    BOSS_PHASE(X, Stallord, Stallord, Intro2, "Intro 2", BOSS_STALLORD_INTRO_2) \
+    BOSS_PHASE(X, Stallord, Stallord, Phase2, "Phase 2", BOSS_STALLORD_PHASE_2) \
+    BOSS_PHASE(X, Stallord, Stallord, Vuln, "Vulnerable", BOSS_STALLORD_VULN)   \
+    BOSS_PHASE(X, Stallord, Stallord, End, "Ending", BOSS_STALLORD_END)
 
-#define BLIZZETA(X)                                         \
-    BOSS_PHASE(X, Blizzeta, Blizzeta, Intro, "Intro")       \
-    BOSS_PHASE(X, Blizzeta, Blizzeta, Phase1, "Phase 1")    \
-    BOSS_PHASE(X, Blizzeta, Blizzeta, Phase2, "Phase 2")    \
-    BOSS_PHASE(X, Blizzeta, Blizzeta, End, "Ending")
+#define BLIZZETA(X)                                                             \
+    BOSS_PHASE(X, Blizzeta, Blizzeta, Intro, "Intro", BOSS_BLIZZETA_INTRO)      \
+    BOSS_PHASE(X, Blizzeta, Blizzeta, Phase1, "Phase 1", BOSS_BLIZZETA_PHASE_1) \
+    BOSS_PHASE(X, Blizzeta, Blizzeta, Phase2, "Phase 2", BOSS_BLIZZETA_PHASE_2) \
+    BOSS_PHASE(X, Blizzeta, Blizzeta, End, "Ending", BOSS_BLIZZETA_END)
 
-#define ARMOGOHMA(X)                                        \
-    BOSS_PHASE(X, Armogohma, Armogohma, Intro, "Intro")     \
-    BOSS_PHASE(X, Armogohma, Armogohma, Phase1, "Phase 1")  \
-    BOSS_PHASE(X, Armogohma, Armogohma, Vuln, "Vulnerable") \
-    BOSS_PHASE(X, Armogohma, Armogohma, Phase2, "Phase 2")  \
-    BOSS_PHASE(X, Armogohma, Armogohma, End, "Ending")
+#define ARMOGOHMA(X)                                                                \
+    BOSS_PHASE(X, Armogohma, Armogohma, Intro, "Intro", BOSS_ARMOGOHMA_INTRO)       \
+    BOSS_PHASE(X, Armogohma, Armogohma, Phase1, "Phase 1", BOSS_ARMOGOHMA_PHASE_1)  \
+    BOSS_PHASE(X, Armogohma, Armogohma, Vuln, "Vulnerable", BOSS_ARMOGOHMA_VULN)    \
+    BOSS_PHASE(X, Armogohma, Armogohma, Phase2, "Phase 2", BOSS_ARMOGOHMA_PHASE_2)  \
+    BOSS_PHASE(X, Armogohma, Armogohma, End, "Ending", BOSS_ARMOGOHMA_END)
 
-#define ARGOROK(X)                                      \
-    BOSS_PHASE(X, Argorok, Argorok, Intro1, "Intro 1")  \
-    BOSS_PHASE(X, Argorok, Argorok, Phase1, "Phase 1")  \
-    BOSS_PHASE(X, Argorok, Argorok, Intro2, "Intro 2")  \
-    BOSS_PHASE(X, Argorok, Argorok, Phase2, "Phase 2")  \
-    BOSS_PHASE(X, Argorok, Argorok, Vuln, "Vulnerable") \
-    BOSS_PHASE(X, Argorok, Argorok, End, "Ending")
+#define ARGOROK(X)                                                              \
+    BOSS_PHASE(X, Argorok, Argorok, Intro1, "Intro 1", BOSS_ARGOROK_INTRO_1)    \
+    BOSS_PHASE(X, Argorok, Argorok, Phase1, "Phase 1", BOSS_ARGOROK_PHASE_1)    \
+    BOSS_PHASE(X, Argorok, Argorok, Intro2, "Intro 2", BOSS_ARGOROK_INTRO_2)    \
+    BOSS_PHASE(X, Argorok, Argorok, Phase2, "Phase 2", BOSS_ARGOROK_PHASE_2)    \
+    BOSS_PHASE(X, Argorok, Argorok, Vuln, "Vulnerable", BOSS_ARGOROK_VULN)      \
+    BOSS_PHASE(X, Argorok, Argorok, End, "Ending", BOSS_ARGOROK_END)
 
-#define ZANT(X)                                     \
-    BOSS_PHASE(X, Zant, Zant, Intro, "Intro")       \
-    BOSS_PHASE(X, Zant, Zant, Phase1, "Phase 1")    \
-    BOSS_PHASE(X, Zant, Zant, Phase2, "Phase 2")    \
-    BOSS_PHASE(X, Zant, Zant, Phase3, "Phase 3")    \
-    BOSS_PHASE(X, Zant, Zant, Phase4, "Phase 4")
+#define ZANT(X)                                                     \
+    BOSS_PHASE(X, Zant, Zant, Intro, "Intro", BOSS_ZANT_INTRO)      \
+    BOSS_PHASE(X, Zant, Zant, Phase1, "Phase 1", BOSS_ZANT_PHASE_1) \
+    BOSS_PHASE(X, Zant, Zant, Phase2, "Phase 2", BOSS_ZANT_PHASE_2) \
+    BOSS_PHASE(X, Zant, Zant, Phase3, "Phase 3", BOSS_ZANT_PHASE_3) \
+    BOSS_PHASE(X, Zant, Zant, Phase4, "Phase 4", BOSS_ZANT_PHASE_4)
 
-#define PUPPET_ZELDA(X)                                         \
-    BOSS_PHASE(X, PuppetZelda, Puppet Zelda, Intro, "Intro")    \
-    BOSS_PHASE(X, PuppetZelda, Puppet Zelda, Phase1, "Phase 1")
+#define PUPPET_ZELDA(X)                                                                     \
+    BOSS_PHASE(X, PuppetZelda, Puppet Zelda, Intro, "Intro", BOSS_PUPPET_ZELDA_INTRO)       \
+    BOSS_PHASE(X, PuppetZelda, Puppet Zelda, Phase1, "Phase 1", BOSS_PUPPET_ZELDA_PHASE_1)
 
-#define GANON(X)                                    \
-    BOSS_PHASE(X, Ganon, Ganon, Intro, "Intro")     \
-    BOSS_PHASE(X, Ganon, Ganon, Phase1, "Phase 1")  \
-    BOSS_PHASE(X, Ganon, Ganon, Warp, "Warp")
+#define GANON(X)                                                        \
+    BOSS_PHASE(X, Ganon, Ganon, Intro, "Intro", BOSS_GANON_INTRO)       \
+    BOSS_PHASE(X, Ganon, Ganon, Phase1, "Phase 1", BOSS_GANON_PHASE_1)  \
+    BOSS_PHASE(X, Ganon, Ganon, Warp, "Warp", BOSS_GANON_WARP)
 
-#define GANONDORF_HORSEBACK(X)                                                  \
-    BOSS_PHASE(X, GanondorfHorseback, Ganondorf Horseback, Phase1, "Phase 1")   
+#define GANONDORF_HORSEBACK(X)                                                                                  \
+    BOSS_PHASE(X, GanondorfHorseback, Ganondorf Horseback, Phase1, "Phase 1", BOSS_GANONDORF_HORSEBACK_PHASE_1)   
 
-#define GANONDORF(X)                                        \
-    BOSS_PHASE(X, Ganondorf, Ganondorf, Phase1, "Phase 1")  \
-    BOSS_PHASE(X, Ganondorf, Ganondorf, Duel, "Duel")
+#define GANONDORF(X)                                                                \
+    BOSS_PHASE(X, Ganondorf, Ganondorf, Phase1, "Phase 1", BOSS_GANONDORF_PHASE_1)  \
+    BOSS_PHASE(X, Ganondorf, Ganondorf, Duel, "Duel", BOSS_GANONDORF_DUEL)
 
-// (cvarName, name, phase, phaseName)
+// (cvarName, name, phase, phaseName, trackID)
 #define BOSSES(X)           \
     DIABABA(X)              \
     FYRUS(X)                \

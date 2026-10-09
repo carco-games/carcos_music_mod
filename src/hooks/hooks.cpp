@@ -12,7 +12,7 @@
 IMPORT_SERVICE(HookService, svc_hook);
 
 // Globals
-HookManager* g_self;
+HooksManager* g_hooks;
 bool g_isCustomMusicPlaying = false;
 
 DEFINE_HOOK(&Z2SeqMgr::bgmStart, BgmStart);
@@ -48,7 +48,7 @@ DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
 HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
     u32 bgmID = mods::arg<u32>(args, 1);
-    ConfigHandler* configHandler = g_self->getConfigHandler();
+    ConfigHandler* configHandler = g_hooks->getConfigHandler();
     bool playOriginal = true;
 
     // I need a better way to check for day to night
@@ -79,14 +79,14 @@ void onBgmStartPost(ModContext*, void*, void*, void*) {
 }
 
 HookAction onBgmStop(ModContext*, void*, void*, void*) {
-    g_self->setCustomMusicPlaying(false);
+    g_hooks->setCustomMusicPlaying(false);
     return HOOK_CONTINUE;
 }
 
 HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
     Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
     u32 bgmID = mods::arg<u32>(args, 1);
-    ConfigHandler* configHandler = g_self->getConfigHandler();
+    ConfigHandler* configHandler = g_hooks->getConfigHandler();
 
     if (bgmID == -1) {
         return HOOK_CONTINUE;
@@ -102,7 +102,7 @@ HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
 
 HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
     Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
-    ConfigHandler* configHandler = g_self->getConfigHandler();
+    ConfigHandler* configHandler = g_hooks->getConfigHandler();
     bool playOriginal = true;
 
     switch (seqMgr.getStreamBgmID()) {
@@ -115,7 +115,7 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
 HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
     Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
     s32 status = mods::arg<s32>(args, 1);
-    ConfigHandler* configHandler = g_self->getConfigHandler();
+    ConfigHandler* configHandler = g_hooks->getConfigHandler();
     bool playOriginal = true;
 
     switch (seqMgr.getMainBgmID()) {
@@ -157,7 +157,8 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
     }
 }
 
-ModResult HookManager::initialize(ModError* error) {
+ModResult HooksManager::initialize(ModError* error) {
+    g_hooks = this;
     ModResult result;
     PRE_HOOK(BgmStart, onBgmStartPre, "Failed to pre-hook bgmStart");
     POST_HOOK(BgmStart, onBgmStartPost, "Failed to post-hook bgmStart");

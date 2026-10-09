@@ -21,7 +21,7 @@
         return mods::set_error(error, result, error_msg);   \
     }
 
-class HookManager {
+class HooksManager {
 public:
     enum MainBgm {
         /* 0x0 */ BGM_HYRULE_FIELD,
@@ -29,10 +29,7 @@ public:
         /* 0x2 */ BGM_
     };
 
-    HookManager(MusicEntryRegistry& registry) : registry(&registry) {}
     ModResult initialize(ModError* error);
-
-    MusicEntryRegistry* getMusicEntryRegistry() { return registry; }
     bool getIsCustomMusicPlaying() { return isCustomMusicPlaying; }
     void setCustomMusicPlaying(bool value) { isCustomMusicPlaying = value; }
     ConfigHandler* getConfigHandler() { return configHandler; }

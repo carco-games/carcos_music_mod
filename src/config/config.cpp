@@ -5,204 +5,109 @@
 
 IMPORT_SERVICE(ConfigService, svc_config);
 
-namespace {
+ConfigHandler* g_config;
 
-// Globals
-ConfigHandler* g_self;
+#define CREATE_GLOBAL_CVARS(cvarName)                       \
+    ConfigVarHandle g_cvar##cvarName##PlayOriginal;         \
+    ConfigVarHandle g_cvar##cvarName##Filepath;             \
+    ConfigVarHandle g_cvar##cvarName##Volume;               \
+    ConfigVarHandle g_cvar##cvarName##LoopStartPosMs;       \
+    ConfigVarHandle g_cvar##cvarName##FadeInDurationMs;     \
+    ConfigVarHandle g_cvar##cvarName##FadeOutDurationMs;
 
-// ConfigVar Value Getters
-bool get_bool_option(ConfigVarHandle handle, bool fallback) {
-    bool value = fallback;
-    if (handle == 0 || svc_config->get_bool(mod_ctx, handle, &value) != MOD_OK) {
-        return fallback;
-    }
-    return value;
-}
+GENERAL_AREAS(CREATE_GLOBAL_CVARS);
+DUNGEONS(CREATE_GLOBAL_CVARS);
+BOSSES(CREATE_GLOBAL_CVARS);
 
-std::string get_str_option(ConfigVarHandle handle, const std::string& fallback) {
-    std::string value{};
-    size_t outLength{};
-    svc_config->get_string(mod_ctx, handle, NULL, 0, &outLength);
-    value.resize(outLength);
-    if (handle == 0 || svc_config->get_string(
-                           mod_ctx, handle, value.data(), value.size() + 1, &outLength) != MOD_OK)
-    {
-        return fallback;
-    }
-    return value;
-}
+#define REGISTER_MUSIC_TRACK_CVARS(cvarName, name, trackID)                     \
+    std::vector<ConfigVarHandle*> cvars = {&g_cvar##cvarName##PlayOriginal,     \
+        &g_cvar##cvarName##Filepath, &g_cvar##cvarName##Volume,                 \
+        &g_cvar##cvarName##LoopStartPosMs, &g_cvar##cvarName##FadeInDurationMs, \
+        &g_cvar##cvarName##FadeOutDurationMs};                                  \
+    registerMusicTrackCvars(#cvarName, name, cvars, trackID, error);
 
-float get_float_option(ConfigVarHandle handle, float fallback) {
-    double value = fallback;
-    if (handle == 0 || svc_config->get_float(mod_ctx, handle, &value) != MOD_OK) {
-        return fallback;
-    }
-    return value;
-}
-
-int get_int_option(ConfigVarHandle handle, int64_t fallback) {
-    int64_t value = fallback;
-    if (handle == 0 || svc_config->get_int(mod_ctx, handle, &value) != MOD_OK) {
-        return fallback;
-    }
-    return value;
-}
-
-template <typename T>
-bool registration_helper(
-    const char* baseName, const char* cvarSuffix, T defaultValue, ConfigVarHandle& output
-) {
-    std::string baseNameStr = baseName;
-    ConfigVarDesc cvarDesc = CONFIG_VAR_DESC_INIT;
-    std::string cvarName = baseNameStr + cvarSuffix;
-    cvarDesc.name = cvarName.c_str();
-    if constexpr (std::is_same_v<T, bool>) {
-        cvarDesc.type = CONFIG_VAR_BOOL;
-        cvarDesc.default_bool = defaultValue;
-    } else if constexpr (std::is_same_v<T, const char*>) {
-        cvarDesc.type = CONFIG_VAR_STRING;
-        cvarDesc.default_string = defaultValue;
-    } else if constexpr (std::is_same_v<T, float>) {
-        cvarDesc.type = CONFIG_VAR_FLOAT;
-        cvarDesc.default_float = defaultValue;
-    } else if constexpr (std::is_same_v<T, int>) {
-        cvarDesc.type = CONFIG_VAR_INT;
-        cvarDesc.default_int = defaultValue;
-    }
-    mods::log::debug("cvar name: {}", cvarDesc.name);
-
-    return svc_config->register_var(mod_ctx, &cvarDesc, &output) != MOD_OK;
-}
-
-struct MusicEntryCvar {
-    const char* suffix;
-    std::variant<bool, const char*, float, int> defaultValue;
-    ConfigVarHandle MusicEntryConfigVars::* output;
-
-    template <typename T>
-    MusicEntryCvar(
-        const char* suffix,
-        T defaultValue,
-        ConfigVarHandle MusicEntryConfigVars::* output
-    )
-        : suffix(suffix),
-          defaultValue(defaultValue),
-          output(output) {}
-};
-
-static MusicEntryCvar musicEntryParts[] = {
-    {".playOriginal", true, &MusicEntryConfigVars::PlayOriginal},
-    {".trackFilepath", "", &MusicEntryConfigVars::Filepath},
-    {".volume", 1.0f, &MusicEntryConfigVars::Volume},
-    {".loopStartPosMs", 0, &MusicEntryConfigVars::LoopStartPosMs},
-    {".fadeInDurationMs", 0, &MusicEntryConfigVars::FadeInDurationMs},
-    {".fadeOutDurationMs", 0, &MusicEntryConfigVars::FadeOutDurationMs},
-};
-
-ModResult register_music_entry(const char* baseName, MusicEntryConfigVars& outEntry, ModError* error) {
-    for (auto& part : musicEntryParts) {
-        ConfigVarHandle& output = outEntry.*part.output;
-
-        std::visit(
-            [&](auto&& defaultValue) {
-                if (registration_helper(baseName, part.suffix, defaultValue, output)) {
-                    return mods::set_error(error, MOD_ERROR, "Failed to register cvar");
-                }
-            },
-            part.defaultValue
-        );
+ModResult registerMusicTrackCvars(std::string baseName, std::string displayName, std::vector<ConfigVarHandle*> cvars, int64_t trackID, ModError* error) {
+    ModResult result;
+    std::string playOriginalName = baseName + "PlayOriginal";
+    result = ConfigHandler::register_cvar<bool>(playOriginalName.c_str(), true, *cvars[0], error);
+    if (result != MOD_OK) {
+        return mods::set_error(error, result, "Failed to register PlayOriginal");
     }
 
-    return MOD_OK;
-}
-
-}
-
-#define REGISTER_MUSIC_ENTRY(entryName, cvars)                                      \
-    result = register_music_entry(entryName, cvars, error);                         \
-    if (result != MOD_OK) {                                                         \
-        return mods::set_error(error, result, "Failed to register music entry");    \
+    std::string filepathName = baseName + "Filepath";
+    result = ConfigHandler::register_cvar<std::string>(filepathName.c_str(), "", *cvars[1], error);
+    if (result != MOD_OK) {
+        return mods::set_error(error, result, "Failed to register Filepath");
     }
 
-struct MusicEntry {
-    const char* name;
-    MusicEntryConfigVars& cvars;
-};
-
-#define GA_REGISTRY(cvarName, name)                     \
-    {name, g_self->getGeneralAreaCvars()->cvarName},
-
-MusicEntry generalAreasRegistry[] = {
-    GENERAL_AREAS(GA_REGISTRY)
-};
-
-#define DUNGEONS_REGISTRY(cvarName, name)           \
-    {name, g_self->getDungeonCvars()->cvarName},
-
-MusicEntry dungeonsRegistry[] = {
-    DUNGEONS(DUNGEONS_REGISTRY)
-};
-
-#define BOSS_REGISTRY(cvarName, name)           \
-    {name, g_self->getBossCvars()->cvarName},
-
-MusicEntry bossesRegistry[] = {
-    BOSSES(BOSS_REGISTRY)
-};
-
-#define REGISTER_BOSS_ENTRY(bossEntry)                          \
-    for (auto& phase : g_musicEntries.bosses.*bossEntry.boss) { \
-        std::string entryName =                                 \
-            std::string(bossEntry.bossName) + "." + phase.name; \
-        REGISTER_MUSIC_ENTRY(entryName.c_str(), phase.cvars);   \
+    std::string volumeName = baseName + "Volume";
+    result = ConfigHandler::register_cvar<float>(volumeName.c_str(), 1.0f, *cvars[2], error);
+    if (result != MOD_OK) {
+        return mods::set_error(error, result, "Failed to register Volume");
     }
 
-ConfigHandler::Entry::Entry(MusicEntryConfigVars* cvars_p, const char* name, bool playOriginalTrack,
-                                 std::string trackFilepath, float volume, int loopStartPosMs,
-                                 int fadeInDurationMs, int fadeOutDurationMs, const char* baseName = "") {
-    this->cvars_p = cvars_p;
-    this->name = name;
-    this->baseName = baseName;
-    this->playOriginalTrack = playOriginalTrack;
-    this->trackFilepath = trackFilepath;
-    this->volume = volume;
-    this->loopStartPosMs = loopStartPosMs;
-    this->fadeInDurationMs = fadeInDurationMs;
-    this->fadeOutDurationMs = fadeOutDurationMs;
-    this->nextTracks = {nullptr};
-    this->playNextTrack = false;
-}
+    std::string loopStartPosMsName = baseName + "LoopStartPosMs";
+    result = ConfigHandler::register_cvar<int64_t>(loopStartPosMsName.c_str(), 0, *cvars[3], error);
+    if (result != MOD_OK) {
+        return mods::set_error(error, result, "Failed to register LoopStartPosMs");
+    }
 
-ConfigHandler::Entry buildDefaultEntry(const char* name, MusicEntryConfigVars* entryCvars, const char* baseName = "") {
-    return ConfigHandler::Entry{
-        entryCvars,
-        name,
-        get_bool_option(entryCvars->PlayOriginal, true),
-        get_str_option(entryCvars->Filepath, ""),
-        get_float_option(entryCvars->Volume, 1.0f),
-        get_int_option(entryCvars->LoopStartPosMs, 0),
-        get_int_option(entryCvars->FadeInDurationMs, 0),
-        get_int_option(entryCvars->FadeOutDurationMs, 0),
-        baseName
-    };
-}
+    std::string fadeInDurationMs = baseName + "FadeInDurationMs";
+    result = ConfigHandler::register_cvar<int64_t>(fadeInDurationMs.c_str(), 0, *cvars[4], error);
+    if (result != MOD_OK) {
+        return mods::set_error(error, result, "Failed to register FadeInDurationMs");
+    }
 
-ConfigHandler::ConfigHandler() {
-    g_self = this;
+    std::string fadeOutDurationMs = baseName + "FadeOutDurationMs";
+    result = ConfigHandler::register_cvar<int64_t>(fadeOutDurationMs.c_str(), 0, *cvars[5], error);
+    if (result != MOD_OK) {
+        return mods::set_error(error, result, "Failed to register FadeOutDurationMs");
+    }
 }
 
 ModResult ConfigHandler::initialize(ModError* error) {
+    g_config = this;
     ModResult result;
 
-    for (auto& generalArea : generalAreasRegistry) {
-        REGISTER_MUSIC_ENTRY(generalArea.name, generalArea.cvars);
-    }
-    for (auto& dungeonArea : dungeonsRegistry) {
-        REGISTER_MUSIC_ENTRY(dungeonArea.name, dungeonArea.cvars);
-    }
-    for (auto& boss : bossesRegistry) {
-        REGISTER_MUSIC_ENTRY(boss.name, boss.cvars);
-    }
+    GENERAL_AREAS(REGISTER_MUSIC_TRACK_CVARS);
+    DUNGEONS(REGISTER_MUSIC_TRACK_CVARS);
+    BOSSES(REGISTER_MUSIC_TRACK_CVARS);
+
+    mapCvarsToHandler();
 
     return result;
+}
+
+#define MAP_GENERAL_AREA_CVARS(cvarName, displayName, trackID)                          \
+    generalAreaCvars.cvarName.name = displayName;                                       \
+    generalAreaCvars.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;           \
+    generalAreaCvars.cvarName.Filepath = &g_cvar##cvarName##Filepath;                   \
+    generalAreaCvars.cvarName.Volume = &g_cvar##cvarName##Volume;                       \
+    generalAreaCvars.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;       \
+    generalAreaCvars.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;   \
+    generalAreaCvars.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
+
+#define MAP_DUNGEON_CVARS(cvarName, displayName, trackID)                               \
+    dungeonCvars.cvarName.name = displayName;                                           \
+    dungeonCvars.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;               \
+    dungeonCvars.cvarName.Filepath = &g_cvar##cvarName##Filepath;                       \
+    dungeonCvars.cvarName.Volume = &g_cvar##cvarName##Volume;                           \
+    dungeonCvars.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;           \
+    dungeonCvars.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;       \
+    dungeonCvars.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
+
+#define MAP_BOSS_CVARS(cvarName, displayName, trackID)                              \
+    bossCvars.cvarName.name = displayName;                                          \
+    bossCvars.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;              \
+    bossCvars.cvarName.Filepath = &g_cvar##cvarName##Filepath;                      \
+    bossCvars.cvarName.Volume = &g_cvar##cvarName##Volume;                          \
+    bossCvars.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;          \
+    bossCvars.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;      \
+    bossCvars.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
+
+void ConfigHandler::mapCvarsToHandler() {
+    GENERAL_AREAS(MAP_GENERAL_AREA_CVARS);
+    DUNGEONS(MAP_DUNGEON_CVARS);
+    BOSSES(MAP_BOSS_CVARS);
+    bossCvars.setIsBossTrack();
 }

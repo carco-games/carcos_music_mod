@@ -1,40 +1,35 @@
 #include "context.hpp"
 #include "config/config.hpp"
-#include "hooks/hooks.hpp"
 #include "ui/ui.hpp"
-#include "mods/hook.hpp"
-#include "mods/svc/hook.h"
-#include "mods/svc/log.hpp"
+#include "hooks/hooks.hpp"
 
 DEFINE_MOD();
 
 IMPORT_SERVICE(LogService, svc_log);
 
 // Globals
-static MusicEntryRegistry g_registry;
-static UiHandler g_uiHandler(g_registry);
-static HookManager g_hookManager(g_registry);
+ConfigHandler g_configHandler;
+UiHandler g_uiHandler;
+HooksManager g_hooksManager;
 
 extern "C" {
 MOD_EXPORT ModResult mod_initialize(ModError* error) {
     ModResult result;
     svc_log->info(mod_ctx, "music mod initialized");
 
-    result = g_registry.registerMusicEntries(error);
+    result = g_configHandler.initialize(error);
     if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to set all music entries");
+        return mods::set_error(error, result, "Failed to initialize config");
     }
-    g_registry.mapNextTracks();
-    svc_log->info(mod_ctx, "entry nextTracks mapped");
 
     result = g_uiHandler.initialize();
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to initialize ui");
     }
 
-    result = g_hookManager.addHooks(error);
+    result = g_hooksManager.initialize(error);
     if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to add hooks");
+        return mods::set_error(error, result, "Failed to initialize hooks");
     }
 
     return result;

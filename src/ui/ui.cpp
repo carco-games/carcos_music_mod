@@ -1,37 +1,138 @@
 #include "ui.hpp"
-#include "mods/svc/log.hpp"
 #include "mods/svc/ui.h"
 
 IMPORT_SERVICE(UiService, svc_ui);
 
 // Globals
-UiHandler* g_self;
+UiHandler* g_ui;
 UiWindowHandle g_mainMusicMenu;
 UiWindowHandle g_musicPlayer;
 
-ModResult add_section(UiElementHandle group_pane, UiElementHandle options_pane, const char* track_name, MusicEntryConfigVars* musicEntry, ModError* error) {
+ModResult add_control(UiElementHandle pane, const UiControlDesc& desc) {
+    return svc_ui->pane_add_control(mod_ctx, pane, &desc, nullptr);
+}
+
+ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle cvar, const char* help, UiControlKind kind, int64_t min = 0, int64_t max = 10000000 /* might need to change this*/) {
+    UiControlDesc control = UI_CONTROL_DESC_INIT;
+    control.kind = kind;
+    control.label = label;
+    control.help_rml = help;
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = cvar;
+    control.min = min;
+    control.max = max;
+    return add_control(pane, control);
+}
+
+ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, ModError* error) {
+    mods::log::debug("building group");
     ModResult result;
-    result = svc_ui->pane_add_section(mod_ctx, group_pane, track_name);
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to add section header");
+    Track* track = (Track*)user_data;
+    result = add_setting(pane, "Play Original", *track->PlayOriginal,
+                         "Toggles track to play", UI_CONTROL_TOGGLE);
+    if (result == MOD_OK) {
+        result = add_setting(pane, "Custom Track Filepath", *track->Filepath,
+                                "Filepath to custom song file", UI_CONTROL_FILE_PICKER);
     }
+    if (result == MOD_OK) {
+        result = add_setting(pane, "Volume", *track->Volume,
+                            "Song volume", UI_CONTROL_NUMBER, 0, 100);
+    }
+    if (result == MOD_OK) {
+        result = add_setting(pane, "Loop Start Pos (Ms)", *track->LoopStartPosMs,
+                            "Position for loops to start at", UI_CONTROL_NUMBER);
+    }
+    if (result == MOD_OK) {
+        result = add_setting(pane, "Fade-In Duration (Ms)", *track->FadeInDurationMs,
+                            "How long fade-in will last", UI_CONTROL_NUMBER);
+    }
+    if (result == MOD_OK) {
+        result = add_setting(pane, "Fade-Out Duration (Ms)", *track->FadeOutDurationMs,
+                            "How long fade-out will last", UI_CONTROL_NUMBER);
+    }
+
+    if (result != MOD_OK) {
+        return mods::set_error(error, result, "Failed to register music entry settings");
+    }
+
+    return result;
+}
+
+std::vector<std::string> g_sectionBossNamesAdded;
+ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_pane, Track* track, ModError* error) {
+    ModResult result;
+    if (track->isBossTrack) {
+        // Get boss section name
+        std::string bossName = track->name;
+        size_t hyphen_pos = bossName.find(" - ");
+        if (hyphen_pos != std::string::npos) {
+            bossName = bossName.substr(0, hyphen_pos);
+        }
+        
+        // Check that boss section name has not already been used as a section label
+        if (std::find(g_sectionBossNamesAdded.begin(), g_sectionBossNamesAdded.end(), bossName) == g_sectionBossNamesAdded.end()) {
+            result = svc_ui->pane_add_section(mod_ctx, group_pane, bossName.c_str());
+            if (result != MOD_OK) {
+                return mods::set_error(error, result, "Failed to add section header");
+            }
+            g_sectionBossNamesAdded.emplace_back(bossName);
+        }
+    } else {
+        result = svc_ui->pane_add_section(mod_ctx, group_pane, track->name.c_str());
+        if (result != MOD_OK) {
+            return mods::set_error(error, result, "Failed to add section header");
+        }
+    }
+
     UiGroupDesc group = UI_GROUP_DESC_INIT;
-    group.label = musicEntry->name.c_str();
-    // group.user_data = musicEntry;
-    group.build = build_area_group;
+    group.label = track->name.c_str();
+    group.user_data = track;
+    group.build = build_track_group;
     return svc_ui->pane_add_group(mod_ctx, group_pane, options_pane, &group, nullptr);
 }
 
-#define ADD_SECTION(cvarName, name, trackID)                                                \
-    result = add_section(left, right, name,                                                 \
-        g_self->getConfigHandler()->getGeneralAreaCvars()->getEntries()[trackID], error);
+#define ADD_GA_SECTION(cvarName, name, trackID)                         \
+    result = add_track_options(left, right,                             \
+        g_ui->getConfigHandler()->getGeneralAreaTrack(trackID), error);
 
 ModResult buildAreasTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
     ModResult result;
 
-    GENERAL_AREAS(ADD_SECTION)
+    GENERAL_AREAS(ADD_GA_SECTION);
 
     return result;
+}
+
+#define ADD_DUNG_SECTION(cvarName, name, trackID)                   \
+    result = add_track_options(left, right,                         \
+        g_ui->getConfigHandler()->getDungeonTrack(trackID), error);
+
+ModResult buildDungeonsTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+    ModResult result;
+
+    DUNGEONS(ADD_DUNG_SECTION);
+
+    return result;
+}
+
+#define ADD_BOSS_SECTION(cvarName, name, trackID)                   \
+    result = add_track_options(left, right,                         \
+        g_ui->getConfigHandler()->getBossTrack(trackID), error);
+
+ModResult buildBossesTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+    ModResult result;
+
+    BOSSES(ADD_BOSS_SECTION);
+
+    return result;
+}
+
+ModResult buildCutscenesTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+
+}
+
+ModResult buildMiscTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+
 }
 
 void on_main_menu_close(ModContext*, UiWindowHandle, void*) {
@@ -66,6 +167,19 @@ void onOpenMainMenu(ModContext*, void* user_data) {
     }
 }
 
+void on_music_player_close(ModContext*, UiWindowHandle, void*) {
+    g_musicPlayer = 0;
+}
+
+void onOpenMusicPlayer(ModContext*, void* user_data) {
+    if (g_musicPlayer != 0) {
+        return;
+    }
+
+    UiTabDesc tabs[1] = {UI_TAB_DESC_INIT};
+    tabs[0].title = "Music Player";
+}
+
 ModResult buildInitialPanel(ModContext*, UiElementHandle panel, void* user_data, ModError* error) {
     ModResult result;
     UiControlDesc control = UI_CONTROL_DESC_INIT;
@@ -79,7 +193,7 @@ ModResult buildInitialPanel(ModContext*, UiElementHandle panel, void* user_data,
 
     control = UI_CONTROL_DESC_INIT;
     control.label = "Open Music Player";
-    control.on_pressed = &onOpenMusicPlayerCallback;
+    control.on_pressed = &onOpenMusicPlayer;
     result = add_control(panel, control);
     if (result != MOD_OK) {
         mods::set_error(error, result, "Failed to add music player menu button");
@@ -88,186 +202,9 @@ ModResult buildInitialPanel(ModContext*, UiElementHandle panel, void* user_data,
     return result;
 }
 
-static void onOpenMusicPlayerCallback(ModContext*, void* user_data) {
-    auto* self = static_cast<UiHandler*>(user_data);
-    self->onOpenMusicPlayer();
-}
-
-static ModResult buildDungeonsTabCallback(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
-    auto* self = static_cast<UiHandler*>(user_data);
-    return self->buildDungeonsTab(mod_ctx, window, left, right, user_data, error);
-}
-
-static ModResult buildBossesTabCallback(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
-    auto* self = static_cast<UiHandler*>(user_data);
-    return self->buildBossesTab(mod_ctx, window, left, right, user_data, error);
-}
-
-static ModResult buildCutscenesTabCallback(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
-    auto* self = static_cast<UiHandler*>(user_data);
-    return self->buildCutscenesTab(mod_ctx, window, left, right, user_data, error);
-}
-
-static ModResult buildMiscTabCallback(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
-    auto* self = static_cast<UiHandler*>(user_data);
-    return self->buildMiscTab(mod_ctx, window, left, right, user_data, error);
-}
-
-// Specific option type helpers
-ModResult add_control(UiElementHandle pane, const UiControlDesc& desc) {
-    return svc_ui->pane_add_control(mod_ctx, pane, &desc, nullptr);
-}
-
-ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle cvar, const char* help, UiControlKind kind, int64_t min = 0, int64_t max = 10000000 /* might need to change this*/) {
-    UiControlDesc control = UI_CONTROL_DESC_INIT;
-    control.kind = kind;
-    control.label = label;
-    control.help_rml = help;
-    control.binding = UI_BINDING_CONFIG_VAR;
-    control.config_var = cvar;
-    control.min = min;
-    control.max = max;
-    return add_control(pane, control);
-}
-
 ModResult UiHandler::initialize() {
-    g_self = this;
+    g_ui = this;
     UiModsPanelDesc panelDesc = UI_MODS_PANEL_DESC_INIT;
-    panelDesc.user_data = this;
     panelDesc.build = &buildInitialPanel;
     return svc_ui->register_mods_panel(mod_ctx, &panelDesc);
-}
-
-void on_music_player_close(ModContext*, UiWindowHandle, void*) {
-    g_musicPlayer = 0;
-}
-
-void UiHandler::onOpenMusicPlayer() {
-    if (g_musicPlayer != 0) {
-        return;
-    }
-
-    UiTabDesc tabs[1] = {UI_TAB_DESC_INIT};
-    tabs[0].title = "Music Player";
-}
-
-ModResult add_options(UiElementHandle right, ConfigHandler::Entry& musicEntry, ModError* error) {
-    mods::log::debug("adding options");
-    ModResult result;
-    result = add_setting(right, "Play Original", musicEntry.cvars_p->playOriginalTrack,
-                         "Toggles track to play", UI_CONTROL_TOGGLE);
-    if (result == MOD_OK) {
-        result = add_setting(right, "Custom Track Filepath", musicEntry.cvars_p->trackFilepath,
-                                "Filepath to custom song file", UI_CONTROL_FILE_PICKER);
-    }
-    if (result == MOD_OK) {
-        result = add_setting(right, "Volume", musicEntry.cvars_p->volume,
-                            "Song volume", UI_CONTROL_NUMBER, 0, 100);
-    }
-    if (result == MOD_OK) {
-        result = add_setting(right, "Loop Start Pos (Ms)", musicEntry.cvars_p->loopStartPosMs,
-                            "Position for loops to start at", UI_CONTROL_NUMBER);
-    }
-    if (result == MOD_OK) {
-        result = add_setting(right, "Fade-In Duration (Ms)", musicEntry.cvars_p->fadeInDurationMs,
-                            "How long fade-in will last", UI_CONTROL_NUMBER);
-    }
-    if (result == MOD_OK) {
-        result = add_setting(right, "Fade-Out Duration (Ms)", musicEntry.cvars_p->fadeOutDurationMs,
-                            "How long fade-out will last", UI_CONTROL_NUMBER);
-    }
-
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to register music entry settings");
-    }
-
-    return result;
-}
-
-ModResult build_area_group(ModContext*, UiElementHandle pane, void* user_data, ModError* error) {
-    mods::log::debug("building area group");
-    auto* musicEntry = static_cast<ConfigHandler::Entry*>(user_data);
-    return add_options(pane, *musicEntry, error);
-}
-
-struct boss_entry_data_packet {
-    ConfigHandler* registry;
-    size_t initialIdx;
-    size_t numOfPhases;
-};
-static boss_entry_data_packet g_entryDataPacket;
-
-ModResult build_bosses_group(ModContext*, UiElementHandle pane, void* user_data, ModError* error) {
-    ModResult result;
-    boss_entry_data_packet* packet = static_cast<boss_entry_data_packet*>(user_data);
-    for (size_t i = packet->initialIdx; i < packet->initialIdx + packet->numOfPhases; i++) {
-        result = add_options(pane, packet->registry->entryInterface[i], error);
-        if (result != MOD_OK) {
-            return mods::set_error(error, result, "Failed to add boss phase entry options");
-        }
-    }
-
-    return MOD_OK;
-}
-
-ModResult UiHandler::addBossSection(UiElementHandle group_pane, UiElementHandle options_pane, size_t initial_idx,
-                                    size_t num_of_phases, ModError* error) {
-    ModResult result;
-    const char* boss_name = registry->entryInterface[initial_idx].baseName;
-    result = svc_ui->pane_add_section(mod_ctx, group_pane, boss_name);
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to add boss section header");
-    }
-
-    UiGroupDesc group = UI_GROUP_DESC_INIT;
-    group.label = boss_name;
-    g_entryDataPacket.registry = registry;
-    g_entryDataPacket.initialIdx = initial_idx;
-    g_entryDataPacket.numOfPhases = num_of_phases;
-    group.user_data = &g_entryDataPacket;
-    group.build = build_bosses_group;
-    return svc_ui->pane_add_group(mod_ctx, group_pane, options_pane, &group, nullptr);
-}
-
-ModResult UiHandler::buildDungeonsTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
-    ModResult result;
-    size_t areaEntriesNum = registry->musicEntries->getAreaEntriesNum();
-    size_t dungeonEntriesNum = registry->musicEntries->getDungeonEntriesNum();
-    for (size_t i = areaEntriesNum; i < areaEntriesNum + dungeonEntriesNum; i++) {
-        result = add_section(left, right, registry->entryInterface[i].name, &registry->entryInterface[i], error);
-        if (result != MOD_OK) {
-            return mods::set_error(error, result, "Failed to build dungeons tab");
-        }
-    }
-
-    return result;
-}
-
-ModResult UiHandler::buildBossesTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
-    ModResult result;
-    size_t areaEntriesNum = registry->musicEntries->getAreaEntriesNum();
-    size_t dungeonEntriesNum = registry->musicEntries->getDungeonEntriesNum();
-
-    for (size_t j = 0; j < registry->musicEntries->bosses.numOfPhasesPerBoss.size(); j++) {
-        size_t initial_idx = (areaEntriesNum + dungeonEntriesNum) +
-            (j * registry->musicEntries->bosses.numOfPhasesPerBoss[j - 1]);
-        result = addBossSection(left, right, initial_idx, registry->musicEntries->bosses.numOfPhasesPerBoss[j], error);
-        if (result != MOD_OK) {
-            return mods::set_error(error, result, "Failed to build bosses tab");
-        }
-    }
-
-    return result;
-}
-
-ModResult UiHandler::buildCutscenesTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
-    ModResult result;
-
-    return result;
-}
-
-ModResult UiHandler::buildMiscTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
-    ModResult result;
-
-    return result;
 }
