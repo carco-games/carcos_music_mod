@@ -12,6 +12,69 @@ ModResult add_control(UiElementHandle pane, const UiControlDesc& desc) {
     return svc_ui->pane_add_control(mod_ctx, pane, &desc, nullptr);
 }
 
+bool g_picking = false;
+struct Entry {
+    uint64_t key{};
+    std::string location, name;
+};
+
+void check(ModResult result, const char* operation) {
+    if (result != MOD_OK) {
+        throw std::runtime_error{
+            std::string{operation} + " failed (" + std::to_string(result) + ")."};
+    }
+}
+
+std::string display_name(const char* selected) {
+    std::array<char, 1024> name{};
+    check(svc_file->display_name(mod_ctx, selected, name.data(), name.size()), "Reading file name");
+    return name.data();
+}
+
+void load_track(const Entry& entry) {
+    check(svc_file->check(mod_ctx, entry.location.c_str()),
+        "Accessing music (select it again if permission was revoked)");
+    FileStreamHandle file{};
+    check(svc_file->open(mod_ctx, entry.location.c_str(), FILE_OPEN_READ, &file), "Opening file");
+    uint64_t size{};
+    const auto sizeResult = svc_file->size(mod_ctx, file, &size);
+    svc_file->close(mod_ctx, file);
+    check(sizeResult, "Reading file size");
+    if (!size || size > 256u * 1024u * 1024u) {
+        throw std::runtime_error{"Choose a nonempty music file smaller than 256 MiB."};
+    }
+
+    g_ui->getAudioHandler()->loadMusicTrack(entry.location, entry.name);
+}
+
+void picked_file(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
+    g_picking = false;
+
+    if (result == MOD_UNAVAILABLE) {
+        return;
+    }
+
+    try {
+        if (result != MOD_OK || !count || !locations || !locations[0]) {
+            throw std::runtime_error{error && *error ? error : "Could not select a file."};
+        }
+
+        load_track({0, locations[0], display_name(locations[0])});
+    } catch (const std::exception& exception) {
+        mods::log::debug("Error picking file");
+    }
+}
+
+void choose_file(ModContext*, void* data) {
+    FilePickOptions options = FILE_PICK_OPTIONS_INIT;
+    svc_file->pick_file(mod_ctx, &options, picked_file, data);
+    g_picking = true;
+}
+
+bool disabled(ModContext*, void* data) {
+    return g_picking;
+}
+
 ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle cvar, const char* help, UiControlKind kind, int64_t min = 0, int64_t max = 10000000 /* might need to change this*/) {
     UiControlDesc control = UI_CONTROL_DESC_INIT;
     control.kind = kind;
@@ -21,33 +84,39 @@ ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle c
     control.config_var = cvar;
     control.min = min;
     control.max = max;
+
+    // Load audio file
+    if (kind == UI_CONTROL_FILE_PICKER) {
+        control.on_pressed = choose_file;
+        control.is_disabled = disabled;
+    }
     return add_control(pane, control);
 }
 
 ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, ModError* error) {
     mods::log::debug("building group");
     ModResult result;
-    Track* track = (Track*)user_data;
-    result = add_setting(pane, "Play Original", *track->PlayOriginal,
+    ConfigHandler::Track* track = reinterpret_cast<ConfigHandler::Track*>(user_data);
+    result = add_setting(pane, "Play Original", track->getPlayOriginalCvar(),
                          "Toggles track to play", UI_CONTROL_TOGGLE);
     if (result == MOD_OK) {
-        result = add_setting(pane, "Custom Track Filepath", *track->Filepath,
+        result = add_setting(pane, "Custom Track Filepath", track->getFilepathCvar(),
                                 "Filepath to custom song file", UI_CONTROL_FILE_PICKER);
     }
     if (result == MOD_OK) {
-        result = add_setting(pane, "Volume", *track->Volume,
+        result = add_setting(pane, "Volume", track->getVolumeCvar(),
                             "Song volume", UI_CONTROL_NUMBER, 0, 100);
     }
     if (result == MOD_OK) {
-        result = add_setting(pane, "Loop Start Pos (Ms)", *track->LoopStartPosMs,
+        result = add_setting(pane, "Loop Start Pos (Ms)", track->getLoopStartPosMsCvar(),
                             "Position for loops to start at", UI_CONTROL_NUMBER);
     }
     if (result == MOD_OK) {
-        result = add_setting(pane, "Fade-In Duration (Ms)", *track->FadeInDurationMs,
+        result = add_setting(pane, "Fade-In Duration (Ms)", track->getFadeInDurationMsCvar(),
                             "How long fade-in will last", UI_CONTROL_NUMBER);
     }
     if (result == MOD_OK) {
-        result = add_setting(pane, "Fade-Out Duration (Ms)", *track->FadeOutDurationMs,
+        result = add_setting(pane, "Fade-Out Duration (Ms)", track->getFadeOutDurationMsCvar(),
                             "How long fade-out will last", UI_CONTROL_NUMBER);
     }
 
@@ -59,7 +128,7 @@ ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, 
 }
 
 std::vector<std::string> g_sectionBossNamesAdded;
-ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_pane, Track* track, ModError* error) {
+ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_pane, ConfigHandler::Track* track, ModError* error) {
     ModResult result;
     if (track->isBossTrack) {
         // Get boss section name
@@ -86,7 +155,7 @@ ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_
 
     UiGroupDesc group = UI_GROUP_DESC_INIT;
     group.label = track->name.c_str();
-    group.user_data = track;
+    group.user_data = reinterpret_cast<void*>(track);
     group.build = build_track_group;
     return svc_ui->pane_add_group(mod_ctx, group_pane, options_pane, &group, nullptr);
 }
@@ -202,8 +271,16 @@ ModResult buildInitialPanel(ModContext*, UiElementHandle panel, void* user_data,
     return result;
 }
 
-ModResult UiHandler::initialize() {
+ModResult UiHandler::initialize(ConfigHandler* config_handler, AudioHandler* audio_handler) {
+    configHandler = config_handler;
+    audioHandler = audio_handler;
     g_ui = this;
+    UiStyleHandle style{};
+    const auto styleResult = svc_ui->register_styles_file(mod_ctx, UI_SCOPE_WINDOW, "player.rcss", &style);
+    if (styleResult != MOD_OK) {
+        return styleResult;
+    }
+
     UiModsPanelDesc panelDesc = UI_MODS_PANEL_DESC_INIT;
     panelDesc.build = &buildInitialPanel;
     return svc_ui->register_mods_panel(mod_ctx, &panelDesc);

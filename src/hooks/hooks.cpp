@@ -21,28 +21,40 @@ DEFINE_HOOK(&Z2SeqMgr::subBgmStart, SubBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::bgmStreamPlay, BgmStreamPlay);
 DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
 
-#define REPLACE_AREA_TRACK(bgmID, areaID)                                   \
-    case bgmID:                                                             \
-        playOriginal = configHandler->getGeneralAreaPlayOriginal(areaID);   \
-        if (!playOriginal) {                                                \
-                                                                            \
-        }                                                                   \
+#define REPLACE_AREA_TRACK(bgmID, areaID)                                       \
+    case bgmID:                                                                 \
+        if (!configHandler->getGeneralAreaTrack(areaID)->getPlayOriginal()) {   \
+            if (!g_hooks->getConfigHandler()->getStartTrack()) {                \
+                g_hooks->getConfigHandler()->setStartTrack(true);               \
+                g_hooks->getConfigHandler()->setTrackID(areaID);                \
+                g_hooks->getConfigHandler()->setTrackType(                      \
+                    ConfigHandler::TrackType::TRACK_GENERAL_AREA);              \
+            }                                                                   \
+        }                                                                       \
         break;
 
-#define REPLACE_DUNGEON_TRACK(bgmID, areaID)                            \
-    case bgmID:                                                         \
-        playOriginal = configHandler->getDungeonPlayOriginal(areaID);   \
-        if (!playOriginal) {                                            \
-                                                                        \
-        }                                                               \
+#define REPLACE_DUNGEON_TRACK(bgmID, areaID)                                    \
+    case bgmID:                                                                 \
+        if (!configHandler->getDungeonTrack(areaID)->getPlayOriginal()) {       \
+            if (!g_hooks->getConfigHandler()->getStartTrack()) {                \
+                g_hooks->getConfigHandler()->setStartTrack(true);               \
+                g_hooks->getConfigHandler()->setTrackID(areaID);                \
+                g_hooks->getConfigHandler()->setTrackType(                      \
+                    ConfigHandler::TrackType::TRACK_DUNGEON);                   \
+            }                                                                   \
+        }                                                                       \
         break;
 
-#define REPLACE_BOSS_TRACK(bgmID, areaID)                                   \
-    case bgmID:                                                             \
-        playOriginal = configHandler->getBossPlayOriginal(areaID);          \
-        if (!playOriginal) {                                                \
-                                                                            \
-        }                                                                   \
+#define REPLACE_BOSS_TRACK(bgmID, areaID)                                       \
+    case bgmID:                                                                 \
+        if (!configHandler->getBossTrack(areaID)->getPlayOriginal()) {          \
+            if (!g_hooks->getConfigHandler()->getStartTrack()) {                \
+                g_hooks->getConfigHandler()->setStartTrack(true);               \
+                g_hooks->getConfigHandler()->setTrackID(areaID);                \
+                g_hooks->getConfigHandler()->setTrackType(                      \
+                    ConfigHandler::TrackType::TRACK_BOSS);                      \
+            }                                                                   \
+        }                                                                       \
         break;
 
 HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {

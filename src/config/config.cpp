@@ -66,6 +66,7 @@ ModResult registerMusicTrackCvars(std::string baseName, std::string displayName,
 }
 
 ModResult ConfigHandler::initialize(ModError* error) {
+    startTrack = false;
     g_config = this;
     ModResult result;
 
@@ -79,35 +80,35 @@ ModResult ConfigHandler::initialize(ModError* error) {
 }
 
 #define MAP_GENERAL_AREA_CVARS(cvarName, displayName, trackID)                          \
-    generalAreaCvars.cvarName.name = displayName;                                       \
-    generalAreaCvars.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;           \
-    generalAreaCvars.cvarName.Filepath = &g_cvar##cvarName##Filepath;                   \
-    generalAreaCvars.cvarName.Volume = &g_cvar##cvarName##Volume;                       \
-    generalAreaCvars.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;       \
-    generalAreaCvars.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;   \
-    generalAreaCvars.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
+    generalAreaMusic.cvarName.name = displayName;                                       \
+    generalAreaMusic.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;           \
+    generalAreaMusic.cvarName.Filepath = &g_cvar##cvarName##Filepath;                   \
+    generalAreaMusic.cvarName.Volume = &g_cvar##cvarName##Volume;                       \
+    generalAreaMusic.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;       \
+    generalAreaMusic.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;   \
+    generalAreaMusic.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
 
 #define MAP_DUNGEON_CVARS(cvarName, displayName, trackID)                               \
-    dungeonCvars.cvarName.name = displayName;                                           \
-    dungeonCvars.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;               \
-    dungeonCvars.cvarName.Filepath = &g_cvar##cvarName##Filepath;                       \
-    dungeonCvars.cvarName.Volume = &g_cvar##cvarName##Volume;                           \
-    dungeonCvars.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;           \
-    dungeonCvars.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;       \
-    dungeonCvars.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
+    dungeonMusic.cvarName.name = displayName;                                           \
+    dungeonMusic.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;               \
+    dungeonMusic.cvarName.Filepath = &g_cvar##cvarName##Filepath;                       \
+    dungeonMusic.cvarName.Volume = &g_cvar##cvarName##Volume;                           \
+    dungeonMusic.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;           \
+    dungeonMusic.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;       \
+    dungeonMusic.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
 
 #define MAP_BOSS_CVARS(cvarName, displayName, trackID)                              \
-    bossCvars.cvarName.name = displayName;                                          \
-    bossCvars.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;              \
-    bossCvars.cvarName.Filepath = &g_cvar##cvarName##Filepath;                      \
-    bossCvars.cvarName.Volume = &g_cvar##cvarName##Volume;                          \
-    bossCvars.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;          \
-    bossCvars.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;      \
-    bossCvars.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
+    bossMusic.cvarName.name = displayName;                                          \
+    bossMusic.cvarName.PlayOriginal = &g_cvar##cvarName##PlayOriginal;              \
+    bossMusic.cvarName.Filepath = &g_cvar##cvarName##Filepath;                      \
+    bossMusic.cvarName.Volume = &g_cvar##cvarName##Volume;                          \
+    bossMusic.cvarName.LoopStartPosMs = &g_cvar##cvarName##LoopStartPosMs;          \
+    bossMusic.cvarName.FadeInDurationMs = &g_cvar##cvarName##FadeInDurationMs;      \
+    bossMusic.cvarName.FadeOutDurationMs = &g_cvar##cvarName##FadeOutDurationMs;
 
 void ConfigHandler::mapCvarsToHandler() {
     GENERAL_AREAS(MAP_GENERAL_AREA_CVARS);
     DUNGEONS(MAP_DUNGEON_CVARS);
     BOSSES(MAP_BOSS_CVARS);
-    bossCvars.setIsBossTrack();
+    bossMusic.setIsBossTrack();
 }
