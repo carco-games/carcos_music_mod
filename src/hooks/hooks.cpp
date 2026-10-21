@@ -1,280 +1,239 @@
 #include "hooks.hpp"
-#include <Z2SceneMgr.h>
-#include <Z2SoundMgr.h>
-#include <Z2LinkMgr.h>
-#include <Z2StatusMgr.h>
+#include "mods/hook.hpp"
+#include "mods/svc/hook.hpp"
+#include "mods/svc/log.hpp"
+#include "Z2AudioLib/Z2SeqMgr.h"
+#include "Z2AudioLib/Z2SceneMgr.h"
+#include "Z2AudioLib/Z2SoundMgr.h"
+#include "Z2AudioLib/Z2LinkMgr.h"
+#include "Z2AudioLib/Z2StatusMgr.h"
+#include "m_Do/m_Do_audio.h"
 
-ModResult HookManager::addHooks() {
-    // Add all hooks here in order to have fewer lines in mod_initialize
-    // for hook registration
-    if (mods::hook::replace<BgmStart>(onBgmStart) != MOD_OK) {
+IMPORT_SERVICE(HookService, svc_hook);
 
+// Globals
+HooksManager* g_hooks;
+
+DEFINE_HOOK(&Z2SeqMgr::bgmStart, BgmStart);
+DEFINE_HOOK(&Z2SeqMgr::bgmStop, BgmStop);
+DEFINE_HOOK(&Z2SeqMgr::subBgmStart, SubBgmStart);
+DEFINE_HOOK(&Z2SeqMgr::bgmStreamPlay, BgmStreamPlay);
+DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
+
+#define REPLACE_TRACK_PRIMARY(bgmID, areaID, type)                                  \
+    case bgmID:                                                             \
+        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
+            if (!g_hooks->getAudioHandler()->getStartPrimaryTrack()) {      \
+                g_hooks->getAudioHandler()->setStartPrimaryTrack(true);     \
+                g_hooks->getAudioHandler()->setPrimaryTrackID(areaID);      \
+                g_hooks->getAudioHandler()->setPrimaryTrackType(            \
+                    AudioHandler::TrackType::TRACK_##type);                 \
+            }                                                               \
+        }                                                                   \
+        break;
+
+#define REPLACE_TRACK_SECONDARY(bgmID, areaID, type)                        \
+    case bgmID:                                                             \
+        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
+            if (!g_hooks->getAudioHandler()->getStartSecondaryTrack()) {    \
+                g_hooks->getAudioHandler()->setStartSecondaryTrack(true);   \
+                g_hooks->getAudioHandler()->setSecondaryTrackID(areaID);    \
+                g_hooks->getAudioHandler()->setSecondaryTrackType(          \
+                    AudioHandler::TrackType::TRACK_##type);                 \
+            }                                                               \
+        }                                                                   \
+        break;
+
+#define REPLACE_TRACK_AST(bgmID, areaID, type)                              \
+    case bgmID:                                                             \
+        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
+            if (!g_hooks->getAudioHandler()->getStartAstTrack()) {          \
+                g_hooks->getAudioHandler()->setStartAstTrack(true);         \
+                g_hooks->getAudioHandler()->setAstTrackID(areaID);          \
+                g_hooks->getAudioHandler()->setAstTrackType(                \
+                    AudioHandler::TrackType::TRACK_##type);                 \
+            }                                                               \
+        }                                                                   \
+        break;
+
+HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
+    Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
+    u32 bgmID = mods::arg<u32>(args, 1);
+    ConfigHandler* configHandler = g_hooks->getConfigHandler();
+    bool playOriginal = true;
+
+    // I need a better way to check for day to night
+    // (and vice versa) track transitions
+    switch (bgmID) {
+        // General Areas
+        REPLACE_TRACK_PRIMARY(Z2BGM_CASTLE_TOWN, GA_CASTLE_TOWN, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_SUB_DUNGEON, GA_CAVE, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DEATH_MOUNTAIN01, GA_DEATH_MOUNTAIN, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_FILONE_FOREST, GA_FARON_WOODS, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DESERT, GA_GERUDO_DESERT, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_FIELD_LINK_DAY, GA_HYRULE_FIELD_DAY, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_FIELD_LINK_NIGHT, GA_HYRULE_FIELD_NIGHT, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_INDOOR, GA_INSIDE_A_HOUSE, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DEATH_MOUNTAIN02, GA_INSIDE_DEATH_MOUNTAIN, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_KAKARIKO, GA_KAKARIKO_VILLAGE, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_CHURCH2, GA_KAKARIKO_SANCTUARY, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_LAKE, GA_LAKE_HYLIA, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_HOLY_FOREST, GA_LOST_WOODS, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_SHOP_MARO, GA_MALO_MART, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_RANCH, GA_ORDON_RANCH, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_TOAL_VILLEGE, GA_ORDON_VILLAGE, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_TWILIGHT, GA_TWILIGHT, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_SHOP01, GA_SHOP, GeneralArea);
+
+        // Dungeons
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_FOREST, DUNG_FOREST_TEMPLE, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV2, DUNG_GORON_MINES, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV3, DUNG_LAKEBED_TEMPLE, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV4, DUNG_ARBITERS_GROUNDS, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV5, DUNG_SNOWPEAK_RUINS, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV6, DUNG_TEMPLE_OF_TIME, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV7, DUNG_CITY_IN_THE_SKY, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV8, DUNG_PALACE_OF_TWILIGHT, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV9_02, DUNG_HYRULE_CASTLE, Dungeon);
+
+        // Bosses
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSSBABA_1, BOSS_DIABABA_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSSBABA_2, BOSS_DIABABA_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSSFIREMAN_0, BOSS_FYRUS_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSS_OCTAEEL_0, BOSS_MORPHEEL_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSS_OCTAEEL_1, BOSS_MORPHEEL_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DRAGON_BTL01, BOSS_ARGOROK_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DRAGON_BTL02, BOSS_ARGOROK_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_GOMA_BTL01, BOSS_ARMOGOHMA_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_GOMA_BTL02, BOSS_ARMOGOHMA_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_HARAGIGANT_BTL01, BOSS_STALLORD_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_HARAGIGANT_BTL02, BOSS_STALLORD_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSS_SNOWWOMAN_0, BOSS_BLIZZETA_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSS_SNOWWOMAN_1, BOSS_BLIZZETA_PHASE_2, Boss);
+        // case Z2BGM_HIDDEN_VILLAGE:
+        //     playOriginal = configHandler->getGeneralAreaPlayOriginal(GA_HIDDEN_VILLAGE);
+        //     if (!playOriginal) {
+        //         // Play custom Hidden Village
+        //     }
+        //     break;
+        // Kakariko Graveyard would likely be better handled in sceneBgmStart()
+    }
+
+    // Need to continue original hook, but immediately mute volume
+    return HOOK_CONTINUE;
+}
+
+void onBgmStartPost(ModContext*, void*, void*, void*) {
+    // If audio service doesn't already, immediately mute original music
+}
+
+HookAction onBgmStop(ModContext*, void*, void*, void*) {
+    g_hooks->getAudioHandler()->setStopPrimaryTrack(true);
+    return HOOK_CONTINUE;
+}
+
+HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
+    Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
+    u32 bgmID = mods::arg<u32>(args, 1);
+    ConfigHandler* configHandler = g_hooks->getConfigHandler();
+
+    if (bgmID == -1) {
+        return HOOK_CONTINUE;
+    }
+
+    bool playOriginal = true;
+    switch (bgmID) {
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSSBABA_0, BOSS_DIABABA_INTRO, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSSFIREMAN_1, BOSS_FYRUS_INTRO, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_OCTAEEL_D01, BOSS_MORPHEEL_INTRO_1, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_OCTAEEL_D02, BOSS_MORPHEEL_INTRO_2, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_DRAGON_D01, BOSS_ARGOROK_INTRO_1, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_DRAGON_D02, BOSS_ARGOROK_INTRO_2, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_GOMA_D01, BOSS_ARMOGOHMA_INTRO, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_HARAGIGANT_D01, BOSS_STALLORD_INTRO_1, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_HARAGIGANT_D02, BOSS_STALLORD_INTRO_2, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_SNOWWOMAN_D1, BOSS_BLIZZETA_INTRO, Boss);
+    }
+
+    return HOOK_CONTINUE;
+}
+
+HookAction onSubBgmStop(ModContext*, void* args, void*, void*) {
+    // g_hooks->au
+}
+
+HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
+    Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
+    ConfigHandler* configHandler = g_hooks->getConfigHandler();
+    bool playOriginal = true;
+
+    switch (seqMgr.getStreamBgmID()) {
+        REPLACE_TRACK_AST(0x2000016, BOSS_DIABABA_END, Boss);
+        REPLACE_TRACK_AST(0x200001E, BOSS_FYRUS_END, Boss);
+        REPLACE_TRACK_AST(0x2000020, BOSS_MORPHEEL_END, Boss);
+        REPLACE_TRACK_AST(0x2000048, BOSS_STALLORD_END, Boss);
+        REPLACE_TRACK_AST(0x2000049, BOSS_ARGOROK_END, Boss);
+        REPLACE_TRACK_AST(0x200004F, BOSS_ARMOGOHMA_END, Boss);
+    }
+
+    return HOOK_CONTINUE;
+}
+
+HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
+    Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
+    s32 status = mods::arg<s32>(args, 1);
+    ConfigHandler* configHandler = g_hooks->getConfigHandler();
+    bool playOriginal = true;
+
+    switch (seqMgr.getMainBgmID()) {
+        case Z2BGM_BOSSBABA_2:  // Diababa
+            switch (status) {
+                case 1: // Diababa Vuln / Ook Appears --> Diababa Phase 2
+                    // Play phase 2 music
+                    break;
+
+                case 2: // Diababa Phase 2 --> Diababa Vuln
+                    // Play Diababa vulnerable music
+                    break;
+            }
+            break;
+
+        case Z2BGM_BOSSFIREMAN_0:   // Fyrus
+            switch (status) {
+                case 1: // Fyrus Phase 1 --> Fyrus Vuln
+                    // Play Fyrus vulnerable music
+                    break;
+
+                case 2: // Fyrus Vuln --> Fyrus Phase 1
+                    // Play Fyrus phase 1 music
+                    break;
+            }
+            break;
+
+        case Z2BGM_BOSS_OCTAEEL_1:  // Morpheel
+            switch (status) {
+                case 1: // Morpheel Vuln --> Morpheel Phase 2
+                    // Play Morpheel phase 2 music
+                    break;
+
+                case 2: // Morpheel Phase 2 --> Morpheel Vuln
+                    // Play Morpheel vulnerable music
+                    break;
+            }
+            break;
     }
 }
 
-void HookManager::onBgmStart(ModContext*, void* args, void* retval, void*) {
-    // Get param references
-    Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
-    u32 bgmID = mods::arg<u32>(args, 1);
-    u32 fadeTime = mods::arg<u32>(args, 2);
-    s32& param_2 = mods::arg_ref<s32>(args, 3);
-
-    DUSK_AUDIO_SKIP();
-
-    switch(bgmID) {
-        case 0xFFFFFFFF:
-            return;
-        case 0x200005D:
-            seqMgr.bgmAllUnMute(33);
-            seqMgr.bgmStreamPrepare(0x200005d);
-            seqMgr.bgmStreamPlay();
-            return;
-        case Z2BGM_BOSSBABA_1:
-            param_2 = 1;
-            seqMgr.mMainBgmMaster.forceIn();
-            break;
-        case Z2BGM_GAME_OVER:
-            if (seqMgr.getMainBgmID() == bgmID) {
-                return;
-            }
-            Z2GetSceneMgr()->setInGame(false);
-            Z2GetSceneMgr()->setSceneExist(false);
-            seqMgr.setBattleBgmOff(true);
-            Z2GetSoundMgr()->getSeqMgr()->stop(0);
-            Z2GetSoundMgr()->getStreamMgr()->stop(0);
-            Z2GetSoundMgr()->startSound(bgmID, &seqMgr.mMainBgmHandle, NULL);
-            seqMgr.mBgmStatus = 0xFF;
-            return;
-        case Z2BGM_LAKE:
-            if (Z2GetLink() != NULL && Z2GetLink()->getCurrentPos() != NULL &&
-                Z2GetLink()->getCurrentPos()->y > -10000.0f) {
-                bgmID = Z2BGM_RAKKA_HOUSE;
-            }
-            break;
-        case Z2BGM_VS_GANON_01:
-            seqMgr.bgmAllUnMute(0);
-            // fallthrough
-        case Z2BGM_VS_GANON_02:
-        case Z2BGM_VS_GANON_04:
-        case Z2BGM_GOMA_BTL02:
-            if (seqMgr.mStreamBgmHandle) {
-                seqMgr.mStreamBgmHandle->stop(0);
-            }
-            seqMgr.mStreamBgmMaster.forceIn();
-    }
-
-    #if !PLATFORM_SHIELD
-    if (Z2GetStatusMgr()->getDemoStatus() == 9) {
-        if (seqMgr.mMainBgmHandle) {
-            seqMgr.mMainBgmHandle->stop(0);
-        }
-
-        if (param_2 == 0) {
-            if (seqMgr.mSubBgmHandle) {
-                seqMgr.mSubBgmHandle->stop(0);
-            }
-            seqMgr.mMainBgmMaster.forceIn();
-        }
-    } else
-    #endif
-    {
-        seqMgr.bgmStop(0, param_2);
-    }
-
-    if (bgmID == Z2BGM_FIELD_LINK_DAY || bgmID == Z2BGM_FIELD_LINK_NIGHT) {
-        if (!registry->entryInterface[TRACK_HYRULE_FIELD_DAY].playOriginalTrack) {
-            // play custom hyrule field day
-        } else if (!registry->entryInterface[TRACK_HYRULE_FIELD_NIGHT].playOriginalTrack) {
-            // play custom hyrule field night
-        } else {
-            seqMgr.fieldBgmStart();
-        }
-    } else {
-        bool playOriginal = true;
-        // Switch block to check custom tracks
-        // Once playback logic is sorted, each case can be condensed to
-        // a more generalized function, with track ID passed as a param
-        // I also need a better way to check for day to night
-        // (and vice versa) track transitions
-        switch (bgmID) {
-            case Z2BGM_CASTLE_TOWN:
-                playOriginal = registry->entryInterface[TRACK_CASTLE_TOWN].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Castle Town
-                }
-                break;
-            case Z2BGM_SUB_DUNGEON:
-                playOriginal = registry->entryInterface[TRACK_CAVE].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Cave
-                }
-                break;
-            case Z2BGM_DEATH_MOUNTAIN01:
-                playOriginal = registry->entryInterface[TRACK_DEATH_MOUNTAIN].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Death Mountain
-                }
-                break;
-            case Z2BGM_FILONE_FOREST:
-                playOriginal = registry->entryInterface[TRACK_FARON_WOODS].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Faron Woods
-                }
-                break;
-            case Z2BGM_DESERT:
-                playOriginal = registry->entryInterface[TRACK_GERUDO_DESERT].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Gerudo Desert
-                }
-                break;
-            case Z2BGM_HIDDEN_VILLAGE:
-                playOriginal = registry->entryInterface[TRACK_HIDDEN_VILLAGE].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Hidden Village
-                }
-                break;
-            case Z2BGM_INDOOR:
-                playOriginal = registry->entryInterface[TRACK_INSIDE_A_HOUSE].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Inside A House
-                }
-                break;
-            case Z2BGM_DEATH_MOUNTAIN02:
-                playOriginal = registry->entryInterface[TRACK_INSIDE_DEATH_MOUNTAIN].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Inside Death Mountain
-                }
-                break;
-            // Kakariko Graveyard would likely be better handled in sceneBgmStart()
-            case Z2BGM_KAKARIKO:
-                playOriginal = registry->entryInterface[TRACK_KAKARIKO_VILLAGE].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Kakariko Village
-                }
-                break;
-            case Z2BGM_CHURCH2:
-                playOriginal = registry->entryInterface[TRACK_KAKARIKO_SANCTUARY].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Kakariko Sanctuary
-                }
-                break;
-            case Z2BGM_LAKE:
-                playOriginal = registry->entryInterface[TRACK_LAKE_HYLIA].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Lake Hylia
-                }
-                break;
-            case Z2BGM_HOLY_FOREST:
-                playOriginal = registry->entryInterface[TRACK_LOST_WOODS].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Lost Woods
-                }
-                break;
-            case Z2BGM_SHOP_MARO:
-                playOriginal = registry->entryInterface[TRACK_MALO_MART].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Malo Mart
-                }
-                break;
-            case Z2BGM_RANCH:
-                playOriginal = registry->entryInterface[TRACK_ORDON_RANCH].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Ordon Ranch
-                }
-                break;
-            case Z2BGM_TOAL_VILLEGE:
-                playOriginal = registry->entryInterface[TRACK_ORDON_VILLAGE].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Ordon Village
-                }
-                break;
-            case Z2BGM_TWILIGHT:
-                playOriginal = registry->entryInterface[TRACK_TWILIGHT].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Twilight
-                }
-                break;
-            case Z2BGM_SHOP01:
-                playOriginal = registry->entryInterface[TRACK_SHOP].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Shop
-                }
-                break;
-            case Z2BGM_DUNGEON_FOREST:
-                playOriginal = registry->entryInterface[TRACK_FOREST_TEMPLE].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Forest Temple
-                }
-                break;
-            case Z2BGM_DUNGEON_LV2:
-                playOriginal = registry->entryInterface[TRACK_GORON_MINES].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Goron Mines
-                }
-                break;
-            case Z2BGM_DUNGEON_LV3:
-                playOriginal = registry->entryInterface[TRACK_LAKEBED_TEMPLE].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Lakebed Temple
-                }
-                break;
-            case Z2BGM_DUNGEON_LV4:
-               playOriginal = registry->entryInterface[TRACK_ARBITERS_GROUNDS].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Arbiters Grounds
-                }
-                break;
-            case Z2BGM_DUNGEON_LV5:
-               playOriginal = registry->entryInterface[TRACK_SNOWPEAK_RUINS].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Snowpeak Ruins
-                }
-                break;
-            case Z2BGM_DUNGEON_LV6:
-               playOriginal = registry->entryInterface[TRACK_TEMPLE_OF_TIME].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Temple Of Time
-                }
-                break;
-            case Z2BGM_DUNGEON_LV7:
-               playOriginal = registry->entryInterface[TRACK_CITY_IN_THE_SKY].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom City In The Sky
-                }
-                break;
-            case Z2BGM_DUNGEON_LV8:
-               playOriginal = registry->entryInterface[TRACK_PALACE_OF_TWILIGHT].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Palace Of Twilight
-                }
-                break;
-            case Z2BGM_DUNGEON_LV9_02:
-               playOriginal = registry->entryInterface[TRACK_HYRULE_CASTLE].playOriginalTrack;
-                if (!playOriginal) {
-                    // Play custom Hyrule Castle
-                }
-                break;
-        }
-
-        if (playOriginal) {
-            Z2GetSoundMgr()->startSound(bgmID, &seqMgr.mMainBgmHandle, NULL);
-            seqMgr.mBgmStatus = 0xFF;
-        }
-    }
-
-    if (param_2 == 0 && fadeTime != 0) {
-        seqMgr.mMainBgmMaster.fadeInFromOut(fadeTime);
-    }
-
-    if (bgmID == Z2BGM_BOSS_SNOWWOMAN_1 || bgmID == Z2BGM_HORSE_BATTLE
-        || bgmID == Z2BGM_VS_GANON_02 || bgmID == Z2BGM_TOAL_VILLEGE)
-    {
-        seqMgr.changeBgmStatus(0);
-    }
-
-    if (seqMgr.mFlags.mTimeProcVolMod && !Z2GetStatusMgr()->checkDayTime()) {
-        seqMgr.field_0xa4.forceOut();
-    } else {
-        seqMgr.field_0xa4.forceIn();
-    }
+ModResult HooksManager::initialize(ConfigHandler* config_handler, AudioHandler* audio_handler, ModError* error) {
+    configHandler = config_handler;
+    audioHandler = audio_handler;
+    g_hooks = this;
+    ModResult result;
+    PRE_HOOK(BgmStart, onBgmStartPre, "Failed to pre-hook bgmStart");
+    POST_HOOK(BgmStart, onBgmStartPost, "Failed to post-hook bgmStart");
+    PRE_HOOK(BgmStop, onBgmStop, "Failed to hook bgmStop");
+    PRE_HOOK(SubBgmStart, onSubBgmStart, "Failed to hook subBgmStart");
+    PRE_HOOK(BgmStreamPlay, onBgmStreamPlay, "Failed to hook bgmStreamPlay");
+    PRE_HOOK(ChangeBgmStatus, onChangeBgmStatus, "Failed to hook changeBgmStatus");
+    return result;
 }
