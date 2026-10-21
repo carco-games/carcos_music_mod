@@ -13,7 +13,6 @@ IMPORT_SERVICE(HookService, svc_hook);
 
 // Globals
 HooksManager* g_hooks;
-bool g_isCustomMusicPlaying = false;
 
 DEFINE_HOOK(&Z2SeqMgr::bgmStart, BgmStart);
 DEFINE_HOOK(&Z2SeqMgr::bgmStop, BgmStop);
@@ -21,40 +20,40 @@ DEFINE_HOOK(&Z2SeqMgr::subBgmStart, SubBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::bgmStreamPlay, BgmStreamPlay);
 DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
 
-#define REPLACE_AREA_TRACK(bgmID, areaID)                                       \
-    case bgmID:                                                                 \
-        if (!configHandler->getGeneralAreaTrack(areaID)->getPlayOriginal()) {   \
-            if (!g_hooks->getConfigHandler()->getStartTrack()) {                \
-                g_hooks->getConfigHandler()->setStartTrack(true);               \
-                g_hooks->getConfigHandler()->setTrackID(areaID);                \
-                g_hooks->getConfigHandler()->setTrackType(                      \
-                    ConfigHandler::TrackType::TRACK_GENERAL_AREA);              \
-            }                                                                   \
-        }                                                                       \
+#define REPLACE_TRACK_PRIMARY(bgmID, areaID, type)                                  \
+    case bgmID:                                                             \
+        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
+            if (!g_hooks->getAudioHandler()->getStartPrimaryTrack()) {      \
+                g_hooks->getAudioHandler()->setStartPrimaryTrack(true);     \
+                g_hooks->getAudioHandler()->setPrimaryTrackID(areaID);      \
+                g_hooks->getAudioHandler()->setPrimaryTrackType(            \
+                    AudioHandler::TrackType::TRACK_##type);                 \
+            }                                                               \
+        }                                                                   \
         break;
 
-#define REPLACE_DUNGEON_TRACK(bgmID, areaID)                                    \
-    case bgmID:                                                                 \
-        if (!configHandler->getDungeonTrack(areaID)->getPlayOriginal()) {       \
-            if (!g_hooks->getConfigHandler()->getStartTrack()) {                \
-                g_hooks->getConfigHandler()->setStartTrack(true);               \
-                g_hooks->getConfigHandler()->setTrackID(areaID);                \
-                g_hooks->getConfigHandler()->setTrackType(                      \
-                    ConfigHandler::TrackType::TRACK_DUNGEON);                   \
-            }                                                                   \
-        }                                                                       \
+#define REPLACE_TRACK_SECONDARY(bgmID, areaID, type)                        \
+    case bgmID:                                                             \
+        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
+            if (!g_hooks->getAudioHandler()->getStartSecondaryTrack()) {    \
+                g_hooks->getAudioHandler()->setStartSecondaryTrack(true);   \
+                g_hooks->getAudioHandler()->setSecondaryTrackID(areaID);    \
+                g_hooks->getAudioHandler()->setSecondaryTrackType(          \
+                    AudioHandler::TrackType::TRACK_##type);                 \
+            }                                                               \
+        }                                                                   \
         break;
 
-#define REPLACE_BOSS_TRACK(bgmID, areaID)                                       \
-    case bgmID:                                                                 \
-        if (!configHandler->getBossTrack(areaID)->getPlayOriginal()) {          \
-            if (!g_hooks->getConfigHandler()->getStartTrack()) {                \
-                g_hooks->getConfigHandler()->setStartTrack(true);               \
-                g_hooks->getConfigHandler()->setTrackID(areaID);                \
-                g_hooks->getConfigHandler()->setTrackType(                      \
-                    ConfigHandler::TrackType::TRACK_BOSS);                      \
-            }                                                                   \
-        }                                                                       \
+#define REPLACE_TRACK_AST(bgmID, areaID, type)                              \
+    case bgmID:                                                             \
+        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
+            if (!g_hooks->getAudioHandler()->getStartAstTrack()) {          \
+                g_hooks->getAudioHandler()->setStartAstTrack(true);         \
+                g_hooks->getAudioHandler()->setAstTrackID(areaID);          \
+                g_hooks->getAudioHandler()->setAstTrackType(                \
+                    AudioHandler::TrackType::TRACK_##type);                 \
+            }                                                               \
+        }                                                                   \
         break;
 
 HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
@@ -66,9 +65,51 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     // I need a better way to check for day to night
     // (and vice versa) track transitions
     switch (bgmID) {
-        AREA_BGM_START_MAP(REPLACE_AREA_TRACK)
-        DUNGEON_BGM_START_MAP(REPLACE_DUNGEON_TRACK)
-        BOSS_BGM_START_MAP(REPLACE_BOSS_TRACK)
+        // General Areas
+        REPLACE_TRACK_PRIMARY(Z2BGM_CASTLE_TOWN, GA_CASTLE_TOWN, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_SUB_DUNGEON, GA_CAVE, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DEATH_MOUNTAIN01, GA_DEATH_MOUNTAIN, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_FILONE_FOREST, GA_FARON_WOODS, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DESERT, GA_GERUDO_DESERT, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_FIELD_LINK_DAY, GA_HYRULE_FIELD_DAY, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_FIELD_LINK_NIGHT, GA_HYRULE_FIELD_NIGHT, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_INDOOR, GA_INSIDE_A_HOUSE, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DEATH_MOUNTAIN02, GA_INSIDE_DEATH_MOUNTAIN, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_KAKARIKO, GA_KAKARIKO_VILLAGE, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_CHURCH2, GA_KAKARIKO_SANCTUARY, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_LAKE, GA_LAKE_HYLIA, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_HOLY_FOREST, GA_LOST_WOODS, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_SHOP_MARO, GA_MALO_MART, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_RANCH, GA_ORDON_RANCH, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_TOAL_VILLEGE, GA_ORDON_VILLAGE, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_TWILIGHT, GA_TWILIGHT, GeneralArea);
+        REPLACE_TRACK_PRIMARY(Z2BGM_SHOP01, GA_SHOP, GeneralArea);
+
+        // Dungeons
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_FOREST, DUNG_FOREST_TEMPLE, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV2, DUNG_GORON_MINES, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV3, DUNG_LAKEBED_TEMPLE, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV4, DUNG_ARBITERS_GROUNDS, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV5, DUNG_SNOWPEAK_RUINS, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV6, DUNG_TEMPLE_OF_TIME, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV7, DUNG_CITY_IN_THE_SKY, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV8, DUNG_PALACE_OF_TWILIGHT, Dungeon);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_LV9_02, DUNG_HYRULE_CASTLE, Dungeon);
+
+        // Bosses
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSSBABA_1, BOSS_DIABABA_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSSBABA_2, BOSS_DIABABA_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSSFIREMAN_0, BOSS_FYRUS_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSS_OCTAEEL_0, BOSS_MORPHEEL_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSS_OCTAEEL_1, BOSS_MORPHEEL_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DRAGON_BTL01, BOSS_ARGOROK_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_DRAGON_BTL02, BOSS_ARGOROK_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_GOMA_BTL01, BOSS_ARMOGOHMA_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_GOMA_BTL02, BOSS_ARMOGOHMA_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_HARAGIGANT_BTL01, BOSS_STALLORD_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_HARAGIGANT_BTL02, BOSS_STALLORD_PHASE_2, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSS_SNOWWOMAN_0, BOSS_BLIZZETA_PHASE_1, Boss);
+        REPLACE_TRACK_PRIMARY(Z2BGM_BOSS_SNOWWOMAN_1, BOSS_BLIZZETA_PHASE_2, Boss);
         // case Z2BGM_HIDDEN_VILLAGE:
         //     playOriginal = configHandler->getGeneralAreaPlayOriginal(GA_HIDDEN_VILLAGE);
         //     if (!playOriginal) {
@@ -78,20 +119,16 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
         // Kakariko Graveyard would likely be better handled in sceneBgmStart()
     }
 
-    g_isCustomMusicPlaying = !playOriginal;
-
     // Need to continue original hook, but immediately mute volume
     return HOOK_CONTINUE;
 }
 
 void onBgmStartPost(ModContext*, void*, void*, void*) {
-    if (g_isCustomMusicPlaying) {
-        // Mute original audio
-    }
+    // If audio service doesn't already, immediately mute original music
 }
 
 HookAction onBgmStop(ModContext*, void*, void*, void*) {
-    g_hooks->setCustomMusicPlaying(false);
+    g_hooks->getAudioHandler()->setStopPrimaryTrack(true);
     return HOOK_CONTINUE;
 }
 
@@ -106,10 +143,23 @@ HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
 
     bool playOriginal = true;
     switch (bgmID) {
-        BOSS_SUB_BMG_START_MAP(REPLACE_BOSS_TRACK)
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSSBABA_0, BOSS_DIABABA_INTRO, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSSFIREMAN_1, BOSS_FYRUS_INTRO, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_OCTAEEL_D01, BOSS_MORPHEEL_INTRO_1, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_OCTAEEL_D02, BOSS_MORPHEEL_INTRO_2, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_DRAGON_D01, BOSS_ARGOROK_INTRO_1, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_DRAGON_D02, BOSS_ARGOROK_INTRO_2, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_GOMA_D01, BOSS_ARMOGOHMA_INTRO, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_HARAGIGANT_D01, BOSS_STALLORD_INTRO_1, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_HARAGIGANT_D02, BOSS_STALLORD_INTRO_2, Boss);
+        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_SNOWWOMAN_D1, BOSS_BLIZZETA_INTRO, Boss);
     }
 
     return HOOK_CONTINUE;
+}
+
+HookAction onSubBgmStop(ModContext*, void* args, void*, void*) {
+    // g_hooks->au
 }
 
 HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
@@ -118,7 +168,12 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
     bool playOriginal = true;
 
     switch (seqMgr.getStreamBgmID()) {
-        BOSS_BGM_STREAM_MAP(REPLACE_BOSS_TRACK)
+        REPLACE_TRACK_AST(0x2000016, BOSS_DIABABA_END, Boss);
+        REPLACE_TRACK_AST(0x200001E, BOSS_FYRUS_END, Boss);
+        REPLACE_TRACK_AST(0x2000020, BOSS_MORPHEEL_END, Boss);
+        REPLACE_TRACK_AST(0x2000048, BOSS_STALLORD_END, Boss);
+        REPLACE_TRACK_AST(0x2000049, BOSS_ARGOROK_END, Boss);
+        REPLACE_TRACK_AST(0x200004F, BOSS_ARMOGOHMA_END, Boss);
     }
 
     return HOOK_CONTINUE;
@@ -169,7 +224,9 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
     }
 }
 
-ModResult HooksManager::initialize(ModError* error) {
+ModResult HooksManager::initialize(ConfigHandler* config_handler, AudioHandler* audio_handler, ModError* error) {
+    configHandler = config_handler;
+    audioHandler = audio_handler;
     g_hooks = this;
     ModResult result;
     PRE_HOOK(BgmStart, onBgmStartPre, "Failed to pre-hook bgmStart");

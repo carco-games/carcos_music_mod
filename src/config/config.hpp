@@ -42,44 +42,70 @@
         return getOption<type>(*bossMusic.getTracks()[trackID]->cvar, default);  \
     }
 
+template <typename T>
+static T getOption(ConfigVarHandle handle, T fallback) {
+    T value = fallback;
+    auto result = MOD_OK;
+    if constexpr (std::is_same_v<T, bool>) {
+        result = svc_config->get_bool(mod_ctx, handle, &value);
+    } else {
+        result = svc_config->get_int(mod_ctx, handle, &value);
+    }
+    if (handle == 0 || result != MOD_OK) {
+        return fallback;
+    }
+    return value;
+}
+
+template <typename T>
+static void setOption(ConfigVarHandle handle, T value) {
+    if constexpr (std::is_same_v<T, bool>) {
+        svc_config->set_bool(mod_ctx, handle, value);
+    } else {
+        svc_config->set_int(mod_ctx, handle, value);
+    }
+}
+
+class Track {
+public:
+    ConfigVarHandle getPlayOriginalCvar() { return *PlayOriginal; }
+    bool getPlayOriginal() { return getOption(*PlayOriginal, true); }
+    void setPlayOriginal(bool value) { setOption(*PlayOriginal, value); }
+
+    ConfigVarHandle getFilepathCvar() { return *Filepath; }
+    std::string getFilepath() { return getOption<std::string>(*Filepath, ""); }
+    void setFilepath(std::string value) { setOption(*Filepath, value); }
+
+    ConfigVarHandle getVolumeCvar() { return *Volume; }
+    float getVolume() { return getOption(*Volume, 1.0f); }
+    void setVolume(float value) { setOption(*Volume, value); }
+
+    ConfigVarHandle getLoopStartPosMsCvar() { return *LoopStartPosMs; }
+    int64_t getLoopStartPosMs() { return getOption(*LoopStartPosMs, 0); }
+    void setLoopStartPosMs(int64_t value) { setOption(*LoopStartPosMs, value); }
+
+    ConfigVarHandle getFadeInDurationMsCvar() { return *FadeInDurationMs; }
+    int64_t getFadeInDurationMs() { return getOption(*FadeInDurationMs, 0); }
+    void setFadeInDurationMs(int64_t value) { setOption(*FadeInDurationMs, value); }
+
+    ConfigVarHandle getFadeOutDurationMsCvar() { return *FadeOutDurationMs; }
+    int64_t getFadeOutDurationMs() { return getOption(*FadeOutDurationMs, 0); }
+    void setFadeOutDurationMs(int64_t value) { setOption(*FadeOutDurationMs, value); }
+
+    std::string name;
+    int64_t trackType;
+    int64_t trackID;
+    bool isBossTrack;
+    ConfigVarHandle* PlayOriginal;
+    ConfigVarHandle* Filepath;
+    ConfigVarHandle* Volume;
+    ConfigVarHandle* LoopStartPosMs;
+    ConfigVarHandle* FadeInDurationMs;
+    ConfigVarHandle* FadeOutDurationMs;
+};
+
 class ConfigHandler {
 public:
-    class Track {
-    public:
-        ConfigVarHandle getPlayOriginalCvar() { return *PlayOriginal; }
-        bool getPlayOriginal() { return getOption(*PlayOriginal, true); }
-        void setPlayOriginal(bool value) { setOption(*PlayOriginal, value); }
-
-        ConfigVarHandle getFilepathCvar() { return *Filepath; }
-        std::string getFilepath() { return getOption<std::string>(*Filepath, ""); }
-        void setFilepath(std::string value) { setOption(*Filepath, value); }
-
-        ConfigVarHandle getVolumeCvar() { return *Volume; }
-        float getVolume() { return getOption(*Volume, 1.0f); }
-        void setVolume(float value) { setOption(*Volume, value); }
-
-        ConfigVarHandle getLoopStartPosMsCvar() { return *LoopStartPosMs; }
-        int64_t getLoopStartPosMs() { return getOption(*LoopStartPosMs, 0); }
-        void setLoopStartPosMs(int64_t value) { setOption(*LoopStartPosMs, value); }
-
-        ConfigVarHandle getFadeInDurationMsCvar() { return *FadeInDurationMs; }
-        int64_t getFadeInDurationMs() { return getOption(*FadeInDurationMs, 0); }
-        void setFadeInDurationMs(int64_t value) { setOption(*FadeInDurationMs, value); }
-
-        ConfigVarHandle getFadeOutDurationMsCvar() { return *FadeOutDurationMs; }
-        int64_t getFadeOutDurationMs() { return getOption(*FadeOutDurationMs, 0); }
-        void setFadeOutDurationMs(int64_t value) { setOption(*FadeOutDurationMs, value); }
-
-        std::string name;
-        bool isBossTrack;
-        ConfigVarHandle* PlayOriginal;
-        ConfigVarHandle* Filepath;
-        ConfigVarHandle* Volume;
-        ConfigVarHandle* LoopStartPosMs;
-        ConfigVarHandle* FadeInDurationMs;
-        ConfigVarHandle* FadeOutDurationMs;
-    };
-
     class GeneralAreaMusic {
     public:
         GENERAL_AREAS(CREATE_TRACK);
@@ -140,30 +166,6 @@ public:
         return MOD_OK;
     }
 
-    template <typename T>
-    static T getOption(ConfigVarHandle handle, T fallback) {
-        T value = fallback;
-        auto result = MOD_OK;
-        if constexpr (std::is_same_v<T, bool>) {
-            result = svc_config->get_bool(mod_ctx, handle, &value);
-        } else {
-            result = svc_config->get_int(mod_ctx, handle, &value);
-        }
-        if (handle == 0 || result != MOD_OK) {
-            return fallback;
-        }
-        return value;
-    }
-
-    template <typename T>
-    static void setOption(ConfigVarHandle handle, T value) {
-        if constexpr (std::is_same_v<T, bool>) {
-            svc_config->set_bool(mod_ctx, handle, value);
-        } else {
-            svc_config->set_int(mod_ctx, handle, value);
-        }
-    }
-
     ModResult initialize(ModError* error);
     void mapCvarsToHandler();
 
@@ -182,22 +184,4 @@ public:
     GeneralAreaMusic generalAreaMusic;
     DungeonMusic dungeonMusic;
     BossMusic bossMusic;
-
-    // Track playback class members
-    enum class TrackType {
-        /* 0x0 */ TRACK_GENERAL_AREA,
-        /* 0x1 */ TRACK_DUNGEON,
-        /* 0x2 */ TRACK_BOSS,
-    };
-
-    bool getStartTrack() { return startTrack; }
-    void setStartTrack(bool value) { startTrack = value; }
-    int64_t getTrackID() { return trackID; }
-    void setTrackID(int64_t id) { trackID = id; }
-    TrackType getTrackType() { return trackType; }
-    void setTrackType(TrackType type) { trackType = type; }
-
-    bool startTrack;
-    int64_t trackID;
-    TrackType trackType;
 };

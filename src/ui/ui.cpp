@@ -31,11 +31,12 @@ std::string display_name(const char* selected) {
     return name.data();
 }
 
-void load_track(const Entry& entry) {
-    check(svc_file->check(mod_ctx, entry.location.c_str()),
+std::string last_file_location;
+void load_track(const char* filepath) {
+    check(svc_file->check(mod_ctx, filepath),
         "Accessing music (select it again if permission was revoked)");
     FileStreamHandle file{};
-    check(svc_file->open(mod_ctx, entry.location.c_str(), FILE_OPEN_READ, &file), "Opening file");
+    check(svc_file->open(mod_ctx, filepath, FILE_OPEN_READ, &file), "Opening file");
     uint64_t size{};
     const auto sizeResult = svc_file->size(mod_ctx, file, &size);
     svc_file->close(mod_ctx, file);
@@ -44,7 +45,7 @@ void load_track(const Entry& entry) {
         throw std::runtime_error{"Choose a nonempty music file smaller than 256 MiB."};
     }
 
-    g_ui->getAudioHandler()->loadMusicTrack(entry.location, entry.name);
+    last_file_location = std::string(filepath);
 }
 
 void picked_file(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
@@ -59,7 +60,7 @@ void picked_file(ModContext*, ModResult result, const char* const* locations, ui
             throw std::runtime_error{error && *error ? error : "Could not select a file."};
         }
 
-        load_track({0, locations[0], display_name(locations[0])});
+        load_track(locations[0]);
     } catch (const std::exception& exception) {
         mods::log::debug("Error picking file");
     }
@@ -67,6 +68,7 @@ void picked_file(ModContext*, ModResult result, const char* const* locations, ui
 
 void choose_file(ModContext*, void* data) {
     FilePickOptions options = FILE_PICK_OPTIONS_INIT;
+    options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
     svc_file->pick_file(mod_ctx, &options, picked_file, data);
     g_picking = true;
 }
@@ -75,7 +77,9 @@ bool disabled(ModContext*, void* data) {
     return g_picking;
 }
 
-ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle cvar, const char* help, UiControlKind kind, int64_t min = 0, int64_t max = 10000000 /* might need to change this*/) {
+ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle cvar, const char* help,
+                      UiControlKind kind, int64_t min = 0, int64_t max = 10000000 /* might need to change this*/,
+                      int64_t trackID = 0) {
     UiControlDesc control = UI_CONTROL_DESC_INIT;
     control.kind = kind;
     control.label = label;
@@ -85,11 +89,13 @@ ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle c
     control.min = min;
     control.max = max;
 
-    // Load audio file
+    // Load audio track filepath
     if (kind == UI_CONTROL_FILE_PICKER) {
+        control.user_data = reinterpret_cast<void*>(trackID);
         control.on_pressed = choose_file;
         control.is_disabled = disabled;
     }
+
     return add_control(pane, control);
 }
 
@@ -101,23 +107,23 @@ ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, 
                          "Toggles track to play", UI_CONTROL_TOGGLE);
     if (result == MOD_OK) {
         result = add_setting(pane, "Custom Track Filepath", track->getFilepathCvar(),
-                                "Filepath to custom song file", UI_CONTROL_FILE_PICKER);
+                             "Filepath to custom song file", UI_CONTROL_FILE_PICKER);
     }
     if (result == MOD_OK) {
         result = add_setting(pane, "Volume", track->getVolumeCvar(),
-                            "Song volume", UI_CONTROL_NUMBER, 0, 100);
+                             "Song volume", UI_CONTROL_NUMBER, 0, 100);
     }
     if (result == MOD_OK) {
         result = add_setting(pane, "Loop Start Pos (Ms)", track->getLoopStartPosMsCvar(),
-                            "Position for loops to start at", UI_CONTROL_NUMBER);
+                             "Position for loops to start at", UI_CONTROL_NUMBER);
     }
     if (result == MOD_OK) {
         result = add_setting(pane, "Fade-In Duration (Ms)", track->getFadeInDurationMsCvar(),
-                            "How long fade-in will last", UI_CONTROL_NUMBER);
+                             "How long fade-in will last", UI_CONTROL_NUMBER);
     }
     if (result == MOD_OK) {
         result = add_setting(pane, "Fade-Out Duration (Ms)", track->getFadeOutDurationMsCvar(),
-                            "How long fade-out will last", UI_CONTROL_NUMBER);
+                             "How long fade-out will last", UI_CONTROL_NUMBER);
     }
 
     if (result != MOD_OK) {

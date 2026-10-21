@@ -31,29 +31,6 @@ extern "C" {
     X(Twilight, "Twilight", GA_TWILIGHT)                                        \
     X(Shop, "Shop", GA_SHOP)
 
-
-// X(Z2BGM_HIDDEN_VILLAGE)??
-// X(KAKARIKO_GRAVEYARD)??
-#define AREA_BGM_START_MAP(X)                           \
-    X(Z2BGM_CASTLE_TOWN, GA_CASTLE_TOWN)                \
-    X(Z2BGM_SUB_DUNGEON, GA_CAVE)                       \
-    X(Z2BGM_DEATH_MOUNTAIN01, GA_DEATH_MOUNTAIN)        \
-    X(Z2BGM_FILONE_FOREST, GA_FARON_WOODS)              \
-    X(Z2BGM_DESERT, GA_GERUDO_DESERT)                   \
-    X(Z2BGM_FIELD_LINK_DAY, GA_HYRULE_FIELD_DAY)        \
-    X(Z2BGM_FIELD_LINK_NIGHT, GA_HYRULE_FIELD_NIGHT)    \
-    X(Z2BGM_INDOOR, GA_INSIDE_A_HOUSE)                  \
-    X(Z2BGM_DEATH_MOUNTAIN02, GA_INSIDE_DEATH_MOUNTAIN) \
-    X(Z2BGM_KAKARIKO, GA_KAKARIKO_VILLAGE)              \
-    X(Z2BGM_CHURCH2, GA_KAKARIKO_SANCTUARY)             \
-    X(Z2BGM_LAKE, GA_LAKE_HYLIA)                        \
-    X(Z2BGM_HOLY_FOREST, GA_LOST_WOODS)                 \
-    X(Z2BGM_SHOP_MARO, GA_MALO_MART)                    \
-    X(Z2BGM_RANCH, GA_ORDON_RANCH)                      \
-    X(Z2BGM_TOAL_VILLEGE, GA_ORDON_VILLAGE)             \
-    X(Z2BGM_TWILIGHT, GA_TWILIGHT)                      \
-    X(Z2BGM_SHOP01, GA_SHOP)
-
 #define DUNGEONS(X)                                                     \
     X(ForestTemple, "Forest Temple", DUNG_FOREST_TEMPLE)                \
     X(GoronMines, "Goron Mines", DUNG_GORON_MINES)                      \
@@ -64,17 +41,6 @@ extern "C" {
     X(CityInTheSky, "City In The Sky", DUNG_CITY_IN_THE_SKY)            \
     X(PalaceOfTwilight, "Palace Of Twilight", DUNG_PALACE_OF_TWILIGHT)  \
     X(HyruleCastle, "Hyrule Castle", DUNG_HYRULE_CASTLE)
-
-#define DUNGEON_BGM_START_MAP(X)                    \
-    X(Z2BGM_DUNGEON_FOREST, DUNG_FOREST_TEMPLE)     \
-    X(Z2BGM_DUNGEON_LV2, DUNG_GORON_MINES)          \
-    X(Z2BGM_DUNGEON_LV3, DUNG_LAKEBED_TEMPLE)       \
-    X(Z2BGM_DUNGEON_LV4, DUNG_ARBITERS_GROUNDS)     \
-    X(Z2BGM_DUNGEON_LV5, DUNG_SNOWPEAK_RUINS)       \
-    X(Z2BGM_DUNGEON_LV6, DUNG_TEMPLE_OF_TIME)       \
-    X(Z2BGM_DUNGEON_LV7, DUNG_CITY_IN_THE_SKY)      \
-    X(Z2BGM_DUNGEON_LV8, DUNG_PALACE_OF_TWILIGHT)   \
-    X(Z2BGM_DUNGEON_LV9_02, DUNG_HYRULE_CASTLE)
 
 #define BOSS_PHASE(X, cvarName, name, phase, phaseName, trackID)    \
     X(cvarName##phase, #name " - " phaseName, trackID)
@@ -167,41 +133,6 @@ extern "C" {
     GANON(X)                \
     GANONDORF_HORSEBACK(X)  \
     GANONDORF(X)
-
-#define BOSS_BGM_START_MAP(X)                           \
-    X(Z2BGM_BOSSBABA_1, BOSS_DIABABA_PHASE_1)           \
-    X(Z2BGM_BOSSBABA_2, BOSS_DIABABA_PHASE_2)           \
-    X(Z2BGM_BOSSFIREMAN_0, BOSS_FYRUS_PHASE_1)          \
-    X(Z2BGM_BOSS_OCTAEEL_0, BOSS_MORPHEEL_PHASE_1)      \
-    X(Z2BGM_BOSS_OCTAEEL_1, BOSS_MORPHEEL_PHASE_2)      \
-    X(Z2BGM_DRAGON_BTL01, BOSS_ARGOROK_PHASE_1)         \
-    X(Z2BGM_DRAGON_BTL02, BOSS_ARGOROK_PHASE_2)         \
-    X(Z2BGM_GOMA_BTL01, BOSS_ARMOGOHMA_PHASE_1)         \
-    X(Z2BGM_GOMA_BTL02, BOSS_ARMOGOHMA_PHASE_2)         \
-    X(Z2BGM_HARAGIGANT_BTL01, BOSS_STALLORD_PHASE_1)    \
-    X(Z2BGM_HARAGIGANT_BTL02, BOSS_STALLORD_PHASE_2)    \
-    X(Z2BGM_BOSS_SNOWWOMAN_0, BOSS_BLIZZETA_PHASE_1)    \
-    X(Z2BGM_BOSS_SNOWWOMAN_1, BOSS_BLIZZETA_PHASE_2)
-    
-#define BOSS_SUB_BMG_START_MAP(X)                       \
-    X(Z2BGM_BOSSBABA_0, BOSS_DIABABA_INTRO)             \
-    X(Z2BGM_BOSSFIREMAN_1, BOSS_FYRUS_INTRO)            \
-    X(Z2BGM_BOSS_OCTAEEL_D01, BOSS_MORPHEEL_INTRO_1)    \
-    X(Z2BGM_BOSS_OCTAEEL_D02, BOSS_MORPHEEL_INTRO_2)    \
-    X(Z2BGM_DRAGON_D01, BOSS_ARGOROK_INTRO_1)           \
-    X(Z2BGM_DRAGON_D02, BOSS_ARGOROK_INTRO_2)           \
-    X(Z2BGM_GOMA_D01, BOSS_ARMOGOHMA_INTRO)             \
-    X(Z2BGM_HARAGIGANT_D01, BOSS_STALLORD_INTRO_1)      \
-    X(Z2BGM_HARAGIGANT_D02, BOSS_STALLORD_INTRO_2)      \
-    X(Z2BGM_BOSS_SNOWWOMAN_D1, BOSS_BLIZZETA_INTRO)
-
-#define BOSS_BGM_STREAM_MAP(X)          \
-    X(0x2000016, BOSS_DIABABA_END)      \
-    X(0x200001E, BOSS_FYRUS_END)        \
-    X(0x2000020, BOSS_MORPHEEL_END)     \
-    X(0x2000048, BOSS_STALLORD_END)     \
-    X(0x2000049, BOSS_ARGOROK_END)      \
-    X(0x200004F, BOSS_ARMOGOHMA_END)
 
 enum GeneralAreaTracks {
     /* 0x00 */ GA_CASTLE_TOWN,

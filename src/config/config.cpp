@@ -66,7 +66,6 @@ ModResult registerMusicTrackCvars(std::string baseName, std::string displayName,
 }
 
 ModResult ConfigHandler::initialize(ModError* error) {
-    startTrack = false;
     g_config = this;
     ModResult result;
 
@@ -111,4 +110,16 @@ void ConfigHandler::mapCvarsToHandler() {
     DUNGEONS(MAP_DUNGEON_CVARS);
     BOSSES(MAP_BOSS_CVARS);
     bossMusic.setIsBossTrack();
+    for (int64_t i = 0; i < GA_COUNT; i++) {
+        generalAreaMusic.getTracks()[i]->trackID = i;
+        generalAreaMusic.getTracks()[i]->trackType = 0;
+    }
+    for (int64_t i = 0; i < DUNG_COUNT; i++) {
+        dungeonMusic.getTracks()[i]->trackID = i;
+        dungeonMusic.getTracks()[i]->trackType = 1;
+    }
+    for (int64_t i = 0; i < BOSS_COUNT; i++) {
+        bossMusic.getTracks()[i]->trackID = i;
+        bossMusic.getTracks()[i]->trackType = 2;
+    }
 }

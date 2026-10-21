@@ -31,5 +31,80 @@ public:
         std::unique_ptr<Impl> impl;
     };
 
-    void loadMusicTrack(std::string location, std::string name);
+    struct TrackFile {
+        FileBuffer bytes = FILE_BUFFER_INIT;
+        AudioHandler::Decoder decoder{};
+        std::string name, location;
+        bool remembered{};
+
+        ~TrackFile() {
+            decoder.close();
+            svc_file->free(mod_ctx, &bytes);
+        }
+    };
+
+    void initialize(ConfigHandler* config_handler);
+    void loadPrimaryTrack(std::string filepath, int64_t trackID, int64_t trackType);
+    void stopPrimaryStream();
+    void stopTracks();
+    ModResult pumpPrimary();
+    ModResult update(ModError* error);
+    ConfigHandler* getConfigHandler() { return configHandler; }
+    Track* getPrimaryTrack() {
+        switch (PrimaryTrackType) {
+            case TRACK_GeneralArea:
+                return configHandler->getGeneralAreaTrack(PrimaryTrackID);
+            case TRACK_Dungeon:
+                return configHandler->getDungeonTrack(PrimaryTrackID);
+            case TRACK_Boss:
+                return configHandler->getBossTrack(PrimaryTrackID);
+        }
+    }
+
+    enum TrackType {
+        /* 0x0 */ TRACK_GeneralArea,
+        /* 0x1 */ TRACK_Dungeon,
+        /* 0x2 */ TRACK_Boss,
+    };
+
+    #define TRACK_SETTERS_GETTERS(type)                                                 \
+        bool getStart##type##Track() { return start##type##Track; }                     \
+        void setStart##type##Track(bool value) { start##type##Track = value; }          \
+        bool getStop##type##Track() { return stop##type##Track; }                       \
+        void setStop##type##Track(bool value) { stop##type##Track = value; }            \
+        bool get##type##TrackPlaying() { return type##TrackPlaying; }                   \
+        void set##type##TrackPlaying(bool value) { type##TrackPlaying = value; }        \
+        int64_t get##type##TrackID() { return type##TrackID; }                          \
+        void set##type##TrackID(int64_t trackID) { type##TrackID = trackID; }           \
+        int64_t get##type##TrackType() { return type##TrackType; }                      \
+        void set##type##TrackType(int64_t trackType) { type##TrackType = trackType; }   \
+
+    TRACK_SETTERS_GETTERS(Primary);
+    TRACK_SETTERS_GETTERS(Secondary);
+    TRACK_SETTERS_GETTERS(Ast);
+
+    bool getStopAllTrack() { return stopAllTracks; }
+    void setStopAllTracks(bool value) { stopAllTracks = value; }
+private:
+    ConfigHandler* configHandler;
+
+    bool startPrimaryTrack;
+    bool stopPrimaryTrack;
+    bool PrimaryTrackPlaying;
+    int64_t PrimaryTrackID;
+    int64_t PrimaryTrackType;
+
+    bool startSecondaryTrack;
+    bool stopSecondaryTrack;
+    bool SecondaryTrackPlaying;
+    int64_t SecondaryTrackID;
+    int64_t SecondaryTrackType;
+
+    bool startAstTrack;
+    bool stopAstTrack;
+    bool AstTrackPlaying;
+    int64_t AstTrackID;
+    int64_t AstTrackType;
+
+    bool stopAllTracks;
 };

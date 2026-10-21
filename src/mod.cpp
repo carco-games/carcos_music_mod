@@ -24,12 +24,14 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
         return mods::set_error(error, result, "Failed to initialize config");
     }
 
+    g_audioHandler.initialize(&g_configHandler);
+
     result = g_uiHandler.initialize(&g_configHandler, &g_audioHandler);
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to initialize ui");
     }
 
-    result = g_hooksManager.initialize(error);
+    result = g_hooksManager.initialize(&g_configHandler, &g_audioHandler, error);
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to initialize hooks");
     }
@@ -38,10 +40,7 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
 }
 
 MOD_EXPORT ModResult mod_update(ModError* error) {
-    if (g_configHandler.getStartTrack()) {
-        // Begin track playback
-    }
-
+    g_audioHandler.update(error);
     return MOD_OK;
 }
 

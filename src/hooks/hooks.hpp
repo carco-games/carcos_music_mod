@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../context.hpp"
-#include "../config/config.hpp"
+#include "../audio/audio_handler.hpp"
 
 #define POST_HOOK(entry, function, error_msg)               \
     result = mods::hook::add_post<entry>(function);         \
@@ -23,18 +23,11 @@
 
 class HooksManager {
 public:
-    enum MainBgm {
-        /* 0x0 */ BGM_HYRULE_FIELD,
-        /* 0x1 */ BGM_ORDON_VILLAGE,
-        /* 0x2 */ BGM_
-    };
-
-    ModResult initialize(ModError* error);
-    bool getIsCustomMusicPlaying() { return isCustomMusicPlaying; }
-    void setCustomMusicPlaying(bool value) { isCustomMusicPlaying = value; }
+    ModResult initialize(ConfigHandler* config_handler, AudioHandler* audio_handler, ModError* error);
     ConfigHandler* getConfigHandler() { return configHandler; }
+    AudioHandler* getAudioHandler() { return audioHandler; }
+
 private:
     ConfigHandler* configHandler;
-    bool isCustomMusicPlaying;
-
+    AudioHandler* audioHandler;
 };
