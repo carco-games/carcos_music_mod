@@ -22,4 +22,4 @@ bool checkCarcoDefaultsFolder(Folder& defaults_folder);
 
 ModResult createCarcoDefaults(Folder& defaults_folder);
 
-uint32_t findFirstAudibleMs(AudioHandler::Decoder& decoder);
+uint32_t findFirstAudibleMs(Decoder& decoder);

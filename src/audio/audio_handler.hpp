@@ -8,42 +8,60 @@
 #include <memory>
 #include <span>
 
+class Decoder {
+public:
+    Decoder();
+    ~Decoder();
+    Decoder(const Decoder&) = delete;
+    Decoder& operator=(const Decoder&) = delete;
+    Decoder(Decoder&&) noexcept;
+    Decoder& operator=(Decoder&&) noexcept;
+    // The compressed bytes must remain alive until close(). Throws on unsupported or invalid data.
+    void open(std::span<const std::byte> bytes);
+    void close();
+    uint32_t read(std::span<float> interleaved);
+    bool seek(uint64_t frame);
+    uint32_t sample_rate() const;
+    uint32_t channels() const;
+    uint64_t length_frames() const;
+    const char* format_name() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+
+struct TrackFile {
+    FileBuffer bytes = FILE_BUFFER_INIT;
+    Decoder decoder{};
+    std::string name, location;
+    bool remembered{};
+    uint32_t firstAudibleMs{};
+
+    TrackFile() = default;
+
+    TrackFile(const TrackFile&) = delete;
+    TrackFile& operator=(const TrackFile&) = delete;
+
+    TrackFile(TrackFile&& other) noexcept
+        : bytes(other.bytes),
+          decoder(std::move(other.decoder)),
+          name(std::move(other.name)),
+          location(std::move(other.location)),
+          firstAudibleMs(other.firstAudibleMs),
+          remembered(other.remembered)
+    {
+        other.bytes = FILE_BUFFER_INIT;
+    }
+
+    ~TrackFile() {
+        decoder.close();
+        svc_file->free(mod_ctx, &bytes);
+    }
+};
+
 class AudioHandler {
 public:
-    class Decoder {
-    public:
-        Decoder();
-        ~Decoder();
-        Decoder(const Decoder&) = delete;
-        Decoder& operator=(const Decoder&) = delete;
-        // The compressed bytes must remain alive until close(). Throws on unsupported or invalid data.
-        void open(std::span<const std::byte> bytes);
-        void close();
-        uint32_t read(std::span<float> interleaved);
-        bool seek(uint64_t frame);
-        uint32_t sample_rate() const;
-        uint32_t channels() const;
-        uint64_t length_frames() const;
-        const char* format_name() const;
-
-    private:
-        struct Impl;
-        std::unique_ptr<Impl> impl;
-    };
-
-    struct TrackFile {
-        FileBuffer bytes = FILE_BUFFER_INIT;
-        AudioHandler::Decoder decoder{};
-        std::string name, location;
-        bool remembered{};
-        uint32_t firstAudibleMs{};
-
-        ~TrackFile() {
-            decoder.close();
-            svc_file->free(mod_ctx, &bytes);
-        }
-    };
-
     void initialize(ConfigHandler* config_handler);
     void loadPrimaryTrack(std::string filepath, int64_t trackID, int64_t trackType);
     void stopPrimaryStream();
@@ -86,6 +104,13 @@ public:
 
     bool getStopAllTrack() { return stopAllTracks; }
     void setStopAllTracks(bool value) { stopAllTracks = value; }
+
+    static void check(ModResult result, const char* operation) {
+        if (result != MOD_OK) {
+            throw std::runtime_error{
+                std::string{operation} + " failed (" + std::to_string(result) + ")."};
+        }
+    }
 private:
     ConfigHandler* configHandler;
 

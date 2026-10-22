@@ -16,29 +16,22 @@ ModResult add_control(UiElementHandle pane, const UiControlDesc& desc) {
 
 bool g_picking = false;
 
-void check(ModResult result, const char* operation) {
-    if (result != MOD_OK) {
-        throw std::runtime_error{
-            std::string{operation} + " failed (" + std::to_string(result) + ")."};
-    }
-}
-
 std::string display_name(const char* selected) {
     std::array<char, 1024> name{};
-    check(svc_file->display_name(mod_ctx, selected, name.data(), name.size()), "Reading file name");
+    AudioHandler::check(svc_file->display_name(mod_ctx, selected, name.data(), name.size()), "Reading file name");
     return name.data();
 }
 
 std::string last_file_location;
 void load_track(const char* filepath) {
-    check(svc_file->check(mod_ctx, filepath),
+    AudioHandler::check(svc_file->check(mod_ctx, filepath),
         "Accessing music (select it again if permission was revoked)");
     FileStreamHandle file{};
-    check(svc_file->open(mod_ctx, filepath, FILE_OPEN_READ, &file), "Opening file");
+    AudioHandler::check(svc_file->open(mod_ctx, filepath, FILE_OPEN_READ, &file), "Opening file");
     uint64_t size{};
     const auto sizeResult = svc_file->size(mod_ctx, file, &size);
     svc_file->close(mod_ctx, file);
-    check(sizeResult, "Reading file size");
+    AudioHandler::check(sizeResult, "Reading file size");
     if (!size || size > 256u * 1024u * 1024u) {
         throw std::runtime_error{"Choose a nonempty music file smaller than 256 MiB."};
     }
@@ -243,7 +236,7 @@ Folder g_carcoDefaultsFolder;
 void picked_folder(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
     Folder folder{};
     bool limited{};
-    check(svc_file->list(mod_ctx, locations[0], listed, &folder), "Reading folder");
+    AudioHandler::check(svc_file->list(mod_ctx, locations[0], listed, &folder), "Reading folder");
     std::sort(folder.entries.begin(), folder.entries.end(),
         [](const Entry& a, const Entry& b) { return a.name < b.name; });
     folder.folderPath = std::string(locations[0]);

@@ -23,7 +23,7 @@
 // IMPORT_SERVICE(AudioService, svc_audio);
 IMPORT_SERVICE(FileService, svc_file);
 
-struct AudioHandler::Decoder::Impl {
+struct Decoder::Impl {
     enum class Kind { None, Mp3, Flac, Wav, Vorbis } kind{};
     drmp3 mp3{};
     drwav wav{};
@@ -48,14 +48,16 @@ struct AudioHandler::Decoder::Impl {
     }
 };
 
-AudioHandler::Decoder::Decoder() = default;
-AudioHandler::Decoder::~Decoder() = default;
+Decoder::Decoder() = default;
+Decoder::~Decoder() = default;
+Decoder::Decoder(Decoder&&) noexcept = default;
+Decoder& Decoder::operator=(Decoder&&) noexcept = default;
 
-void AudioHandler::Decoder::close() {
+void Decoder::close() {
     impl.reset();
 }
 
-void AudioHandler::Decoder::open(std::span<const std::byte> bytes) {
+void Decoder::open(std::span<const std::byte> bytes) {
     auto next = std::make_unique<Impl>();
     if (bytes.size() < 4 || bytes.size() > std::numeric_limits<int>::max()) {
         throw std::runtime_error{"Empty or oversized audio file."};
@@ -108,7 +110,7 @@ void AudioHandler::Decoder::open(std::span<const std::byte> bytes) {
     impl = std::move(next);
 }
 
-uint32_t AudioHandler::Decoder::read(std::span<float> interleaved) {
+uint32_t Decoder::read(std::span<float> interleaved) {
     if (!impl) {
         return 0;
     }
@@ -129,7 +131,7 @@ uint32_t AudioHandler::Decoder::read(std::span<float> interleaved) {
     }
 }
 
-bool AudioHandler::Decoder::seek(uint64_t frame) {
+bool Decoder::seek(uint64_t frame) {
     if (!impl || frame >= impl->length) {
         return false;
     }
@@ -148,19 +150,19 @@ bool AudioHandler::Decoder::seek(uint64_t frame) {
     }
 }
 
-uint32_t AudioHandler::Decoder::sample_rate() const {
+uint32_t Decoder::sample_rate() const {
     return impl ? impl->rate : 0;
 }
 
-uint32_t AudioHandler::Decoder::channels() const {
+uint32_t Decoder::channels() const {
     return impl ? impl->channels : 0;
 }
 
-uint64_t AudioHandler::Decoder::length_frames() const {
+uint64_t Decoder::length_frames() const {
     return impl ? impl->length : 0;
 }
 
-const char* AudioHandler::Decoder::format_name() const {
+const char* Decoder::format_name() const {
     if (!impl) {
         return "None";
     }
@@ -179,9 +181,9 @@ const char* AudioHandler::Decoder::format_name() const {
 }
 
 AudioHandler* g_audioHandler;
-std::unique_ptr<AudioHandler::TrackFile> primaryTrack;
-std::unique_ptr<AudioHandler::TrackFile> secondaryTrack;
-std::unique_ptr<AudioHandler::TrackFile> astTrack;
+std::unique_ptr<TrackFile> primaryTrack;
+std::unique_ptr<TrackFile> secondaryTrack;
+std::unique_ptr<TrackFile> astTrack;
 // AudioStreamHandle primaryStream{};
 // AudioStreamHandle secondaryStream{};
 // AudioStreamHandle astStream{};
@@ -194,12 +196,6 @@ double startSeconds{}, positionSeconds{};
 void AudioHandler::initialize(ConfigHandler* config_handler) {
     configHandler = config_handler;
     g_audioHandler = this;
-}
-
-void check(ModResult result, const char* operation) {
-    if (result != MOD_OK) {
-        throw std::runtime_error{std::string{operation} + " failed (" + std::to_string(result) + ")."};
-    }
 }
 
 double primaryDuration() {

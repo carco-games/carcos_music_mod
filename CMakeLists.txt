@@ -10,6 +10,20 @@ endif ()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchDusklight.cmake")
 add_subdirectory("${DUSKLIGHT_DIR}/sdk" dusklight-sdk EXCLUDE_FROM_ALL)
 
+# Build vgmstream
+set(BUILD_CLI OFF CACHE BOOL "" FORCE)
+
+if (WIN32)
+    set(BUILD_WINAMP OFF CACHE BOOL "" FORCE)
+    set(BUILD_XMPLAY OFF CACHE BOOL "" FORCE)
+    set(BUILD_FB2K OFF CACHE BOOL "" FORCE)
+else()
+    set(BUILD_V123 OFF CACHE BOOL "" FORCE)
+    set(BUILD_AUDACIOUS OFF CACHE BOOL "" FORCE)
+endif()
+
+add_subdirectory(vendor/vgmstream EXCLUDE_FROM_ALL)
+
 add_mod(carcos_music_mod
         FEATURES game fmt          # add webgpu for GfxService
         SOURCES 
@@ -22,4 +36,8 @@ add_mod(carcos_music_mod
         MOD_JSON mod.json
 )
 
-target_include_directories(carcos_music_mod PRIVATE vendor)
+target_link_libraries(carcos_music_mod PRIVATE libvgmstream)
+target_include_directories(carcos_music_mod PRIVATE
+    vendor
+    vendor/vgmstream/src
+)

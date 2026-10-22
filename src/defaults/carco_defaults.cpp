@@ -4,7 +4,7 @@
 #include <mods/svc/host.h>
 #include <fstream>
 #include <dr_wav.h>
-#include <dolphin/dvd.h>
+#include "libvgmstream.h"
 
 IMPORT_SERVICE(HostService, svc_host);
 IMPORT_SERVICE(OverlayService, svc_overlay);
@@ -41,7 +41,7 @@ bool checkCarcoDefaultsFolder(Folder& defaults_folder) {
     return true;
 }
 
-static std::vector<std::byte> createTrimmedWav(AudioHandler::TrackFile& track, uint32_t targetDurationMs) {
+static std::vector<std::byte> createTrimmedWav(TrackFile& track, uint32_t targetDurationMs) {
     auto& decoder = track.decoder;
 
     const uint32_t sampleRate = decoder.sample_rate();
@@ -130,6 +130,8 @@ static void writeTrimmedWav(const fs::path& outputPath, const std::vector<std::b
     }
 }
 
+static std::vector<TrackFile> baseAudioFiles;
+
 static ModResult createTrimmedBaseFiles() {
     try {
         fs::create_directories(trimmedFolder);
@@ -156,13 +158,9 @@ static ModResult createTrimmedBaseFiles() {
     }
 }
 
-
-
 static ModResult gatherAstFiles() {
 
 }
-
-static std::vector<AudioHandler::TrackFile> baseAudioFiles;
 
 ModResult createCarcoDefaults(Folder& defaults_folder) {
     if (svc_host->data_dir(mod_ctx, &g_dataDir) != MOD_OK) {
@@ -211,7 +209,7 @@ ModResult createCarcoDefaults(Folder& defaults_folder) {
     return MOD_OK;
 }
 
-uint32_t findFirstAudibleMs(AudioHandler::Decoder& decoder) {
+uint32_t findFirstAudibleMs(Decoder& decoder) {
     constexpr float threshold = 1e-10f; // -200 dBFS
     constexpr uint32_t framesPerRead = 4096;
     const uint32_t sampleRate = decoder.sample_rate();
