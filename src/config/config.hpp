@@ -184,4 +184,8 @@ public:
     GeneralAreaMusic generalAreaMusic;
     DungeonMusic dungeonMusic;
     BossMusic bossMusic;
+
+    ConfigVarHandle getCarcoDefaultsFolderPathCvar() { return carcoDefaultsFolderPath; }
+    std::string getCarcoDefaultsFolderPath() { return getOption<std::string>(carcoDefaultsFolderPath, ""); }
+    ConfigVarHandle carcoDefaultsFolderPath;
 };

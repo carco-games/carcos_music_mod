@@ -7,16 +7,14 @@ IMPORT_SERVICE(UiService, svc_ui);
 UiHandler* g_ui;
 UiWindowHandle g_mainMusicMenu;
 UiWindowHandle g_musicPlayer;
+UiWindowHandle g_carcoDefaults;
+constexpr size_t queueLimit{256};
 
 ModResult add_control(UiElementHandle pane, const UiControlDesc& desc) {
     return svc_ui->pane_add_control(mod_ctx, pane, &desc, nullptr);
 }
 
 bool g_picking = false;
-struct Entry {
-    uint64_t key{};
-    std::string location, name;
-};
 
 void check(ModResult result, const char* operation) {
     if (result != MOD_OK) {
@@ -102,7 +100,7 @@ ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle c
 ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, ModError* error) {
     mods::log::debug("building group");
     ModResult result;
-    ConfigHandler::Track* track = reinterpret_cast<ConfigHandler::Track*>(user_data);
+    Track* track = reinterpret_cast<Track*>(user_data);
     result = add_setting(pane, "Play Original", track->getPlayOriginalCvar(),
                          "Toggles track to play", UI_CONTROL_TOGGLE);
     if (result == MOD_OK) {
@@ -134,7 +132,7 @@ ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, 
 }
 
 std::vector<std::string> g_sectionBossNamesAdded;
-ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_pane, ConfigHandler::Track* track, ModError* error) {
+ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_pane, Track* track, ModError* error) {
     ModResult result;
     if (track->isBossTrack) {
         // Get boss section name
@@ -210,6 +208,76 @@ ModResult buildMiscTab(ModContext*, UiWindowHandle window, UiElementHandle left,
 
 }
 
+bool supported_name(const std::string& name) {
+    const auto dot = name.rfind('.');
+    if (dot == std::string::npos) {
+        return false;
+    }
+    auto extension = name.substr(dot + 1);
+    for (auto& character : extension) {
+        character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+    }
+    return extension == "mp3" || extension == "ogg" || extension == "oga" || extension == "flac" ||
+           extension == "wav";
+}
+
+void listed(ModContext*, const FileEntry* entry, void* data) {
+    if (!entry || entry->is_directory || !entry->name || !entry->location ||
+        !supported_name(entry->name))
+    {
+        return;
+    }
+    auto& folder = *static_cast<Folder*>(data);
+    if (folder.entries.size() == queueLimit) {
+        folder.limited = true;
+        return;
+    }
+    // Entry locations may be platform permission tokens. Copy them without constructing paths.
+    folder.entries.push_back({0, entry->location, entry->name});
+}
+
+Folder g_carcoDefaultsFolder;
+
+void picked_folder(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
+    Folder folder{};
+    bool limited{};
+    check(svc_file->list(mod_ctx, locations[0], listed, &folder), "Reading folder");
+    std::sort(folder.entries.begin(), folder.entries.end(),
+        [](const Entry& a, const Entry& b) { return a.name < b.name; });
+    folder.folderPath = std::string(locations[0]);
+    g_carcoDefaultsFolder = folder;
+    last_file_location = folder.folderPath;
+    if (checkCarcoDefaultsFolder(g_carcoDefaultsFolder)) {
+        // Send success toast
+    } else {
+        // Send toast warning that not all needed audio tracks for Carco defaults are present
+    }
+}
+
+void choose_folder(ModContext*, void* data) {
+    FilePickOptions options = FILE_PICK_OPTIONS_INIT;
+    options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
+    svc_file->pick_folder(mod_ctx, &options, picked_folder, data);
+    g_picking = true;
+}
+
+ModResult addCarcoDefaultsFolder(UiElementHandle pane) {
+    UiControlDesc control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_FILE_PICKER;
+    control.label = "Carco Defaults Folder";
+    control.help_rml = "Path to folder containing required audio files for Carco Defaults";
+    control.binding = UI_BINDING_CONFIG_VAR;
+    control.config_var = g_ui->getConfigHandler()->getCarcoDefaultsFolderPathCvar();
+    control.on_pressed = choose_folder;
+    control.is_disabled = disabled;
+    return add_control(pane, control);
+}
+
+ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+    ModResult result = addCarcoDefaultsFolder(left);
+    
+}
+
 void on_main_menu_close(ModContext*, UiWindowHandle, void*) {
     g_mainMusicMenu = 0;
 }
@@ -255,6 +323,29 @@ void onOpenMusicPlayer(ModContext*, void* user_data) {
     tabs[0].title = "Music Player";
 }
 
+void on_carco_defaults_close(ModContext*, UiWindowHandle, void*) {
+    g_carcoDefaults = 0;
+}
+
+void onOpenCarcoDefaults(ModContext*, void* user_data) {
+    if (g_carcoDefaults != 0) {
+        return;
+    }
+
+    UiTabDesc tabs[1] = {UI_TAB_DESC_INIT};
+    tabs[0].title = "Carco Defaults";
+    tabs[0].build = &buildCarcoDefaultsTab;
+
+    UiWindowDesc desc = UI_WINDOW_DESC_INIT;
+    desc.tabs = tabs;
+    desc.tab_count = 0;
+    desc.on_closed = on_carco_defaults_close;
+
+    if (svc_ui->window_push(mod_ctx, &desc, &g_carcoDefaults) != MOD_OK) {
+        mods::log::debug("Failed to open carco defaults");
+    }
+}
+
 ModResult buildInitialPanel(ModContext*, UiElementHandle panel, void* user_data, ModError* error) {
     ModResult result;
     UiControlDesc control = UI_CONTROL_DESC_INIT;
@@ -272,6 +363,14 @@ ModResult buildInitialPanel(ModContext*, UiElementHandle panel, void* user_data,
     result = add_control(panel, control);
     if (result != MOD_OK) {
         mods::set_error(error, result, "Failed to add music player menu button");
+    }
+
+    control = UI_CONTROL_DESC_INIT;
+    control.label = "Carco Defaults";
+    control.on_pressed = &onOpenCarcoDefaults;
+    result = add_control(panel, control);
+    if (result != MOD_OK) {
+        mods::set_error(error, result, "Failed to add carco defaults menu button");
     }
 
     return result;

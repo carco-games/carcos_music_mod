@@ -4,6 +4,8 @@
 #include "mods/svc/log.hpp"
 #include <string>
 #include <vector>
+#include <filesystem>
+#include <algorithm>
 
 extern "C" {
     extern ModContext* mod_ctx;

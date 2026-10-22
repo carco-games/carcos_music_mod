@@ -1,8 +1,6 @@
 #pragma once
 
-#include "../context.hpp"
-#include "../config/config.hpp"
-#include "../audio/audio_handler.hpp"
+#include "../defaults/carco_defaults.hpp"
 #include <mods/svc/ui.hpp>
 
 class UiHandler {
