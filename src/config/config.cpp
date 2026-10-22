@@ -20,7 +20,7 @@ DUNGEONS(CREATE_GLOBAL_CVARS);
 BOSSES(CREATE_GLOBAL_CVARS);
 
 #define REGISTER_MUSIC_TRACK_CVARS(cvarName, name, trackID)                     \
-    std::vector<ConfigVarHandle*> cvars = {&g_cvar##cvarName##PlayOriginal,     \
+    cvars = {&g_cvar##cvarName##PlayOriginal,                                   \
         &g_cvar##cvarName##Filepath, &g_cvar##cvarName##Volume,                 \
         &g_cvar##cvarName##LoopStartPosMs, &g_cvar##cvarName##FadeInDurationMs, \
         &g_cvar##cvarName##FadeOutDurationMs};                                  \
@@ -70,12 +70,12 @@ ConfigVarHandle g_carcoDefaultsFolderPath;
 ModResult ConfigHandler::initialize(ModError* error) {
     g_config = this;
     ModResult result;
+    std::vector<ConfigVarHandle*> cvars;
 
     GENERAL_AREAS(REGISTER_MUSIC_TRACK_CVARS);
     DUNGEONS(REGISTER_MUSIC_TRACK_CVARS);
     BOSSES(REGISTER_MUSIC_TRACK_CVARS);
 
-    ModResult result;
     result = ConfigHandler::register_cvar<std::string>("carcoDefaultsFolderPath", "", g_carcoDefaultsFolderPath, error);
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to register carcoDefaultsFolderPath");

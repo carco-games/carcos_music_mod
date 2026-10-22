@@ -160,6 +160,7 @@ HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
 
 HookAction onSubBgmStop(ModContext*, void* args, void*, void*) {
     // g_hooks->au
+    return HOOK_CONTINUE;
 }
 
 HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
@@ -222,6 +223,8 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
             }
             break;
     }
+
+    return HOOK_CONTINUE;
 }
 
 ModResult HooksManager::initialize(ConfigHandler* config_handler, AudioHandler* audio_handler, ModError* error) {

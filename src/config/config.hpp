@@ -48,8 +48,11 @@ static T getOption(ConfigVarHandle handle, T fallback) {
     auto result = MOD_OK;
     if constexpr (std::is_same_v<T, bool>) {
         result = svc_config->get_bool(mod_ctx, handle, &value);
-    } else {
+    } else if constexpr (std::is_same_v<T, int64_t>) {
         result = svc_config->get_int(mod_ctx, handle, &value);
+    } else if constexpr (std::is_same_v<T, std::string>) {
+        size_t outLength{};
+        result = svc_config->get_string(mod_ctx, handle, value.data(), value.size() + 1, &outLength);
     }
     if (handle == 0 || result != MOD_OK) {
         return fallback;
@@ -61,8 +64,10 @@ template <typename T>
 static void setOption(ConfigVarHandle handle, T value) {
     if constexpr (std::is_same_v<T, bool>) {
         svc_config->set_bool(mod_ctx, handle, value);
-    } else {
+    } else if constexpr (std::is_same_v<T, int64_t>) {
         svc_config->set_int(mod_ctx, handle, value);
+    } else if constexpr (std::is_same_v<T, std::string>) {
+        svc_config->set_string(mod_ctx, handle, value.c_str());
     }
 }
 

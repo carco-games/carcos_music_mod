@@ -318,7 +318,7 @@ ModResult AudioHandler::pumpPrimary() {
             PrimaryTrackPlaying = primaryPaused = false;
             positionSeconds = primaryDuration();
         }
-        return;
+        return MOD_OK;
     // }
 
     for (unsigned batch = 0; batch < 4 && !primaryEof; ++batch) {

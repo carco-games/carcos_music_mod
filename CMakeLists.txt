@@ -14,8 +14,12 @@ add_mod(carcos_music_mod
         FEATURES game fmt          # add webgpu for GfxService
         SOURCES 
             src/mod.cpp
+            src/audio/audio_handler.cpp
             src/config/config.cpp
+            src/defaults/carco_defaults.cpp
             src/hooks/hooks.cpp
             src/ui/ui.cpp
         MOD_JSON mod.json
 )
+
+target_include_directories(carcos_music_mod PRIVATE vendor)

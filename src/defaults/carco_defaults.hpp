@@ -13,4 +13,13 @@ struct Folder {
     bool limited{};
 };
 
-static bool checkCarcoDefaultsFolder(Folder& defaults_folder);
+struct AstFile {
+    std::string name;
+    std::vector<std::byte> data;
+};
+
+bool checkCarcoDefaultsFolder(Folder& defaults_folder);
+
+ModResult createCarcoDefaults(Folder& defaults_folder);
+
+uint32_t findFirstAudibleMs(AudioHandler::Decoder& decoder);

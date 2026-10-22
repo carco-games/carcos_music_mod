@@ -1,4 +1,18 @@
 #include "carco_defaults.hpp"
+#include "track_metadata.hpp"
+#include <mods/svc/overlay.h>
+#include <mods/svc/host.h>
+#include <fstream>
+#include <dr_wav.h>
+#include <dolphin/dvd.h>
+
+IMPORT_SERVICE(HostService, svc_host);
+IMPORT_SERVICE(OverlayService, svc_overlay);
+
+namespace fs = std::filesystem;
+
+const fs::path trimmedFolder = fs::path(svc_host->mod_dir(mod_ctx)) / "trimmed";
+const char* g_dataDir = nullptr;
 
 static std::string requiredFileNames[] = {
     "Armogohma", "Blizzeta", "Diababa", "Faron_Light_Spirit", "Faron_Woods",
@@ -9,7 +23,7 @@ static std::string requiredFileNames[] = {
     "Ralis",
 };
 
-static bool checkCarcoDefaultsFolder(Folder& defaults_folder) {
+bool checkCarcoDefaultsFolder(Folder& defaults_folder) {
     for (const auto& requiredFileName : requiredFileNames) {
         bool fileFound = std::any_of(
             defaults_folder.entries.begin(),
@@ -25,4 +39,210 @@ static bool checkCarcoDefaultsFolder(Folder& defaults_folder) {
     }
 
     return true;
+}
+
+static std::vector<std::byte> createTrimmedWav(AudioHandler::TrackFile& track, uint32_t targetDurationMs) {
+    auto& decoder = track.decoder;
+
+    const uint32_t sampleRate = decoder.sample_rate();
+    const uint32_t channels = decoder.channels();
+    const uint64_t totalFrames = decoder.length_frames();
+
+    if (sampleRate == 0 || channels == 0) {
+        throw std::runtime_error("Invalid audio format");
+    }
+
+    const uint64_t startFrame = static_cast<uint64_t>(track.firstAudibleMs) * sampleRate / 1000;
+    if (startFrame >= totalFrames) {
+        throw std::runtime_error("Audio start is beyond track length");
+    }
+
+    const uint64_t targetFrames = static_cast<uint64_t>(targetDurationMs) * sampleRate / 1000;
+    const uint64_t framesToKeep = std::min(targetFrames, totalFrames - startFrame);
+    if (framesToKeep == 0 || framesToKeep > std::numeric_limits<size_t>::max() / channels) {
+        throw std::runtime_error("Invalid trimmed audio length");
+    }
+
+    if (!decoder.seek(startFrame)) {
+        throw std::runtime_error("Failed to seek to audio start");
+    }
+
+    std::vector<float> samples(static_cast<size_t>(framesToKeep) * channels);
+    uint64_t framesReadTotal = 0;
+
+    while (framesReadTotal < framesToKeep) {
+        const size_t remainingFrames = static_cast<size_t>(framesToKeep - framesReadTotal);
+        const uint32_t framesRead = decoder.read({
+            samples.data() + framesReadTotal * channels,
+            remainingFrames * channels
+        });
+
+        if (framesRead == 0) {
+            throw std::runtime_error("Unexpected end of audio");
+        }
+
+        framesReadTotal += framesRead;
+    }
+
+    decoder.seek(0);
+
+    // Encode samples as 32-bit floating-point WAV
+    drwav_data_format format{};
+    format.container = drwav_container_riff;
+    format.format = DR_WAVE_FORMAT_IEEE_FLOAT;
+    format.channels = channels;
+    format.sampleRate = sampleRate;
+    format.bitsPerSample = 32;
+
+    void* outputData = nullptr;
+    size_t outputSize = 0;
+    drwav wav{};
+
+    if (!drwav_init_memory_write(&wav, &outputData, &outputSize, &format, nullptr)) {
+        throw std::runtime_error("Failed to initialize WAV writer");
+    }
+
+    const uint64_t written = drwav_write_pcm_frames(&wav, framesToKeep, samples.data());
+    drwav_uninit(&wav);
+
+    if (written != framesToKeep) {
+        drwav_free(outputData, nullptr);
+        throw std::runtime_error("Failed to encode WAV file");
+    }
+
+    const auto* begin = static_cast<const std::byte*>(outputData);
+    std::vector<std::byte> result(begin, begin + outputSize);
+    drwav_free(outputData, nullptr);
+
+    return result;
+}
+
+static void writeTrimmedWav(const fs::path& outputPath, const std::vector<std::byte>& wavBytes) {
+    std::ofstream output(outputPath, std::ios::binary);
+
+    if (!output) {
+        throw std::runtime_error("Could not open output file: " + outputPath.string());
+    }
+
+    output.write(reinterpret_cast<const char*>(wavBytes.data()), static_cast<std::streamsize>(wavBytes.size()));
+    if (!output) {
+        throw std::runtime_error("Failed to write WAV: " + outputPath.string());
+    }
+}
+
+static ModResult createTrimmedBaseFiles() {
+    try {
+        fs::create_directories(trimmedFolder);
+        for (auto& track : baseAudioFiles) {
+            const auto metadata = std::find_if(
+                std::begin(TRACK_METADATA),
+                std::end(TRACK_METADATA),
+                [&](const TrackMetadata& entry) {
+                    return entry.name == track.name;
+                }
+            );
+
+            if (metadata == std::end(TRACK_METADATA)) {
+                continue;
+            }
+
+            auto wavBytes = createTrimmedWav(track, metadata->targetDurationMs);
+            const fs::path outputPath = trimmedFolder / (track.name + ".wav");
+            writeTrimmedWav(outputPath, wavBytes);
+        }
+    } catch (const std::exception& e) {
+        svc_host->fail(mod_ctx, MOD_ERROR, e.what());
+        return MOD_ERROR;
+    }
+}
+
+
+
+static ModResult gatherAstFiles() {
+
+}
+
+static std::vector<AudioHandler::TrackFile> baseAudioFiles;
+
+ModResult createCarcoDefaults(Folder& defaults_folder) {
+    if (svc_host->data_dir(mod_ctx, &g_dataDir) != MOD_OK) {
+        return MOD_ERROR;
+    }
+
+    ModResult result{};
+    FileStreamHandle file{};
+
+    // Collect all base audio files
+    for (const auto& track : defaults_folder.entries) {
+        result = svc_file->open(mod_ctx, track.location.c_str(), FILE_OPEN_READ, &file);
+        if (result != MOD_OK) {
+            return result;
+        }
+
+        baseAudioFiles.emplace_back();
+        auto& trackData = baseAudioFiles.back();
+        result = svc_file->read_all(mod_ctx, track.location.c_str(), &trackData.bytes);
+        trackData.name = track.name;
+        trackData.location = track.location;
+        trackData.decoder.open({
+            static_cast<const std::byte*>(trackData.bytes.data),
+            trackData.bytes.size
+        });
+
+        // Find first audible ms pos
+        trackData.firstAudibleMs = findFirstAudibleMs(trackData.decoder);
+        trackData.decoder.seek(0);
+    }
+
+    // Create trimmed base WAV files
+    result = createTrimmedBaseFiles();
+    if (result != MOD_OK) {
+        return MOD_ERROR;
+    }
+
+    // Gather needed base AST files
+
+
+    // Create custom tracks
+    if (g_dataDir == nullptr) {
+        throw std::runtime_error("Data dir is null");
+    }
+
+    return MOD_OK;
+}
+
+uint32_t findFirstAudibleMs(AudioHandler::Decoder& decoder) {
+    constexpr float threshold = 1e-10f; // -200 dBFS
+    constexpr uint32_t framesPerRead = 4096;
+    const uint32_t sampleRate = decoder.sample_rate();
+    const uint32_t channels = decoder.channels();
+
+    if (sampleRate == 0 || channels == 0) {
+        return 0;
+    }
+
+    std::array<float, framesPerRead * 2> buffer{};
+    uint64_t framesScanned = 0;
+
+    while (true) {
+        const uint32_t framesRead = decoder.read(std::span<float>{buffer.data(), framesPerRead * channels});
+
+        if (framesRead == 0) { break; }
+
+        for (uint32_t frame = 0; frame < framesRead; ++frame) {
+            for (uint32_t channel = 0; channel < channels; ++channel) {
+                const float sample = buffer[frame * channels + channel];
+
+                if (std::abs(sample) > threshold) {
+                    const uint64_t firstFrame = framesScanned + frame;
+
+                    return static_cast<uint32_t>(firstFrame * 1000 / sampleRate);
+                }
+            }
+        }
+
+        framesScanned += framesRead;
+    }
+
+    return 0;
 }

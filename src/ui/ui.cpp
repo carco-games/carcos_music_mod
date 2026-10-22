@@ -202,10 +202,12 @@ ModResult buildBossesTab(ModContext*, UiWindowHandle window, UiElementHandle lef
 
 ModResult buildCutscenesTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
 
+    return MOD_OK;
 }
 
 ModResult buildMiscTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
 
+    return MOD_OK;
 }
 
 bool supported_name(const std::string& name) {
@@ -249,6 +251,7 @@ void picked_folder(ModContext*, ModResult result, const char* const* locations, 
     last_file_location = folder.folderPath;
     if (checkCarcoDefaultsFolder(g_carcoDefaultsFolder)) {
         // Send success toast
+        createCarcoDefaults(g_carcoDefaultsFolder);
     } else {
         // Send toast warning that not all needed audio tracks for Carco defaults are present
     }
@@ -276,6 +279,7 @@ ModResult addCarcoDefaultsFolder(UiElementHandle pane) {
 ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
     ModResult result = addCarcoDefaultsFolder(left);
     
+    return result;
 }
 
 void on_main_menu_close(ModContext*, UiWindowHandle, void*) {

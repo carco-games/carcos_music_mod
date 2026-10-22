@@ -36,6 +36,7 @@ public:
         AudioHandler::Decoder decoder{};
         std::string name, location;
         bool remembered{};
+        uint32_t firstAudibleMs{};
 
         ~TrackFile() {
             decoder.close();
