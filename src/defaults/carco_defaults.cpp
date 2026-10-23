@@ -1,10 +1,8 @@
 #include "carco_defaults.hpp"
-#include "track_metadata.hpp"
 #include <mods/svc/overlay.h>
 #include <mods/svc/host.h>
 #include <fstream>
 #include <dr_wav.h>
-#include "libvgmstream.h"
 
 IMPORT_SERVICE(HostService, svc_host);
 IMPORT_SERVICE(OverlayService, svc_overlay);
@@ -158,7 +156,9 @@ static ModResult createTrimmedBaseFiles() {
     }
 }
 
-static ModResult gatherAstFiles() {
+static std::vector<AstClip> baseAstClips;
+
+static ModResult gatherAstClips(std::string_view ast_name, std::span<const std::byte> bytes) {
 
 }
 
@@ -199,7 +199,8 @@ ModResult createCarcoDefaults(Folder& defaults_folder) {
     }
 
     // Gather needed base AST files
-
+    // For loop to iterate over (ideally) required ast filepaths
+    // AudioHandler::extractAstClips(baseAstClips, name)
 
     // Create custom tracks
     if (g_dataDir == nullptr) {

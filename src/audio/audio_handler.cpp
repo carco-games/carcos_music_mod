@@ -19,18 +19,117 @@
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "stb_vorbis.c"
+#include "libvgmstream.h"
+#include "libvgmstream_streamfile.h"
 
 // IMPORT_SERVICE(AudioService, svc_audio);
 IMPORT_SERVICE(FileService, svc_file);
 
+namespace AstHelpers {
+
+struct MemoryStream {
+    const std::byte* data;
+    size_t size;
+    std::string filename;
+};
+
+int memoryRead(void* userData, uint8_t* dst, int64_t offset, int length) {
+    auto* stream = static_cast<MemoryStream*>(userData);
+
+    if (!stream || !dst || offset < 0 || length <= 0) {
+        return 0;
+    }
+
+    const auto start = static_cast<uint64_t>(offset);
+    if (start >= stream->size) {
+        return 0;
+    }
+
+    const size_t available = stream->size - static_cast<size_t>(start);
+    const size_t count = std::min(available, static_cast<size_t>(length));
+
+    std::memcpy(dst, stream->data + start, count);
+    return static_cast<int>(count);
+}
+
+int64_t memoryGetSize(void* userData) {
+    const auto* stream = static_cast<MemoryStream*>(userData);
+    return stream ? stream->size : 0;
+}
+
+const char* memoryGetName(void* userData) {
+    const auto* stream = static_cast<MemoryStream*>(userData);
+    return stream ? stream->filename.c_str() : "";
+}
+
+libstreamfile_t* memoryOpen(void* userData, const char* filename) {
+    const auto* original = static_cast<MemoryStream*>(userData);
+
+    if (!original || !filename || original->filename != filename) {
+        return nullptr;
+    }
+
+    auto stream = std::make_unique<MemoryStream>(*original);
+    auto file = std::make_unique<libstreamfile_t>();
+
+    file->user_data = stream.get();
+    file->read = memoryRead;
+    file->get_size = memoryGetSize;
+    file->get_name = memoryGetName;
+    file->open = memoryOpen;
+    file->close = [](libstreamfile_t* sf) {
+        if (!sf) {
+            return;
+        }
+
+        delete static_cast<MemoryStream*>(sf->user_data);
+        delete sf;
+    };
+
+    stream.release();
+    return file.release();
+}
+
+libstreamfile_t* createMemoryStreamFile(std::span<const std::byte> bytes) {
+    auto stream = std::make_unique<MemoryStream>();
+    stream->data = bytes.data();
+    stream->size = static_cast<int64_t>(bytes.size());
+    stream->filename = "audio.ast";
+
+    auto file = std::make_unique<libstreamfile_t>();
+    file->user_data = stream.get();
+    file->read = memoryRead;
+    file->get_size = memoryGetSize;
+    file->get_name = memoryGetName;
+    file->open = memoryOpen;
+    file->close = [](libstreamfile_t* sf) {
+        if (!sf) {
+            return;
+        }
+
+        delete static_cast<MemoryStream*>(sf->user_data);
+        delete sf;
+    };
+
+    stream.release();
+    return file.release();
+}
+
+}; // AstHelpers
+
 struct Decoder::Impl {
-    enum class Kind { None, Mp3, Flac, Wav, Vorbis } kind{};
+    enum class Kind { None, Mp3, Flac, Wav, Vorbis, Ast } kind{};
     drmp3 mp3{};
     drwav wav{};
     drflac* flac{};
     stb_vorbis* vorbis{};
+    libvgmstream_t* vgmstream{};
+
     uint32_t rate{}, channels{};
     uint64_t length{};
+
+    size_t bufferedFrames{};
+    size_t bufferOffset{};
 
     ~Impl() {
         if (kind == Kind::Mp3) {
@@ -44,6 +143,9 @@ struct Decoder::Impl {
         }
         if (vorbis) {
             stb_vorbis_close(vorbis);
+        }
+        if (vgmstream) {
+            libvgmstream_free(vgmstream);
         }
     }
 };
@@ -98,8 +200,37 @@ void Decoder::open(std::span<const std::byte> bytes) {
             throw std::runtime_error{"Cannot rewind this MP3 file."};
         }
     } else {
-        throw std::runtime_error{
-            "Unsupported or damaged audio file. Choose MP3, Ogg Vorbis, FLAC, or WAV."};
+        // AST decoder
+        next->vgmstream = libvgmstream_init();
+
+        if (!next->vgmstream) {
+            throw std::runtime_error{"Could not initialize vgmstream decoder"};
+        }
+
+        libvgmstream_config_t config{};
+        config.ignore_loop = true;
+        config.force_sfmt = LIBVGMSTREAM_SFMT_FLOAT;
+
+        libvgmstream_setup(next->vgmstream, &config);
+
+        auto* streamFile = AstHelpers::createMemoryStreamFile(bytes);
+        const int result = libvgmstream_open_stream(next->vgmstream, streamFile, 0);
+        libstreamfile_close(streamFile);
+
+        if (result < 0 || !next->vgmstream->format) {
+            throw std::runtime_error{
+                "Unsupported or damaged audio file. Choose MP3, "
+                "Ogg Vorbis, FLAC, WAV, or a supported AST file."
+            };
+        }
+
+        const auto* format = next->vgmstream->format;
+
+        next->kind = Impl::Kind::Ast;
+        next->rate = static_cast<uint32_t>(format->sample_rate);
+        next->channels = static_cast<uint32_t>(format->channels);
+        next->length = format->play_samples > 0 ?
+            static_cast<uint64_t>(format->play_samples) : 0;
     }
     if (next->channels < 1 || next->channels > 2 || next->rate < 8000 || next->rate > 192000) {
         throw std::runtime_error{"Choose mono or stereo audio between 8 and 192 kHz."};
@@ -126,6 +257,49 @@ uint32_t Decoder::read(std::span<float> interleaved) {
     case Impl::Kind::Vorbis:
         return stb_vorbis_get_samples_float_interleaved(impl->vorbis, impl->channels,
             interleaved.data(), static_cast<int>(frames * impl->channels));
+    case Impl::Kind::Ast:
+            // AST reader
+            size_t framesWritten = 0;
+            const size_t capacityFrames = interleaved.size() / impl->channels;
+
+            while (framesWritten < capacityFrames) {
+                if (impl->bufferOffset < impl->bufferedFrames) {
+                    const size_t available = impl->bufferedFrames - impl->bufferOffset;
+                    const size_t framesToCopy = std::min(available, capacityFrames - framesWritten);
+                    const auto* samples = static_cast<const float*>(impl->vgmstream->decoder->buf);
+                    const size_t sourceOffset = impl->bufferOffset * impl->channels;
+                    const size_t destinationOffset = framesWritten * impl->channels;
+                    const size_t sampleCount = framesToCopy * impl->channels;
+
+                    std::copy_n(samples + sourceOffset, sampleCount, interleaved.data() + destinationOffset);
+
+                    impl->bufferOffset += framesToCopy;
+                    framesWritten += framesToCopy;
+                    continue;
+                }
+
+                const auto* state = impl->vgmstream->decoder;
+                if (state && state->done) {
+                    break;
+                }
+
+                if (libvgmstream_render(impl->vgmstream) < 0) {
+                    throw std::runtime_error{"vgmstream failed while decoding ast"};
+                }
+
+                const auto* decoded = impl->vgmstream->decoder;
+                impl->bufferedFrames = static_cast<size_t>(std::max(decoded->buf_samples, 0));
+                impl->bufferOffset = 0;
+
+                if (impl->bufferedFrames == 0) {
+                    if (decoded->done) {
+                        break;
+                    }
+                    break;
+                }
+            }
+
+            return static_cast<uint32_t>(framesWritten);
     default:
         return 0;
     }
@@ -145,6 +319,11 @@ bool Decoder::seek(uint64_t frame) {
     case Impl::Kind::Vorbis:
         return frame <= std::numeric_limits<unsigned int>::max() &&
                stb_vorbis_seek(impl->vorbis, frame);
+    case Impl::Kind::Ast:
+        libvgmstream_seek(impl->vgmstream, static_cast<int64_t>(frame));
+        impl->bufferedFrames = 0;
+        impl->bufferOffset = 0;
+        return true;
     default:
         return false;
     }
@@ -175,6 +354,8 @@ const char* Decoder::format_name() const {
         return "WAV";
     case Impl::Kind::Vorbis:
         return "Ogg Vorbis";
+    case Impl::Kind::Ast:
+        return impl->vgmstream->format->meta_name;
     default:
         return "None";
     }
@@ -249,6 +430,16 @@ void primaryStartAt(double seconds, bool shouldPlay) {
 }
 
 void AudioHandler::loadPrimaryTrack(std::string filepath, int64_t trackID, int64_t trackType) {
+    check(svc_file->check(mod_ctx, filepath.c_str()), "Accessing Track File");
+    FileStreamHandle file{};
+    AudioHandler::check(svc_file->open(mod_ctx, filepath.c_str(), FILE_OPEN_READ, &file), "Opening file");
+    uint64_t size{};
+    const auto sizeResult = svc_file->size(mod_ctx, file, &size);
+    svc_file->close(mod_ctx, file);
+    AudioHandler::check(sizeResult, "Reading file size");
+    if (!size || size > 256u * 1024u * 1024u) {
+        throw std::runtime_error{"Audio file is empty."};
+    }
     auto next = std::make_unique<TrackFile>();
     check(svc_file->read_all(mod_ctx, filepath.c_str(), &next->bytes), "Reading music");
     next->decoder.open({static_cast<const std::byte*>(next->bytes.data), next->bytes.size});
@@ -391,4 +582,84 @@ ModResult AudioHandler::update(ModError* error) {
     }
 
     return MOD_OK;
+}
+
+static void extractAstClips(std::vector<AstClip>& baseAstClips, std::string_view name) {
+    for (const auto& metadata : AST_METADATA) {
+        if (metadata.name != name) {
+            continue;
+        }
+
+        auto track = std::make_unique<TrackFile>();
+        // Get ast filepath from name or send direct filepath to this function
+        // check(svc_file->read_all(mod_ctx, filepath, &track->bytes), "Reading AST File");
+        track->decoder.open({static_cast<const std::byte*>(track->bytes.data), track->bytes.size});
+        const uint32_t sampleRate = track->decoder.sample_rate();
+        const uint32_t channels = track->decoder.channels();
+        const uint64_t startFrame = static_cast<uint64_t>(metadata.clipStartPosMs) * sampleRate / 1000;
+        const uint64_t endFrame = static_cast<uint64_t>(metadata.clipEndPosMs) * sampleRate / 1000;
+
+        if (endFrame <= startFrame || endFrame > track->decoder.length_frames()) {
+            throw std::runtime_error{"Invalid clip positions"};
+        }
+
+        const uint64_t framesToRead = endFrame - startFrame;
+
+        if (!track->decoder.seek(startFrame)) {
+            throw std::runtime_error{"Failed to see to clip start pos"};
+        }
+
+        if (framesToRead > std::numeric_limits<size_t>::max() / channels) {
+            throw std::runtime_error{"Clip too large"};
+        }
+
+        AstClip clip;
+        clip.name = std::string{metadata.name};
+        clip.sampleRate = sampleRate;
+        clip.channels = channels;
+        clip.startMs = metadata.clipStartPosMs;
+        clip.endMs = metadata.clipEndPosMs;
+        clip.samples.resize(static_cast<size_t>(framesToRead) * channels);
+
+        uint64_t framesRead = 0;
+        while (framesRead < framesToRead) {
+            const size_t sampleOffset = static_cast<size_t>(framesRead) * channels;
+            const size_t remainingSamples = clip.samples.size() - sampleOffset;
+            const uint32_t count = track->decoder.read(std::span<float>{clip.samples}.subspan(sampleOffset));
+
+            if (count == 0) {
+                throw std::runtime_error{"Ast decoder ended before clip was fully read"};
+            }
+
+            framesRead += count;
+
+            if (framesRead > framesToRead || remainingSamples / channels < count) {
+                throw std::runtime_error{"Ast decoder returned more frames than requested"};
+            }
+        }
+
+        baseAstClips.emplace_back(std::move(clip));
+    }
+}
+
+void AudioHandler::testAstDecoding(std::string filepath) {
+    auto next = std::make_unique<TrackFile>();
+    check(svc_file->read_all(mod_ctx, filepath.c_str(), &next->bytes), "Reading AST File");
+    next->decoder.open({static_cast<const std::byte*>(next->bytes.data), next->bytes.size});
+    next->location = filepath;
+    mods::log::debug(
+        "AST decoding initial results:\n"
+        "Format: {}\n"
+        "Sample Rate: {}\n"
+        "Channels: {}\n"
+        "Length (frames): {}\n",
+        next->decoder.format_name(),
+        next->decoder.sample_rate(),
+        next->decoder.channels(),
+        next->decoder.length_frames()
+    );
+
+    std::vector<float> samples(1024 * next->decoder.channels());
+    const uint32_t framesRead = next->decoder.read(samples);
+    mods::log::debug("Decoded {} frames ({} float samples)\n", framesRead, framesRead * next->decoder.channels());
 }

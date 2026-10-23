@@ -2,6 +2,7 @@
 
 #include "../context.hpp"
 #include "../config/config.hpp"
+#include "../defaults/track_metadata.hpp"
 #include <mods/svc/file.h>
 #include <cstddef>
 #include <cstdint>
@@ -60,6 +61,15 @@ struct TrackFile {
     }
 };
 
+struct AstClip {
+    std::string name;
+    uint32_t sampleRate{};
+    uint32_t channels{};
+    uint32_t startMs{};
+    uint32_t endMs{};
+    std::vector<float> samples;
+};
+
 class AudioHandler {
 public:
     void initialize(ConfigHandler* config_handler);
@@ -68,6 +78,8 @@ public:
     void stopTracks();
     ModResult pumpPrimary();
     ModResult update(ModError* error);
+    static void extractAstClips(std::vector<AstClip>& baseAstClips, std::string_view name);
+    void testAstDecoding(std::string filepath);
     ConfigHandler* getConfigHandler() { return configHandler; }
     Track* getPrimaryTrack() {
         switch (PrimaryTrackType) {

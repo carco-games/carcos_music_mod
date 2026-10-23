@@ -1,5 +1,4 @@
 #include "ui.hpp"
-#include "mods/svc/ui.h"
 
 IMPORT_SERVICE(UiService, svc_ui);
 
@@ -269,8 +268,46 @@ ModResult addCarcoDefaultsFolder(UiElementHandle pane) {
     return add_control(pane, control);
 }
 
+void load_ast_file(const char* filepath) {
+    AudioHandler::check(svc_file->check(mod_ctx, filepath), "Accessing AST File");
+    g_ui->getAudioHandler()->testAstDecoding(std::string(filepath));
+}
+
+void picked_ast_file(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
+    g_picking = false;
+
+    if (result == MOD_UNAVAILABLE) {
+        return;
+    }
+
+    try {
+        if (result != MOD_OK || !count || !locations || !locations[0]) {
+            throw std::runtime_error{error && *error ? error: "Could not select AST file."};
+        }
+
+        load_ast_file(locations[0]);
+    } catch (const std::exception& exception) {
+        mods::log::debug("Error picking AST file");
+    }
+}
+
+void test_ast_decoder(ModContext*, void* data) {
+    FilePickOptions options = FILE_PICK_OPTIONS_INIT;
+    options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
+    svc_file->pick_file(mod_ctx, &options, picked_ast_file, data);
+    g_picking = true;
+}
+
 ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
     ModResult result = addCarcoDefaultsFolder(left);
+
+    UiControlDesc control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_FILE_PICKER;
+    control.label = "Test AST Decoder";
+    control.help_rml = "Choose a single AST file";
+    control.on_pressed = test_ast_decoder;
+    control.is_disabled = disabled;
+    result = add_control(left, control);
     
     return result;
 }

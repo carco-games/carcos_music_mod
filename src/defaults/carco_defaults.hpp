@@ -12,10 +12,12 @@ struct Folder {
     std::vector<Entry> entries;
     bool limited{};
 };
-
-struct AstFile {
     std::string name;
-    std::vector<std::byte> data;
+    uint32_t sampleRate{};
+    uint32_t channels{};
+    uint32_t startMs{};
+    uint32_t endMs{};
+    std::vector<float> samples;
 };
 
 bool checkCarcoDefaultsFolder(Folder& defaults_folder);

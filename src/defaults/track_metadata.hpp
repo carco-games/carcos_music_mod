@@ -8,6 +8,12 @@ struct TrackMetadata {
     uint32_t targetDurationMs{};
 };
 
+struct AstMetadata {
+    std::string_view name;
+    uint32_t clipStartPosMs;
+    uint32_t clipEndPosMs;
+};
+
 static constexpr TrackMetadata TRACK_METADATA[] = {
     {"Armogohma", 188378},
     {"Blizzeta", 346809},
@@ -32,4 +38,12 @@ static constexpr TrackMetadata TRACK_METADATA[] = {
     {"Ook", 228403},
     {"Puppet_Zelda", 221744},
     {"Ralis", 242255},
+};
+
+static constexpr AstMetadata AST_METADATA[] = {
+    {"demo04_B", 0, 24776},
+    {"demo06_01_a", 0, 20809},
+    {"demo11_02", 0, 2604},
+    {"demo35", 0, 126809},
+    {"demo35", 164690, 245337},
 };
