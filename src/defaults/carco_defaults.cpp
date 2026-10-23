@@ -1,11 +1,9 @@
 #include "carco_defaults.hpp"
-#include <mods/svc/overlay.h>
 #include <mods/svc/host.h>
 #include <fstream>
 #include <dr_wav.h>
 
 IMPORT_SERVICE(HostService, svc_host);
-IMPORT_SERVICE(OverlayService, svc_overlay);
 
 namespace fs = std::filesystem;
 
@@ -135,14 +133,14 @@ static ModResult createTrimmedBaseFiles() {
         fs::create_directories(trimmedFolder);
         for (auto& track : baseAudioFiles) {
             const auto metadata = std::find_if(
-                std::begin(TRACK_METADATA),
-                std::end(TRACK_METADATA),
-                [&](const TrackMetadata& entry) {
+                std::begin(BASE_TRACK_METADATA),
+                std::end(BASE_TRACK_METADATA),
+                [&](const BaseTrackMetadata& entry) {
                     return entry.name == track.name;
                 }
             );
 
-            if (metadata == std::end(TRACK_METADATA)) {
+            if (metadata == std::end(BASE_TRACK_METADATA)) {
                 continue;
             }
 
@@ -157,10 +155,6 @@ static ModResult createTrimmedBaseFiles() {
 }
 
 static std::vector<AstClip> baseAstClips;
-
-static ModResult gatherAstClips(std::string_view ast_name, std::span<const std::byte> bytes) {
-
-}
 
 ModResult createCarcoDefaults(Folder& defaults_folder) {
     if (svc_host->data_dir(mod_ctx, &g_dataDir) != MOD_OK) {
@@ -198,9 +192,11 @@ ModResult createCarcoDefaults(Folder& defaults_folder) {
         return MOD_ERROR;
     }
 
-    // Gather needed base AST files
+    // Gather needed base AST files and extract clips
     // For loop to iterate over (ideally) required ast filepaths
     // AudioHandler::extractAstClips(baseAstClips, name)
+
+
 
     // Create custom tracks
     if (g_dataDir == nullptr) {
