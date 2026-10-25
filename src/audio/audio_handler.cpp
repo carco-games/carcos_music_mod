@@ -19,8 +19,10 @@
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "stb_vorbis.c"
+extern "C" {
 #include "libvgmstream.h"
 #include "libvgmstream_streamfile.h"
+}
 
 // IMPORT_SERVICE(AudioService, svc_audio);
 IMPORT_SERVICE(FileService, svc_file);
@@ -215,7 +217,8 @@ void Decoder::open(std::span<const std::byte> bytes) {
 
         auto* streamFile = AstHelpers::createMemoryStreamFile(bytes);
         const int result = libvgmstream_open_stream(next->vgmstream, streamFile, 0);
-        libstreamfile_close(streamFile);
+        streamFile->close(streamFile);
+        // libstreamfile_close(streamFile);
 
         if (result < 0 || !next->vgmstream->format) {
             throw std::runtime_error{
@@ -257,7 +260,7 @@ uint32_t Decoder::read(std::span<float> interleaved) {
     case Impl::Kind::Vorbis:
         return stb_vorbis_get_samples_float_interleaved(impl->vorbis, impl->channels,
             interleaved.data(), static_cast<int>(frames * impl->channels));
-    case Impl::Kind::Ast:
+    case Impl::Kind::Ast: {
             // AST reader
             size_t framesWritten = 0;
             const size_t capacityFrames = interleaved.size() / impl->channels;
@@ -300,6 +303,7 @@ uint32_t Decoder::read(std::span<float> interleaved) {
             }
 
             return static_cast<uint32_t>(framesWritten);
+    }
     default:
         return 0;
     }
@@ -445,13 +449,19 @@ void AudioHandler::loadPrimaryTrack(std::string filepath, int64_t trackID, int64
     next->decoder.open({static_cast<const std::byte*>(next->bytes.data), next->bytes.size});
     next->location = filepath;
     std::string nextLocation{filepath};
+
+    shutdownPlayback();
     stop();
+
     primaryTrack = std::move(next);
     seekPercent = 0;
     PrimaryTrackPlaying = true;
     PrimaryTrackID = trackID;
     PrimaryTrackType = trackType;
-    // message.clear();
+    if (!initializePlayback()) {
+        PrimaryTrackPlaying = false;
+        throw std::runtime_error{"Failed to initialize primary track playback"};
+    }
 }
 
 void AudioHandler::stopPrimaryStream() {
@@ -662,4 +672,81 @@ void AudioHandler::testAstDecoding(std::string filepath) {
     std::vector<float> samples(1024 * next->decoder.channels());
     const uint32_t framesRead = next->decoder.read(samples);
     mods::log::debug("Decoded {} frames ({} float samples)\n", framesRead, framesRead * next->decoder.channels());
+}
+
+bool AudioHandler::initializePlayback() {
+    if (!primaryTrack) {
+        return false;
+    }
+
+    if (audioDeviceInitialized) {
+        shutdownPlayback();
+    }
+
+    ma_device_config config = ma_device_config_init(ma_device_type_playback);
+
+    config.playback.format = ma_format_f32;
+    config.playback.channels = primaryTrack->decoder.channels();
+    config.sampleRate = primaryTrack->decoder.sample_rate();
+    config.dataCallback = dataCallback;
+    config.pUserData = this;
+
+    if (ma_device_init(nullptr, &config, &audioDevice) != MA_SUCCESS) {
+        mods::log::debug("Failed to initialize miniaudio playback");
+        return false;
+    }
+
+    audioDeviceInitialized = true;
+    primaryPlaybackEnabled.store(true);
+
+    if (ma_device_start(&audioDevice) != MA_SUCCESS) {
+        primaryPlaybackEnabled.store(false);
+        shutdownPlayback();
+        mods::log::debug("Failed to start miniaudio playback device");
+        return false;
+    }
+
+    return true;
+}
+
+void AudioHandler::shutdownPlayback() {
+    primaryPlaybackEnabled.store(false);
+
+    if (audioDeviceInitialized) {
+        ma_device_uninit(&audioDevice);
+        audioDeviceInitialized = false;
+    }
+}
+
+void AudioHandler::dataCallback(ma_device* device, void* output, const void*, ma_uint32 frameCount) {
+    auto* handler = static_cast<AudioHandler*>(device->pUserData);
+    if (handler) {
+        handler->renderAudio(static_cast<float*>(output), frameCount);
+    }
+}
+
+void AudioHandler::renderAudio(float* output, ma_uint32 frameCount) {
+    if (!primaryPlaybackEnabled.load() || !primaryTrack) {
+        const size_t sampleCount = static_cast<size_t>(frameCount) *
+            (primaryTrack ? primaryTrack->decoder.channels() : 2);
+
+        std::fill_n(output, sampleCount, 0.0f);
+        return;
+    }
+
+    const uint32_t channels = primaryTrack->decoder.channels();
+    const size_t sampleCount = static_cast<size_t>(frameCount) * channels;
+
+    try {
+        const uint32_t framesRead = primaryTrack->decoder.read(std::span<float>{output, sampleCount});
+        if (framesRead < frameCount) {
+            std::fill(output + static_cast<size_t>(framesRead) * channels,
+                output + sampleCount, 0.0f);
+
+            primaryPlaybackEnabled.store(false);
+        }
+    } catch (...) {
+        std::fill_n(output, sampleCount, 0.0f);
+        primaryPlaybackEnabled.store(false);
+    }
 }

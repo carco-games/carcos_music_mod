@@ -22,6 +22,19 @@ else()
     set(BUILD_AUDACIOUS OFF CACHE BOOL "" FORCE)
 endif()
 
+# Disable optional external codec dependencies for the initial build.
+set(USE_MPEG OFF CACHE BOOL "" FORCE)
+set(USE_VORBIS OFF CACHE BOOL "" FORCE)
+set(USE_FFMPEG OFF CACHE BOOL "" FORCE)
+set(USE_SPEEX OFF CACHE BOOL "" FORCE)
+set(USE_CELT OFF CACHE BOOL "" FORCE)
+
+# Disable standalone applications and plugins.
+set(BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(BUILD_WINAMP OFF CACHE BOOL "" FORCE)
+set(BUILD_XMPLAY OFF CACHE BOOL "" FORCE)
+set(BUILD_FB2K OFF CACHE BOOL "" FORCE)
+
 add_subdirectory(vendor/vgmstream EXCLUDE_FROM_ALL)
 
 add_mod(carcos_music_mod
@@ -33,10 +46,23 @@ add_mod(carcos_music_mod
             src/defaults/carco_defaults.cpp
             src/hooks/hooks.cpp
             src/ui/ui.cpp
+            vendor/miniaudio.c
         MOD_JSON mod.json
 )
 
 target_link_libraries(carcos_music_mod PRIVATE libvgmstream)
+
+if (UNIX AND NOT APPLE)
+    target_link_libraries(carcos_music_mod PRIVATE
+        pthread
+        m
+    )
+
+    target_link_libraries(carcos_music_mod PRIVATE
+        ${CMAKE_DL_LIBS}    
+    )
+endif()
+
 target_include_directories(carcos_music_mod PRIVATE
     vendor
     vendor/vgmstream/src

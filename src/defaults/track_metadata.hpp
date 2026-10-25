@@ -68,6 +68,7 @@ struct ClipMetadata {
     bool isAstClip = false;
     uint32_t clipInsertPosMs = 0;
     uint32_t newMainTrackPosMs = 0;
+    uint32_t newMainTrackEndPosMs = 0;
 };
 
 struct Amplifications {
@@ -85,7 +86,8 @@ struct TrackMetadata {
     std::vector<ClipMetadata> clips;
     std::vector<Amplifications> amplifications;
     uint32_t loopStartPosMs = 0;
-    uint32_t trackFadeOutMs = 0; // Should be applied last
+    uint32_t trackFadeOutMs = 0;
+    uint32_t trackFadeInMs = 0; // Fades should be applied last
 };
 
 static const TrackMetadata TRACK_METADATA[] = {
@@ -112,12 +114,19 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 125440, 265172}
         }, {{8}}, 10357
     },
+    { // Hyrule Castle (Dungeon)
+        "d_lv09_01", "Hyrule_Castle",
+        {
+            {Operation::TRIM, 92611, 161083},
+            {Operation::LOOP_SETUP, 0, 1590, 0, 0, 3608, 0, false, 66882},
+        }
+    },
     { // Demo 4-B
         "demo04_B", "Into_The_Twilight",
         {
             {Operation::TRIM, 129649, 164037},
             {Operation::INSERT_AST_CLIP, 0, 24776, 0, 0, 0, 0, true, 0, 24776},
-            {Operation::INSERT_AND_CUT, 35046, 59164, 568, 0, 0, 1138},
+            {Operation::INSERT_AND_CUT, 35046, 59164, 568, 0, 1138, 0, false, 33908},
             {Operation::TRIM, 0, 55747}
         }, {}, 0, 2381
     },
@@ -141,5 +150,98 @@ static const TrackMetadata TRACK_METADATA[] = {
             {0, false, 7000, 29347, 4, 19300},
             {5, false, 31511, 61654}
         }, 32053
+    },
+    { // Demo 11-02
+        "demo11_02", "Faron_Light_Spirit",
+        {
+            {Operation::TRIM, 136633, 203538},
+            {Operation::INSERT_AST_CLIP, 0, 2604, 0, 850, 0, 469, true, 0, 1704},
+            {Operation::LOOP_SETUP, 39283, 39655, 0, 0, 620, 0, false, 68143},
+            {Operation::TRIM, 0, 68509}
+        }, {
+            {0, false, 1994, 7974, 5, 3500},
+            {0, false, 10029, 39027, 8, 13170},
+            {0, false, 39470, 68509, 6, 39954}
+        }, 39656
+    },
+    { // Demo 18_02
+        "demo18_02", "History_Of_Light_And_Shadow",
+        {
+            {Operation::INSERT_AND_CUT, 63116, 196152, 148, 0, 1877, 0, false, 61525},
+            {Operation::INSERT_AND_CUT, 70177, 194561, 133, 0, 1107, 0, false, 69199},
+            {Operation::INSERT_AND_CUT, 113429, 192250, 468, 0, 1680, 0, false, 111748},
+            {Operation::INSERT_AND_CUT, 151403, 190569, 3978, 0, 2969, 0, false, 147424},
+            {Operation::TRIM, 0, 180813}
+        },
+        {
+            {4, true},
+            {9, false, 61650, 78242},
+            {0, false, 9986, 49854, 10, 19346},
+            {0, false, 97593, 130799, 5, 99864},
+            {0, false, 156492, 171675, 3, 168568}
+        }, 0, 1760
+    },
+    { // Demo 27-4628
+        "demo27-4628", "Puppet_Zelda",
+        {
+            {Operation::TRIM, 43269, 72183},
+            {Operation::INSERT_AND_CUT, 5949, 28914, 138, 0, 619, 0, false, 5192},
+            {Operation::INSERT_SILENCE, 16299, 20063},
+            {Operation::INSERT_SILENCE, 31921, 33838, 0, 0, 1008}
+        }, {}, 0, 0, 300
+    },
+    { // Demo 27-5750 Loop
+        "demo27-5750loop", "Puppet_Zelda",
+        {
+            {Operation::TRIM, 71731, 83200},
+            {Operation::LOOP_SETUP, 3287, 3485, 0, 0, 320, 0, false, 11268},
+        }, {}, 3485, 0, 102
+    },
+    { // Demo 35
+        "demo35", "Ralis",
+        {
+            {Operation::TRIM, 127098, 242732},
+            {Operation::INSERT_AST_CLIP, 0, 126809, 0, 5687, 0, 1663, true, 0, 121123},
+            {Operation::INSERT_AST_CLIP, 164690, 245337, 665, 0, 1170, 0, true, 164690, 0, 165975},
+            {Operation::TRIM, 0, 245337},
+            {Operation::LOOP_SETUP, 84359, 85372, 402, 0, 806, 0, false, 244324},
+        }, {}, 85372
+    },
+    { // Diababa Phase 2
+        "diababa_phase_2", "Diababa",
+        {
+            {Operation::TRIM, 56813, 161687},
+            {Operation::LOOP_SETUP, 0, 169, 169, 0, 169, 0, false, 76140},
+            {Operation::TRIM, 0, 76304}
+        }, {{3, true}}, 169, 0, 169
+    },
+    { // Ganon Demo 1
+        "e_ganon_d01", "Ganon",
+        {
+            {Operation::TRIM, 26859, 130609, 462},
+            {Operation::TRIM, 0, 18848},
+            {Operation::INSERT_SILENCE, 0, 3483}
+        }, {{1, true}}, 0, 1391
+    },
+    { // Fyrus Intro
+        "fyrus_intro", "Fyrus",
+        {
+            {Operation::TRIM, 1325, 33939},
+            {Operation::INSERT_SILENCE, 0, 6500},
+        }, {}, 0, 167
+    },
+    { // Fyrus Main
+        "fyrus_main", "Fyrus",
+        {
+            {Operation::TRIM, 33749, 149289},
+            {Operation::LOOP_SETUP, 0, 1378, 1378, 0, 736, 0, false, 114162},
+        }, {}, 1378, 0, 808
+    },
+    { // Vulnerable Theme
+        "vulnerable", "Fyrus",
+        {
+            {Operation::TRIM, 155843, 162455},
+            {Operation::LOOP_SETUP, 0, 736, 736, 0, 128, 0, false, 5876}
+        }, {}, 736
     }
 };
