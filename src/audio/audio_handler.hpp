@@ -8,6 +8,9 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <atomic>
+
+#include "miniaudio.h"
 
 class Decoder {
 public:
@@ -123,6 +126,10 @@ public:
                 std::string{operation} + " failed (" + std::to_string(result) + ")."};
         }
     }
+
+    // Miniaudio
+    bool initializePlayback();
+    void shutdownPlayback();
 private:
     ConfigHandler* configHandler;
 
@@ -145,4 +152,11 @@ private:
     int64_t AstTrackType;
 
     bool stopAllTracks;
+
+    // Miniaudio
+    static void dataCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
+    void renderAudio(float* output, ma_uint32 frameCount);
+    ma_device audioDevice{};
+    bool audioDeviceInitialized = false;
+    std::atomic<bool> primaryPlaybackEnabled{false};
 };

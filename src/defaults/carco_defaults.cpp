@@ -154,6 +154,50 @@ static ModResult createTrimmedBaseFiles() {
     }
 }
 
+void trimTrack(const fs::path& filePath, const ClipMetadata& clip_metadata) {
+
+}
+
+void clipOperations(const fs::path& filePath, const TrackMetadata& metadata) {
+    for (const ClipMetadata& clip : metadata.clips) {
+        switch (clip.operation) {
+            case Operation::TRIM:
+
+        }
+    }
+}
+
+static void processTrackEditing() {
+    for (const auto& track : fs::directory_iterator(trimmedFolder)) {
+        const fs::path filePath = track.path();
+        const std::string fileName = filePath.stem().string();
+
+        const auto metadata = std::find_if(
+            std::begin(TRACK_METADATA),
+            std::end(TRACK_METADATA),
+            [&](const TrackMetadata& entry) {
+                return entry.name == fileName;
+            }
+        );
+
+        if (metadata == std::end(TRACK_METADATA)) {
+            continue;
+        }
+
+        // const auto baseTrack = std::find_if(
+        //     baseAudioFiles.begin(),
+        //     baseAudioFiles.end(),
+        //     [&]
+        // )
+
+        for (const auto clip : metadata->clips) {
+            switch (clip.operation) {
+
+            }
+        }
+    }
+}
+
 static std::vector<AstClip> baseAstClips;
 
 ModResult createCarcoDefaults(Folder& defaults_folder) {
@@ -196,7 +240,8 @@ ModResult createCarcoDefaults(Folder& defaults_folder) {
     // For loop to iterate over (ideally) required ast filepaths
     // AudioHandler::extractAstClips(baseAstClips, name)
 
-
+    // Perform clip operations
+    processTrackEditing();
 
     // Create custom tracks
     if (g_dataDir == nullptr) {
