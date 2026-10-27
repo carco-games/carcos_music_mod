@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../context.hpp"
-#include "../config/config.hpp"
 #include "../defaults/track_metadata.hpp"
 #include <mods/svc/file.h>
 #include <cstddef>
@@ -11,6 +10,10 @@
 #include <atomic>
 
 #include "miniaudio.h"
+
+class ConfigHandler;
+class Track;
+
 
 class Decoder {
 public:
@@ -79,21 +82,11 @@ public:
     void loadPrimaryTrack(std::string filepath, int64_t trackID, int64_t trackType);
     void stopPrimaryStream();
     void stopTracks();
-    ModResult pumpPrimary();
     ModResult update(ModError* error);
     static void extractAstClips(std::vector<AstClip>& baseAstClips, std::string_view name);
     void testAstDecoding(std::string filepath);
     ConfigHandler* getConfigHandler() { return configHandler; }
-    Track* getPrimaryTrack() {
-        switch (PrimaryTrackType) {
-            case TRACK_GeneralArea:
-                return configHandler->getGeneralAreaTrack(PrimaryTrackID);
-            case TRACK_Dungeon:
-                return configHandler->getDungeonTrack(PrimaryTrackID);
-            case TRACK_Boss:
-                return configHandler->getBossTrack(PrimaryTrackID);
-        }
-    }
+    Track* getPrimaryTrack();
 
     enum TrackType {
         /* 0x0 */ TRACK_GeneralArea,
@@ -128,8 +121,12 @@ public:
     }
 
     // Miniaudio
-    bool initializePlayback();
+    bool initializePrimaryPlayback();
     void shutdownPlayback();
+    void setVolume(int64_t value) {
+        value = std::clamp<int64_t>(value, 0, 100);
+        volume.store(static_cast<float>(value) / 100.0f);
+    }
 private:
     ConfigHandler* configHandler;
 
@@ -159,4 +156,5 @@ private:
     ma_device audioDevice{};
     bool audioDeviceInitialized = false;
     std::atomic<bool> primaryPlaybackEnabled{false};
+    std::atomic<float> volume{1.0f};
 };

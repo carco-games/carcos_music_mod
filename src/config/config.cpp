@@ -41,7 +41,7 @@ ModResult registerMusicTrackCvars(std::string baseName, std::string displayName,
     }
 
     std::string volumeName = baseName + "Volume";
-    result = ConfigHandler::register_cvar<float>(volumeName.c_str(), 1.0f, *cvars[2], error);
+    result = ConfigHandler::register_cvar<int64_t>(volumeName.c_str(), 70, *cvars[2], error);
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to register Volume");
     }

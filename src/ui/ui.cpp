@@ -1,4 +1,8 @@
 #include "ui.hpp"
+#include "../config/config.hpp"
+#include "../audio/audio_handler.hpp"
+#include "../defaults/carco_defaults.hpp"
+#include <mods/svc/file.hpp>
 
 IMPORT_SERVICE(UiService, svc_ui);
 
@@ -89,10 +93,29 @@ ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle c
     return add_control(pane, control);
 }
 
+struct TrackUserData {
+    int64_t trackId;
+    int64_t trackType;
+};
+
 ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, ModError* error) {
     mods::log::debug("building group");
     ModResult result;
-    Track* track = reinterpret_cast<Track*>(user_data);
+    TrackUserData* data = reinterpret_cast<TrackUserData*>(user_data);
+    Track* track;
+    switch (data->trackType) {
+        case 0:
+            track = g_ui->getConfigHandler()->getGeneralAreaTrack(data->trackId);
+            break;
+
+        case 1:
+            track = g_ui->getConfigHandler()->getDungeonTrack(data->trackId);
+            break;
+
+        case 2:
+            track = g_ui->getConfigHandler()->getBossTrack(data->trackId);
+            break;
+    }
     result = add_setting(pane, "Play Original", track->getPlayOriginalCvar(),
                          "Toggles track to play", UI_CONTROL_TOGGLE);
     if (result == MOD_OK) {
@@ -124,6 +147,7 @@ ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, 
 }
 
 std::vector<std::string> g_sectionBossNamesAdded;
+
 ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_pane, Track* track, ModError* error) {
     ModResult result;
     if (track->isBossTrack) {
@@ -151,7 +175,8 @@ ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_
 
     UiGroupDesc group = UI_GROUP_DESC_INIT;
     group.label = track->name.c_str();
-    group.user_data = reinterpret_cast<void*>(track);
+    TrackUserData* data = new TrackUserData{track->trackID, track->trackType};
+    group.user_data = reinterpret_cast<void*>(data);
     group.build = build_track_group;
     return svc_ui->pane_add_group(mod_ctx, group_pane, options_pane, &group, nullptr);
 }
@@ -232,6 +257,11 @@ void listed(ModContext*, const FileEntry* entry, void* data) {
 
 Folder g_carcoDefaultsFolder;
 
+struct FolderEntries {
+    std::vector<Entry> entries;
+    bool limited{};
+};
+
 void picked_folder(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
     Folder folder{};
     bool limited{};
@@ -245,35 +275,42 @@ void picked_folder(ModContext*, ModResult result, const char* const* locations, 
         // Send success toast
         createCarcoDefaults(g_carcoDefaultsFolder);
     } else {
+        mods::log::debug("Missing Defaults");
         // Send toast warning that not all needed audio tracks for Carco defaults are present
     }
+    g_picking = false;
 }
 
-void choose_folder(ModContext*, void* data) {
+void choose_folder(ModContext*, void*) {
     FilePickOptions options = FILE_PICK_OPTIONS_INIT;
-    options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
+    // mods::file::pick_folder
+    // options.filters = 
+    // options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
+    auto* data = reinterpret_cast<void*>(static_cast<uintptr_t>(2));
     svc_file->pick_folder(mod_ctx, &options, picked_folder, data);
     g_picking = true;
 }
 
 ModResult addCarcoDefaultsFolder(UiElementHandle pane) {
     UiControlDesc control = UI_CONTROL_DESC_INIT;
-    control.kind = UI_CONTROL_FILE_PICKER;
+    control.kind = UI_CONTROL_BUTTON;
     control.label = "Carco Defaults Folder";
     control.help_rml = "Path to folder containing required audio files for Carco Defaults";
-    control.binding = UI_BINDING_CONFIG_VAR;
-    control.config_var = g_ui->getConfigHandler()->getCarcoDefaultsFolderPathCvar();
+    // control.binding = UI_BINDING_CONFIG_VAR;
+    // control.config_var = g_ui->getConfigHandler()->getCarcoDefaultsFolderPathCvar();
     control.on_pressed = choose_folder;
     control.is_disabled = disabled;
     return add_control(pane, control);
 }
 
 void load_ast_file(const char* filepath) {
+    mods::log::debug("Loading AST file");
     AudioHandler::check(svc_file->check(mod_ctx, filepath), "Accessing AST File");
     g_ui->getAudioHandler()->testAstDecoding(std::string(filepath));
 }
 
 void picked_ast_file(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
+    mods::log::debug("Picked AST file");
     g_picking = false;
 
     if (result == MOD_UNAVAILABLE) {
@@ -294,22 +331,31 @@ void picked_ast_file(ModContext*, ModResult result, const char* const* locations
 void test_ast_decoder(ModContext*, void* data) {
     FilePickOptions options = FILE_PICK_OPTIONS_INIT;
     options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
+    
     svc_file->pick_file(mod_ctx, &options, picked_ast_file, data);
     g_picking = true;
 }
 
 ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
-    ModResult result = addCarcoDefaultsFolder(left);
-
     UiControlDesc control = UI_CONTROL_DESC_INIT;
-    control.kind = UI_CONTROL_FILE_PICKER;
+    control.kind = UI_CONTROL_BUTTON;
+    control.label = "Carco Defaults Folder";
+    control.help_rml = "Path to folder containing required audio files for Carco Defaults";
+    // control.binding = UI_BINDING_CONFIG_VAR;
+    // control.config_var = g_ui->getConfigHandler()->getCarcoDefaultsFolderPathCvar();
+    control.on_pressed = choose_folder;
+    // control.is_disabled = disabled;
+    ModResult result = add_control(left, control);
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_BUTTON;
     control.label = "Test AST Decoder";
     control.help_rml = "Choose a single AST file";
     control.on_pressed = test_ast_decoder;
     control.is_disabled = disabled;
-    result = add_control(left, control);
+    return add_control(left, control);
     
-    return result;
+    // return MOD_OK;
 }
 
 void on_main_menu_close(ModContext*, UiWindowHandle, void*) {
@@ -372,7 +418,7 @@ void onOpenCarcoDefaults(ModContext*, void* user_data) {
 
     UiWindowDesc desc = UI_WINDOW_DESC_INIT;
     desc.tabs = tabs;
-    desc.tab_count = 0;
+    desc.tab_count = 1;
     desc.on_closed = on_carco_defaults_close;
 
     if (svc_ui->window_push(mod_ctx, &desc, &g_carcoDefaults) != MOD_OK) {
@@ -414,11 +460,6 @@ ModResult UiHandler::initialize(ConfigHandler* config_handler, AudioHandler* aud
     configHandler = config_handler;
     audioHandler = audio_handler;
     g_ui = this;
-    UiStyleHandle style{};
-    const auto styleResult = svc_ui->register_styles_file(mod_ctx, UI_SCOPE_WINDOW, "player.rcss", &style);
-    if (styleResult != MOD_OK) {
-        return styleResult;
-    }
 
     UiModsPanelDesc panelDesc = UI_MODS_PANEL_DESC_INIT;
     panelDesc.build = &buildInitialPanel;

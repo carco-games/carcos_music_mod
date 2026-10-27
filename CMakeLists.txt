@@ -67,3 +67,18 @@ target_include_directories(carcos_music_mod PRIVATE
     vendor
     vendor/vgmstream/src
 )
+
+# For Testing
+add_custom_target(copy_mod ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$ENV{APPDATA}/TwilitRealm/Dusklight/mods"
+
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_BINARY_DIR}/mods/carcos_music_mod.dusk"
+        "$ENV{APPDATA}/TwilitRealm/Dusklight/mods/carcos_music_mod.dusk"
+
+    DEPENDS
+        "${CMAKE_BINARY_DIR}/mods/carcos_music_mod.dusk"
+
+    COMMENT "Copying carcos_music_mod.dusk to Dusklight mods folder"
+)

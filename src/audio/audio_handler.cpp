@@ -1,4 +1,6 @@
 #include "audio_handler.hpp"
+#include "../config/config.hpp"
+#include "../defaults/carco_defaults.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -6,6 +8,8 @@
 #include <cstring>
 #include <limits>
 #include <stdexcept>
+#include "Z2AudioLib/Z2AudioMgr.h"
+#include "Z2AudioLib/Z2SeqMgr.h"
 
 #define DR_MP3_IMPLEMENTATION
 #define DR_MP3_NO_STDIO
@@ -381,6 +385,7 @@ double startSeconds{}, positionSeconds{};
 void AudioHandler::initialize(ConfigHandler* config_handler) {
     configHandler = config_handler;
     g_audioHandler = this;
+    initializeDefaults(this);
 }
 
 double primaryDuration() {
@@ -458,7 +463,7 @@ void AudioHandler::loadPrimaryTrack(std::string filepath, int64_t trackID, int64
     PrimaryTrackPlaying = true;
     PrimaryTrackID = trackID;
     PrimaryTrackType = trackType;
-    if (!initializePlayback()) {
+    if (!initializePrimaryPlayback()) {
         PrimaryTrackPlaying = false;
         throw std::runtime_error{"Failed to initialize primary track playback"};
     }
@@ -473,125 +478,30 @@ void AudioHandler::stopTracks() {
 
 }
 
-ModResult AudioHandler::pumpPrimary() {
-    if (startPrimaryTrack) {
-        // AudioStreamDesc desc = AUDIO_STREAM_DESC_INIT;
-        // desc.format = AUDIO_FORMAT_F32;
-        // desc.sample_rate = primaryTrack->decoder.sample_rate();
-        // desc.channels = primaryTrack->decoder.channels();
-        // desc.volume = getPrimaryTrack()->getVolume() / 100.0f;
-        // desc.pitch = pitch / 100.0f;
-        // desc.duck_bgm = duckBgm;
-        // desc.stop_on_scene_change = false;
-        // const auto result = svc_audio->open(mod_ctx, &desc, &stream);
-        // if (result == MOD_UNAVAILABLE && ++openRetries < 300) {
-        //     return;
-        // }
-
-        if (PrimaryTrackPlaying) {
-            // check(svc_audio->play(mod_ctx, primaryStream, fade_ms()), "Starting playback");
-        }
-        startPrimaryTrack = false;
-    }
-
-    // if (!primaryStream) {
-    //     return;
-    // }
-
-    // check(svc_audio->get_state(mod_ctx, stream, &snapshot), "Reading playback state");
-    // positionSeconds = startSeconds
-        // + snapshot.position_frames / static_cast<double>(primaryTrack->decoder.sample_rate());
-    if (primaryWrapped) {
-        positionSeconds = std::fmod(positionSeconds, primaryDuration());
-    } else {
-        positionSeconds = std::min(positionSeconds, secondaryDuration());
-    }
-
-    // if (snapshot.phase == AUDIO_STREAM_ENDED) {
-        if (primaryLoop && PrimaryTrackPlaying) {
-            primaryStartAt(((double)getPrimaryTrack()->getLoopStartPosMs() / 1000.0), true);
-        } else {
-            close_primary_stream();
-            PrimaryTrackPlaying = primaryPaused = false;
-            positionSeconds = primaryDuration();
-        }
-        return MOD_OK;
-    // }
-
-    for (unsigned batch = 0; batch < 4 && !primaryEof; ++batch) {
-        uint32_t budget{};
-        // check(svc_audio->get_writable_frames(mod_ctx, stream, &budget), "Checking stream capacity");
-        if (!budget) {
-            break;
-        }
-
-        if (pendingOffset == pendingFrames) {
-            pendingOffset = 0;
-            const auto count = std::min(budget, 4096u);
-            pendingFrames = primaryTrack->decoder.read({pcm.data(), count * primaryTrack->decoder.channels()});
-            if (!pendingFrames && primaryLoop) {
-                if (!primaryTrack->decoder.seek(0)) {
-                    throw std::runtime_error{"Could not rewind the loop."};
-                }
-                primaryWrapped = true;
-                pendingFrames =
-                    primaryTrack->decoder.read({pcm.data(), count * primaryTrack->decoder.channels()});
-                if (!pendingFrames) {
-                    throw std::runtime_error{"No audio could be decoded at the loop start."};
-                }
-            }
-            if (!pendingFrames) {
-                // check(svc_audio->end_of_stream(mod_ctx, stream), "Finishing stream");
-                primaryEof = true;
-                break;
-            }
-        }
-
-        uint32_t accepted{};
-        // check(svc_audio->write(mod_ctx, primaryStream,
-        //           pcm.data() + pendingOffset * primaryTrack->decoder.channels(),
-        //           std::min(budget, pendingFrames - pendingOffset), &accepted),
-            // "Writing audio");
-        pendingOffset += accepted;
-        if (!accepted) {
-            break;
-        }
-    }
-}
+uint32_t duckCount = 0;
 
 ModResult AudioHandler::update(ModError* error) {
-    if (stopAllTracks) {
-        stopTracks();
-        stopAllTracks = false;
-        return MOD_OK;
-    }
-
-    if (stopPrimaryTrack) {
-        stopPrimaryStream();
-        PrimaryTrackPlaying = false;
-        stopPrimaryTrack = false;
-    }
-
-    ModResult result;
-    if (startPrimaryTrack) {
-        std::string filepath = getPrimaryTrack()->getFilepath();
-        if (!filepath.empty()) {
-            loadPrimaryTrack(filepath, PrimaryTrackID, PrimaryTrackType);
-        }
-        // Begin track playback
-    }
-
-    // Check if primary audio data needs to be pumped
     if (PrimaryTrackPlaying) {
-        result = pumpPrimary();
-    }
+        Track* track = getPrimaryTrack();
 
-    // Check if secondary audio data needs to be pumped
-    if (SecondaryTrackPlaying) {
-        
+        if (track) {
+            setVolume(configHandler->getGeneralAreaTrack(PrimaryTrackID)->getVolume());
+            Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
+        }
     }
 
     return MOD_OK;
+}
+
+Track* AudioHandler::getPrimaryTrack() {
+    switch (PrimaryTrackType) {
+        case TRACK_GeneralArea:
+            return configHandler->getGeneralAreaTrack(PrimaryTrackID);
+        case TRACK_Dungeon:
+            return configHandler->getDungeonTrack(PrimaryTrackID);
+        case TRACK_Boss:
+            return configHandler->getBossTrack(PrimaryTrackID);
+    }
 }
 
 static void extractAstClips(std::vector<AstClip>& baseAstClips, std::string_view name) {
@@ -674,7 +584,7 @@ void AudioHandler::testAstDecoding(std::string filepath) {
     mods::log::debug("Decoded {} frames ({} float samples)\n", framesRead, framesRead * next->decoder.channels());
 }
 
-bool AudioHandler::initializePlayback() {
+bool AudioHandler::initializePrimaryPlayback() {
     if (!primaryTrack) {
         return false;
     }
@@ -720,8 +630,14 @@ void AudioHandler::shutdownPlayback() {
 
 void AudioHandler::dataCallback(ma_device* device, void* output, const void*, ma_uint32 frameCount) {
     auto* handler = static_cast<AudioHandler*>(device->pUserData);
+    auto* out = static_cast<float*>(output);
     if (handler) {
         handler->renderAudio(static_cast<float*>(output), frameCount);
+    }
+
+    const float volume = handler->volume.load();
+    for (ma_uint32 i = 0; i < frameCount * device->playback.channels; ++i) {
+        out[i] *= volume;
     }
 }
 

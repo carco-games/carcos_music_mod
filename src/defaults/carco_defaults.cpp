@@ -7,15 +7,19 @@ IMPORT_SERVICE(HostService, svc_host);
 
 namespace fs = std::filesystem;
 
-const fs::path trimmedFolder = fs::path(svc_host->mod_dir(mod_ctx)) / "trimmed";
+static fs::path getTrimmedFolder() {
+    return fs::path(svc_host->mod_dir(mod_ctx)) / "trimmed";
+}
 const char* g_dataDir = nullptr;
+
+AudioHandler* g_handler;
 
 static std::string requiredFileNames[] = {
     "Armogohma", "Blizzeta", "Diababa", "Faron_Light_Spirit", "Faron_Woods",
     "Fyrus", "Ganon", "Ganondorf", "Gerudo_Desert", "Hidden_Village",
     "History_Of_Light_And_Shadow", "Hyrule_Castle", "Ilia",
     "Into_The_Twilight", "Kakariko_Village", "Lake_Hylia", "Midna",
-    "Midnas_Lament", "Morpheel", "Ook", "Opening_Demo", "Puppet_Zelda",
+    "Midnas_Lament", "Morpheel", "Ook", "Puppet_Zelda",
     "Ralis",
 };
 
@@ -25,7 +29,7 @@ bool checkCarcoDefaultsFolder(Folder& defaults_folder) {
             defaults_folder.entries.begin(),
             defaults_folder.entries.end(),
             [&requiredFileName](const auto& file) {
-                return std::filesystem::path(file.location).stem() == requiredFileName;
+                return std::filesystem::path(file.name).stem() == requiredFileName;
             }
         );
 
@@ -129,25 +133,74 @@ static void writeTrimmedWav(const fs::path& outputPath, const std::vector<std::b
 static std::vector<TrackFile> baseAudioFiles;
 
 static ModResult createTrimmedBaseFiles() {
+    mods::log::debug("[Trimmed WAV] Starting creation");
+    mods::log::debug("[Trimmed WAV] Number of base tracks: {}", baseAudioFiles.size());
     try {
+        const fs::path trimmedFolder = getTrimmedFolder();
+        mods::log::debug("[Trimmed WAV] Output folder: {}", trimmedFolder.string());
         fs::create_directories(trimmedFolder);
+        mods::log::debug("[Trimmed WAV] Output folder created/verified");
+        size_t tracksProcessed = 0;
+        size_t tracksSkipped = 0;
+
         for (auto& track : baseAudioFiles) {
+            mods::log::debug("[Trimmed WAV] Processing track: '{}'", track.name);
             const auto metadata = std::find_if(
                 std::begin(BASE_TRACK_METADATA),
                 std::end(BASE_TRACK_METADATA),
                 [&](const BaseTrackMetadata& entry) {
-                    return entry.name == track.name;
+                    return entry.name == fs::path(track.name).stem().string();
                 }
             );
 
             if (metadata == std::end(BASE_TRACK_METADATA)) {
+                mods::log::debug("[Trimmed WAV] No metadata found for '{}'; skipping", track.name);
+                ++tracksSkipped;
                 continue;
             }
 
+            mods::log::debug(
+                "[Trimmed WAV] Found metadata for '{}'; target duration: {} ms",
+                track.name,
+                metadata->targetDurationMs
+            );
+
+            mods::log::debug("[Trimmed WAV] Generating WAV bytes for '{}'",
+                             track.name);
+
             auto wavBytes = createTrimmedWav(track, metadata->targetDurationMs);
-            const fs::path outputPath = trimmedFolder / (track.name + ".wav");
+            mods::log::debug(
+                "[Trimmed WAV] Generated {} bytes for '{}'",
+                wavBytes.size(),
+                track.name
+            );
+            const fs::path outputPath = trimmedFolder / (track.name);
+            mods::log::debug("[Trimmed WAV] Writing to: {}",
+                             outputPath.string());
             writeTrimmedWav(outputPath, wavBytes);
+            mods::log::debug("[Trimmed WAV] Write completed for: {}",
+                             outputPath.string());
+
+            // Verify the file exists and report its size.
+            if (fs::exists(outputPath)) {
+                mods::log::debug(
+                    "[Trimmed WAV] Verified file exists: {} ({} bytes)",
+                    outputPath.string(),
+                    fs::file_size(outputPath)
+                );
+            } else {
+                mods::log::debug(
+                    "[Trimmed WAV] WARNING: File does not exist after writing: {}",
+                    outputPath.string()
+                );
+            }
+
+            ++tracksProcessed;
         }
+
+        // const fs::path playPath = trimmedFolder / ("Fyrus.wav");
+        // g_handler->loadPrimaryTrack(playPath.string(), 0, 0);
+        // g_handler->initializePlayback();
     } catch (const std::exception& e) {
         svc_host->fail(mod_ctx, MOD_ERROR, e.what());
         return MOD_ERROR;
@@ -160,15 +213,15 @@ void trimTrack(const fs::path& filePath, const ClipMetadata& clip_metadata) {
 
 void clipOperations(const fs::path& filePath, const TrackMetadata& metadata) {
     for (const ClipMetadata& clip : metadata.clips) {
-        switch (clip.operation) {
-            case Operation::TRIM:
+        // switch (clip.operation) {
+        //     case Operation::TRIM:
 
-        }
+        // }
     }
 }
 
 static void processTrackEditing() {
-    for (const auto& track : fs::directory_iterator(trimmedFolder)) {
+    for (const auto& track : fs::directory_iterator(getTrimmedFolder())) {
         const fs::path filePath = track.path();
         const std::string fileName = filePath.stem().string();
 
@@ -201,6 +254,7 @@ static void processTrackEditing() {
 static std::vector<AstClip> baseAstClips;
 
 ModResult createCarcoDefaults(Folder& defaults_folder) {
+    mods::log::debug("Creating default tracks");
     if (svc_host->data_dir(mod_ctx, &g_dataDir) != MOD_OK) {
         return MOD_ERROR;
     }
@@ -285,4 +339,8 @@ uint32_t findFirstAudibleMs(Decoder& decoder) {
     }
 
     return 0;
+}
+
+void initializeDefaults(AudioHandler* audio_handler) {
+    g_handler = audio_handler;
 }

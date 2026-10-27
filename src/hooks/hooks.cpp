@@ -1,4 +1,5 @@
 #include "hooks.hpp"
+#include "../config/config.hpp"
 #include "mods/hook.hpp"
 #include "mods/svc/hook.hpp"
 #include "mods/svc/log.hpp"
@@ -8,6 +9,7 @@
 #include "Z2AudioLib/Z2LinkMgr.h"
 #include "Z2AudioLib/Z2StatusMgr.h"
 #include "m_Do/m_Do_audio.h"
+#include "f_ap/f_ap_game.h"
 
 IMPORT_SERVICE(HookService, svc_hook);
 
@@ -19,6 +21,8 @@ DEFINE_HOOK(&Z2SeqMgr::bgmStop, BgmStop);
 DEFINE_HOOK(&Z2SeqMgr::subBgmStart, SubBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::bgmStreamPlay, BgmStreamPlay);
 DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
+DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
+// DEFINE_HOOK_SYMBOL("duskExecute", void(), DuskExecute);
 
 #define REPLACE_TRACK_PRIMARY(bgmID, areaID, type)                                  \
     case bgmID:                                                             \
@@ -56,6 +60,7 @@ DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
         }                                                                   \
         break;
 
+
 HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
     u32 bgmID = mods::arg<u32>(args, 1);
@@ -65,8 +70,28 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     // I need a better way to check for day to night
     // (and vice versa) track transitions
     switch (bgmID) {
+        case Z2BGM_CASTLE_TOWN:
+            if (!configHandler->getGeneralAreaTrack(GA_CASTLE_TOWN)->getPlayOriginal()) {
+                if (!g_hooks->getAudioHandler()->getStartPrimaryTrack()) {
+                    const std::string filePath = g_hooks->getConfigHandler()->getGeneralAreaFilepath(GA_CASTLE_TOWN);
+                    g_hooks->getAudioHandler()->loadPrimaryTrack(filePath, GA_CASTLE_TOWN, AudioHandler::TrackType::TRACK_GeneralArea);
+                    g_hooks->getAudioHandler()->initializePrimaryPlayback();
+                    return HOOK_CONTINUE;
+                }
+            }
+            break;
+
+        case Z2BGM_RANCH:
+            if (!configHandler->getGeneralAreaTrack(GA_ORDON_RANCH)->getPlayOriginal()) {
+                if (!g_hooks->getAudioHandler()->getStartPrimaryTrack()) {
+                    const std::string filePath = g_hooks->getConfigHandler()->getGeneralAreaFilepath(GA_ORDON_RANCH);
+                    g_hooks->getAudioHandler()->loadPrimaryTrack(filePath, GA_ORDON_RANCH, AudioHandler::TrackType::TRACK_GeneralArea);
+                    g_hooks->getAudioHandler()->initializePrimaryPlayback();
+                    return HOOK_CONTINUE;
+                }
+            }
+            break;
         // General Areas
-        REPLACE_TRACK_PRIMARY(Z2BGM_CASTLE_TOWN, GA_CASTLE_TOWN, GeneralArea);
         REPLACE_TRACK_PRIMARY(Z2BGM_SUB_DUNGEON, GA_CAVE, GeneralArea);
         REPLACE_TRACK_PRIMARY(Z2BGM_DEATH_MOUNTAIN01, GA_DEATH_MOUNTAIN, GeneralArea);
         REPLACE_TRACK_PRIMARY(Z2BGM_FILONE_FOREST, GA_FARON_WOODS, GeneralArea);
@@ -80,7 +105,6 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
         REPLACE_TRACK_PRIMARY(Z2BGM_LAKE, GA_LAKE_HYLIA, GeneralArea);
         REPLACE_TRACK_PRIMARY(Z2BGM_HOLY_FOREST, GA_LOST_WOODS, GeneralArea);
         REPLACE_TRACK_PRIMARY(Z2BGM_SHOP_MARO, GA_MALO_MART, GeneralArea);
-        REPLACE_TRACK_PRIMARY(Z2BGM_RANCH, GA_ORDON_RANCH, GeneralArea);
         REPLACE_TRACK_PRIMARY(Z2BGM_TOAL_VILLEGE, GA_ORDON_VILLAGE, GeneralArea);
         REPLACE_TRACK_PRIMARY(Z2BGM_TWILIGHT, GA_TWILIGHT, GeneralArea);
         REPLACE_TRACK_PRIMARY(Z2BGM_SHOP01, GA_SHOP, GeneralArea);
@@ -123,12 +147,18 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     return HOOK_CONTINUE;
 }
 
-void onBgmStartPost(ModContext*, void*, void*, void*) {
+void onBgmStartPost(ModContext*, void* args, void*, void*) {
     // If audio service doesn't already, immediately mute original music
+    Z2SeqMgr* seqMgr = mods::arg<Z2SeqMgr*>(args, 0);
+}
+
+void onProcessBgmFramework(ModContext*, void* args, void*, void*) {
+    Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
 }
 
 HookAction onBgmStop(ModContext*, void*, void*, void*) {
-    g_hooks->getAudioHandler()->setStopPrimaryTrack(true);
+    // g_hooks->getAudioHandler()->setStopPrimaryTrack(true);
+    // g_hooks->getAudioHandler()->shutdownPlayback();
     return HOOK_CONTINUE;
 }
 
@@ -159,7 +189,6 @@ HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
 }
 
 HookAction onSubBgmStop(ModContext*, void* args, void*, void*) {
-    // g_hooks->au
     return HOOK_CONTINUE;
 }
 
@@ -227,6 +256,13 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
     return HOOK_CONTINUE;
 }
 
+uint64_t timer = 0;
+void onDuskExecute(ModContext*, void* args, void*, void*) {
+    // if (++timer >= 400) {
+    //     Z2GetSeqMgr()->bgmAllMute(1, 0.0f);
+    // }
+}
+
 ModResult HooksManager::initialize(ConfigHandler* config_handler, AudioHandler* audio_handler, ModError* error) {
     configHandler = config_handler;
     audioHandler = audio_handler;
@@ -238,5 +274,7 @@ ModResult HooksManager::initialize(ConfigHandler* config_handler, AudioHandler* 
     PRE_HOOK(SubBgmStart, onSubBgmStart, "Failed to hook subBgmStart");
     PRE_HOOK(BgmStreamPlay, onBgmStreamPlay, "Failed to hook bgmStreamPlay");
     PRE_HOOK(ChangeBgmStatus, onChangeBgmStatus, "Failed to hook changeBgmStatus");
+    POST_HOOK(ProcessBgmFramework, onProcessBgmFramework, "Failed to hook processBgmFramework");
+    // POST_HOOK(DuskExecute, onDuskExecute, "Failed to hook duskExecute");
     return result;
 }

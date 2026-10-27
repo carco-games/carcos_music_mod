@@ -1,7 +1,9 @@
 #pragma once
 
-#include "../defaults/carco_defaults.hpp"
 #include <mods/svc/ui.hpp>
+
+class ConfigHandler;
+class AudioHandler;
 
 class UiHandler {
 public:
