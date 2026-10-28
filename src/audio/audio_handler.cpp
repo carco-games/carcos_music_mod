@@ -481,12 +481,19 @@ void AudioHandler::stopTracks() {
 uint32_t duckCount = 0;
 
 ModResult AudioHandler::update(ModError* error) {
+    if (PrimaryFadeFinished) {
+        mods::log::debug("Shutting down primary playback");
+        PrimaryFadeFinished = false;
+        shutdownPlayback();
+        PrimaryTrackPlaying = false;
+    }
+
     if (PrimaryTrackPlaying) {
         Track* track = getPrimaryTrack();
 
         if (track) {
             setVolume(configHandler->getGeneralAreaTrack(PrimaryTrackID)->getVolume());
-            Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
+            // Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
         }
     }
 
@@ -620,11 +627,15 @@ bool AudioHandler::initializePrimaryPlayback() {
 }
 
 void AudioHandler::shutdownPlayback() {
-    primaryPlaybackEnabled.store(false);
+    if (PrimaryTrackPlaying) {
+        primaryPlaybackEnabled.store(false);
 
-    if (audioDeviceInitialized) {
-        ma_device_uninit(&audioDevice);
-        audioDeviceInitialized = false;
+        if (audioDeviceInitialized) {
+            ma_device_uninit(&audioDevice);
+            audioDeviceInitialized = false;
+        }
+
+        allowFadeOut = false;
     }
 }
 
@@ -635,7 +646,30 @@ void AudioHandler::dataCallback(ma_device* device, void* output, const void*, ma
         handler->renderAudio(static_cast<float*>(output), frameCount);
     }
 
-    const float volume = handler->volume.load();
+    float volume = handler->volume.load();
+
+    // Handle Fade Out
+    static int64_t fadeElapsedMs = 0;
+    if (handler->PrimaryTrackFadeOut) {
+        const int64_t elapsedMs = static_cast<int64_t>(1000.0f * frameCount / device->sampleRate);
+        fadeElapsedMs += elapsedMs;
+
+        const float fadeProgress = std::min(1.0f, static_cast<float>(fadeElapsedMs) / static_cast<float>(handler->PrimaryTrackFadeOutTime));
+        volume += (handler->PrimaryTrackFadeOutTargetVolume - volume) * fadeProgress;
+
+        if (fadeProgress >= 1.0f) {
+            volume = handler->PrimaryTrackFadeOutTargetVolume;
+
+            if (volume == 0.0f) {
+                handler->PrimaryFadeFinished = true;
+                handler->PrimaryTrackFadeOut = false;
+            }
+            // return;
+        }
+    } else {
+        fadeElapsedMs = 0;
+    }
+
     for (ma_uint32 i = 0; i < frameCount * device->playback.channels; ++i) {
         out[i] *= volume;
     }
@@ -648,6 +682,10 @@ void AudioHandler::renderAudio(float* output, ma_uint32 frameCount) {
 
         std::fill_n(output, sampleCount, 0.0f);
         return;
+    }
+
+    if (!allowFadeOut) {
+        allowFadeOut = true;
     }
 
     const uint32_t channels = primaryTrack->decoder.channels();
@@ -665,4 +703,16 @@ void AudioHandler::renderAudio(float* output, ma_uint32 frameCount) {
         std::fill_n(output, sampleCount, 0.0f);
         primaryPlaybackEnabled.store(false);
     }
+}
+
+void AudioHandler::fadeOutPrimary(int64_t fade_time_ms, float target_volume) {
+    if (PrimaryTrackPlaying) {
+        PrimaryTrackFadeOut = true;
+        PrimaryTrackFadeOutTime = fade_time_ms;
+        PrimaryTrackFadeOutTargetVolume = target_volume;
+    }
+}
+
+void AudioHandler::resumeOriginalMusic() {
+    Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
 }

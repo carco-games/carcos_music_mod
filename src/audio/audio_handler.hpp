@@ -104,7 +104,7 @@ public:
         int64_t get##type##TrackID() { return type##TrackID; }                          \
         void set##type##TrackID(int64_t trackID) { type##TrackID = trackID; }           \
         int64_t get##type##TrackType() { return type##TrackType; }                      \
-        void set##type##TrackType(int64_t trackType) { type##TrackType = trackType; }   \
+        void set##type##TrackType(int64_t trackType) { type##TrackType = trackType; }
 
     TRACK_SETTERS_GETTERS(Primary);
     TRACK_SETTERS_GETTERS(Secondary);
@@ -120,6 +120,8 @@ public:
         }
     }
 
+    bool getAllowFadeOut() { return allowFadeOut; }
+
     // Miniaudio
     bool initializePrimaryPlayback();
     void shutdownPlayback();
@@ -127,6 +129,10 @@ public:
         value = std::clamp<int64_t>(value, 0, 100);
         volume.store(static_cast<float>(value) / 100.0f);
     }
+
+    // Audio Playback Operations
+    void fadeOutPrimary(int64_t fade_time_ms, float target_volume);
+    void resumeOriginalMusic();
 private:
     ConfigHandler* configHandler;
 
@@ -135,6 +141,10 @@ private:
     bool PrimaryTrackPlaying;
     int64_t PrimaryTrackID;
     int64_t PrimaryTrackType;
+    bool PrimaryTrackFadeOut;
+    int64_t PrimaryTrackFadeOutTime;
+    float PrimaryTrackFadeOutTargetVolume;
+    bool PrimaryFadeFinished;
 
     bool startSecondaryTrack;
     bool stopSecondaryTrack;
@@ -148,6 +158,7 @@ private:
     int64_t AstTrackID;
     int64_t AstTrackType;
 
+    bool allowFadeOut{false};
     bool stopAllTracks;
 
     // Miniaudio
