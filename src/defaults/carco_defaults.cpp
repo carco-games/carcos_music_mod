@@ -1,7 +1,9 @@
 #include "carco_defaults.hpp"
+#include "wav_helpers.hpp"
 #include <mods/svc/host.h>
 #include <fstream>
 #include <dr_wav.h>
+#include "dolphin/dvd.h"
 
 IMPORT_SERVICE(HostService, svc_host);
 
@@ -9,6 +11,19 @@ namespace fs = std::filesystem;
 
 static fs::path getTrimmedFolder() {
     return fs::path(svc_host->mod_dir(mod_ctx)) / "trimmed";
+}
+
+static fs::path getCarcoDefaultsDir() {
+    const char* dataDirPath = nullptr;
+    AudioHandler::check(svc_host->data_dir(mod_ctx, &dataDirPath), "Getting mod data directory");
+    if (dataDirPath == nullptr) {
+        throw std::runtime_error("Mod data directory unavailable");
+    }
+
+    const fs::path carcoDefaultsDir = fs::path(dataDirPath) / "carco_defaults";
+    fs::create_directories(carcoDefaultsDir);
+
+    return carcoDefaultsDir;
 }
 const char* g_dataDir = nullptr;
 
@@ -41,7 +56,7 @@ bool checkCarcoDefaultsFolder(Folder& defaults_folder) {
     return true;
 }
 
-static std::vector<std::byte> createTrimmedWav(TrackFile& track, uint32_t targetDurationMs) {
+static byteVec createTrimmedWav(TrackFile& track, uint32_t targetDurationMs) {
     auto& decoder = track.decoder;
 
     const uint32_t sampleRate = decoder.sample_rate();
@@ -111,13 +126,13 @@ static std::vector<std::byte> createTrimmedWav(TrackFile& track, uint32_t target
     }
 
     const auto* begin = static_cast<const std::byte*>(outputData);
-    std::vector<std::byte> result(begin, begin + outputSize);
+    byteVec result(begin, begin + outputSize);
     drwav_free(outputData, nullptr);
 
     return result;
 }
 
-static void writeTrimmedWav(const fs::path& outputPath, const std::vector<std::byte>& wavBytes) {
+static void writeWavFile(const fs::path& outputPath, const byteVec& wavBytes) {
     std::ofstream output(outputPath, std::ios::binary);
 
     if (!output) {
@@ -177,7 +192,7 @@ static ModResult createTrimmedBaseFiles() {
             const fs::path outputPath = trimmedFolder / (track.name);
             mods::log::debug("[Trimmed WAV] Writing to: {}",
                              outputPath.string());
-            writeTrimmedWav(outputPath, wavBytes);
+            writeWavFile(outputPath, wavBytes);
             mods::log::debug("[Trimmed WAV] Write completed for: {}",
                              outputPath.string());
 
@@ -207,47 +222,315 @@ static ModResult createTrimmedBaseFiles() {
     }
 }
 
-void trimTrack(const fs::path& filePath, const ClipMetadata& clip_metadata) {
-
+uint64_t getWavDuration(const byteVec& sourceBytes) {
+    WavLayout source = parseWav(sourceBytes);
+    const uint64_t totalFrames = source.dataSize / source.blockAlign;
+    return totalFrames * 1000 / source.sampleRate;
 }
 
-void clipOperations(const fs::path& filePath, const TrackMetadata& metadata) {
-    for (const ClipMetadata& clip : metadata.clips) {
-        // switch (clip.operation) {
-        //     case Operation::TRIM:
-
-        // }
+byteVec clipOp_trimTrack(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
+    byteVec result = trimWavBytes(sourceBytes, clip_metadata.clipStartPosMs, clip_metadata.clipEndPosMs);
+    
+    // Check for fades
+    if (clip_metadata.clipFadeInMs > 0) {
+        result = applyFadeIn(result, 0, clip_metadata.clipFadeInMs);
     }
+
+    if (clip_metadata.clipFadeOutMs > 0) {
+        const WavLayout wav = parseWav(result);
+        const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
+        const uint64_t durationMs = totalFrames * 1000 / wav.sampleRate;
+        if (clip_metadata.clipFadeOutMs > durationMs) {
+            throw std::runtime_error("Fade out exceeds clip duration");
+        }
+
+        result = applyFadeOut(result, 
+            static_cast<uint32_t>(durationMs - clip_metadata.clipFadeOutMs),
+            static_cast<uint32_t>(durationMs));
+    }
+
+    return result;
+}
+
+byteVec clipOp_loopSetup(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
+    byteVec mainTrack = sourceBytes;
+
+    // Extract loop clip to overlay onto main track
+    byteVec loopClip = clipOp_trimTrack(mainTrack, clip_metadata);
+    
+    // Apply any fades to main track
+    if (clip_metadata.mainTrackFadeIn > 0) {
+        mainTrack = applyFadeIn(mainTrack, 0, clip_metadata.mainTrackFadeIn);
+    }
+    
+    if (clip_metadata.mainTrackFadeOut > 0) {
+        const uint64_t durationMs = getWavDuration(mainTrack);
+        if (clip_metadata.mainTrackFadeOut > durationMs) {
+            throw std::runtime_error("Fade out exceeds clip duration");
+        }
+        const uint32_t fadeOutStartMs = static_cast<uint32_t>(durationMs - clip_metadata.mainTrackFadeOut);
+        const uint32_t fadeOutEndMs = static_cast<uint32_t>(durationMs);
+        mainTrack = applyFadeOut(mainTrack, fadeOutStartMs, fadeOutEndMs);
+    }
+
+    return overlay(mainTrack, loopClip, clip_metadata.clipInsertPosMs);
+}
+
+byteVec clipOp_insertAndCut(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
+    byteVec mainTrack = sourceBytes;
+
+    // Extract clip to overlay onto main track
+    byteVec clip = clipOp_trimTrack(mainTrack, clip_metadata);
+
+    // Get shortened main track clip
+    if (clip_metadata.newMainTrackEndPosMs == 0) {
+        mainTrack = trimWavBytes(mainTrack, 0, clip_metadata.clipStartPosMs);
+    } else {
+        mainTrack = trimWavBytes(mainTrack, 0, clip_metadata.newMainTrackEndPosMs);
+    }
+
+    // Apply any fades to main track
+    if (clip_metadata.mainTrackFadeIn > 0) {
+        mainTrack = applyFadeIn(mainTrack, 0, clip_metadata.mainTrackFadeIn);
+    }
+    
+    if (clip_metadata.mainTrackFadeOut > 0) {
+        const WavLayout wav = parseWav(mainTrack);
+        const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
+        const uint64_t durationMs = totalFrames * 1000 / wav.sampleRate;
+        if (clip_metadata.mainTrackFadeOut > durationMs) {
+            throw std::runtime_error("Fade out exceeds clip duration");
+        }
+        const uint32_t fadeOutStartMs = static_cast<uint32_t>(durationMs - clip_metadata.mainTrackFadeOut);
+        const uint32_t fadeOutEndMs = static_cast<uint32_t>(durationMs);
+        mainTrack = applyFadeOut(mainTrack, fadeOutStartMs, fadeOutEndMs);
+    }
+
+    return overlay(mainTrack, clip, clip_metadata.clipInsertPosMs);
+}
+
+std::vector<byteVec> splitTrack(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, uint32_t sourceFadeOut, uint32_t sourceFadeIn) {
+    byteVec preSegment = trimWavBytes(sourceBytes, 0, startMs);
+    byteVec postSegment = trimWavBytes(sourceBytes, endMs, static_cast<uint32_t>(getWavDuration(sourceBytes)));
+
+    if (sourceFadeOut > 0) {
+        const uint32_t preDuration = static_cast<uint32_t>(getWavDuration(preSegment));
+        preSegment = applyFadeOut(preSegment, preDuration - sourceFadeOut, preDuration);
+    }
+
+    if (sourceFadeIn > 0) {
+        const uint32_t postDuration = static_cast<uint32_t>(getWavDuration(postSegment));
+        postSegment = applyFadeIn(postSegment, postDuration - sourceFadeIn, postDuration);
+    }
+
+    return {preSegment, postSegment};
+}
+
+byteVec clipOp_cut(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
+    byteVec mainTrack = sourceBytes;
+
+    std::vector<byteVec> split = splitTrack(mainTrack, clip_metadata.clipStartPosMs,
+        clip_metadata.clipEndPosMs, clip_metadata.mainTrackFadeOut, clip_metadata.mainTrackFadeIn);
+
+    return concatenateWavBytes(split[0], split[1]);
+}
+
+byteVec clipOp_insertSilence(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
+    byteVec mainTrack = sourceBytes;
+
+    const uint32_t silenceDurationMs = clip_metadata.clipEndPosMs - clip_metadata.clipStartPosMs;
+    bool introSilence = clip_metadata.clipStartPosMs == 0 ? true : false;
+    if (introSilence) {
+        return insertIntroSilence(mainTrack, silenceDurationMs);
+    }
+
+    std::vector<byteVec> split = splitTrack(mainTrack, clip_metadata.clipStartPosMs,
+        clip_metadata.clipEndPosMs, clip_metadata.mainTrackFadeOut, clip_metadata.mainTrackFadeIn);
+
+    return insertSilence(split[0], split[1], silenceDurationMs);
+}
+
+byteVec loadAstFile(const std::string& baseTrackName) {
+    const std::string path = "/Audiores/Stream/" + baseTrackName;
+    DVDFileInfo fileInfo{};
+
+    if (!DVDOpen(path.c_str(), &fileInfo)) {
+        throw std::runtime_error("Failed to open AST file: " + path);
+    }
+
+    byteVec result;
+
+    try {
+        if (fileInfo.length <= 0) {
+            throw std::runtime_error("AST file is empty: " + path);
+        }
+
+        const size_t fileSize = static_cast<size_t>(fileInfo.length);
+        const size_t alignedLen = (fileSize + 31) & ~size_t(31);
+        byteVec buffer(alignedLen + 31);
+        const uintptr_t address = reinterpret_cast<uintptr_t>(buffer.data());
+        const uintptr_t alignedAddress = (address + 31) & ~uintptr_t(31);
+        const s32 bytesRead = DVDReadPrio(&fileInfo, reinterpret_cast<void*>(alignedAddress),
+            static_cast<s32>(alignedLen), 0, 2);
+
+        if (bytesRead < 0 || static_cast<size_t>(bytesRead) < fileSize) {
+            throw std::runtime_error("Failed to read AST file: " + path);
+        }
+
+        const auto* data = reinterpret_cast<const std::byte*>(alignedAddress);
+        result.assign(data, data + fileSize);
+    } catch (...) {
+        DVDClose(&fileInfo);
+        throw;
+    }
+
+    DVDClose(&fileInfo);
+
+    return result;
+}
+
+byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& clip_metadata, std::string_view ast_name) {
+    byteVec mainTrack = sourceBytes;
+    byteVec astBytes = loadAstFile(std::string(ast_name));
+
+    // Decode AST bytes
+    Decoder decoder;
+    decoder.open(astBytes);
+    const uint32_t sampleRate = decoder.sample_rate();
+    const uint32_t channels = decoder.channels();
+    const uint64_t startFrame = static_cast<uint64_t>(clip_metadata.clipStartPosMs) * sampleRate / 1000;
+    const uint64_t endFrame = static_cast<uint64_t>(clip_metadata.clipEndPosMs) * sampleRate / 1000;
+
+    if (endFrame <= startFrame || endFrame > decoder.length_frames()) {
+        throw std::runtime_error("Invalid AST clip positions");
+    }
+
+    if (!decoder.seek(startFrame)) {
+        throw std::runtime_error("Failed to seek to AST clip start");
+    }
+
+    const uint64_t framesToRead = endFrame - startFrame;
+    if (framesToRead > std::numeric_limits<size_t>::max() / channels) {
+        throw std::runtime_error("AST clip too large");
+    }
+
+    std::vector<float> samples(static_cast<size_t>(framesToRead) * channels);
+    uint64_t framesRead = 0;
+
+    while (framesRead < framesToRead) {
+        const size_t sampleOffset = static_cast<size_t>(framesRead) * channels;
+        const size_t remainingSamples = samples.size() - sampleOffset;
+        const uint32_t count = decoder.read(std::span<float>{samples}.subspan(sampleOffset));
+        if (count == 0) {
+            throw std::runtime_error("AST decoder ended before clip was fully read");
+        }
+
+        framesRead += count;
+    }
+
+    // Translate to WAV bytes
+    byteVec astClipWav = samplesToWav(samples, sampleRate, channels);
+
+    // Handle fades
+    if (clip_metadata.clipFadeInMs > 0) {
+        astClipWav = applyFadeIn(astClipWav, 0, clip_metadata.clipFadeInMs);
+    }
+
+    if (clip_metadata.clipFadeOutMs > 0) {
+        const uint64_t durationMs = getWavDuration(astClipWav);
+        if (clip_metadata.clipFadeOutMs > durationMs) {
+            throw std::runtime_error("Fade out exceeds clip duration");
+        }
+        const uint32_t fadeOutStartMs = static_cast<uint32_t>(durationMs - clip_metadata.clipFadeOutMs);
+        const uint32_t fadeOutEndMs = static_cast<uint32_t>(durationMs);
+        astClipWav = applyFadeOut(astClipWav, fadeOutStartMs, fadeOutEndMs);
+    }
+
+    if (clip_metadata.mainTrackFadeIn > 0) {
+        mainTrack = applyFadeIn(mainTrack, 0, clip_metadata.mainTrackFadeIn);
+    }
+    
+    if (clip_metadata.mainTrackFadeOut > 0) {
+        const uint64_t durationMs = getWavDuration(mainTrack);
+        if (clip_metadata.mainTrackFadeOut > durationMs) {
+            throw std::runtime_error("Fade out exceeds clip duration");
+        }
+        const uint32_t fadeOutStartMs = static_cast<uint32_t>(durationMs - clip_metadata.mainTrackFadeOut);
+        const uint32_t fadeOutEndMs = static_cast<uint32_t>(durationMs);
+        mainTrack = applyFadeOut(mainTrack, fadeOutStartMs, fadeOutEndMs);
+    }
+
+    return overlay(mainTrack, astClipWav, clip_metadata.clipInsertPosMs);
 }
 
 static void processTrackEditing() {
-    for (const auto& track : fs::directory_iterator(getTrimmedFolder())) {
-        const fs::path filePath = track.path();
-        const std::string fileName = filePath.stem().string();
+    try {
+        const fs::path trimmedFolder = getTrimmedFolder();
+        for (const auto& track : fs::directory_iterator(trimmedFolder)) {
+            if (!track.is_regular_file() || track.path().extension() != ".wav") continue;
 
-        const auto metadata = std::find_if(
-            std::begin(TRACK_METADATA),
-            std::end(TRACK_METADATA),
-            [&](const TrackMetadata& entry) {
-                return entry.name == fileName;
+            fs::path filePath = track.path();
+            const std::string fileName = filePath.stem().string();
+
+            const auto metadata = std::find_if(
+                std::begin(TRACK_METADATA),
+                std::end(TRACK_METADATA),
+                [&](const TrackMetadata& entry) {
+                    return entry.name == fileName;
+                }
+            );
+
+            if (metadata == std::end(TRACK_METADATA)) {
+                continue;
             }
-        );
 
-        if (metadata == std::end(TRACK_METADATA)) {
-            continue;
-        }
+            // Get the raw bytes of the base WAV that the new track will be created from
+            FileBuffer baseWavBuffer = FILE_BUFFER_INIT;
+            AudioHandler::check(svc_file->read_all(mod_ctx, filePath.string().c_str(), &baseWavBuffer), "Reading base WAV track");
+            byteVec workingBytes(static_cast<const std::byte*>(baseWavBuffer.data), 
+                static_cast<const std::byte*>(baseWavBuffer.data) + baseWavBuffer.size);
 
-        // const auto baseTrack = std::find_if(
-        //     baseAudioFiles.begin(),
-        //     baseAudioFiles.end(),
-        //     [&]
-        // )
+            // For each clip operation, edit on a raw byte level. 'workingBytes' should be edited during each
+            // operation, and then the output WAV file should be created only once all operations have finished.
+            for (const auto clip : metadata->clips) {
+                switch (clip.operation) {
+                    case Operation::TRIM:
+                        workingBytes = clipOp_trimTrack(workingBytes, clip);
+                        break;
 
-        for (const auto clip : metadata->clips) {
-            switch (clip.operation) {
+                    case Operation::LOOP_SETUP:
+                        workingBytes = clipOp_loopSetup(workingBytes, clip);
+                        break;
 
+                    case Operation::INSERT_AND_CUT:
+                        workingBytes = clipOp_insertAndCut(workingBytes, clip);
+                        break;
+
+                    case Operation::CUT:
+                        workingBytes = clipOp_cut(workingBytes, clip);
+                        break;
+
+                    case Operation::INSERT_SILENCE:
+                        workingBytes = clipOp_insertSilence(workingBytes, clip);
+                        break;
+
+                    case Operation::INSERT_AST_CLIP:
+                        workingBytes = clipOp_insertAstClip(workingBytes, clip, metadata->baseTrackName);
+                        break;
+                }
             }
+
+            // Handle amplifications
+
+
+            // Handle overall fades
+
+            // Write resultant WAV file
+            const fs::path outputPath = getCarcoDefaultsDir() / (std::string(metadata->name) + ".wav");
+            writeWavFile(outputPath, workingBytes);
         }
+    } catch (const std::exception& e) {
+        throw std::runtime_error("Failed to process track edits");
     }
 }
 

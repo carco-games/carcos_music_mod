@@ -61,6 +61,21 @@ struct TrackFile {
         other.bytes = FILE_BUFFER_INIT;
     }
 
+    TrackFile& operator=(TrackFile&& other) noexcept {
+        if (this == &other) {
+            return *this;
+        }
+
+        bytes = other.bytes;
+        decoder = std::move(other.decoder);
+        name = std::move(other.name);
+        location = std::move(other.location);
+        remembered = other.remembered;
+        firstAudibleMs = other.firstAudibleMs;
+        other.bytes = FILE_BUFFER_INIT;
+        return *this;
+    }
+
     ~TrackFile() {
         decoder.close();
         svc_file->free(mod_ctx, &bytes);
