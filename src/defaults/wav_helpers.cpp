@@ -1,6 +1,6 @@
 #include "wav_helpers.hpp"
 
-static uint16_t readU16LE(const byteVec& bytes, size_t offset) {
+uint16_t readU16LE(const byteVec& bytes, size_t offset) {
     if (offset + 2 > bytes.size()) {
         throw std::runtime_error("Unexpected WAV header end");
     }
@@ -9,7 +9,7 @@ static uint16_t readU16LE(const byteVec& bytes, size_t offset) {
         (static_cast<uint16_t>(std::to_integer<uint8_t>(bytes[offset + 1])) << 8);
 }
 
-static uint32_t readU32LE(const byteVec& bytes, size_t offset) {
+uint32_t readU32LE(const byteVec& bytes, size_t offset) {
     if (offset + 4 > bytes.size()) {
         throw std::runtime_error("Unexpected WAV header end");
     }
@@ -20,7 +20,7 @@ static uint32_t readU32LE(const byteVec& bytes, size_t offset) {
         (static_cast<uint32_t>(std::to_integer<uint8_t>(bytes[offset + 3])) << 24);
 }
 
-static void writeU16LE(byteVec& bytes, size_t offset, uint32_t value) {
+void writeU16LE(byteVec& bytes, size_t offset, uint32_t value) {
     if (offset + 2 > bytes.size()) {
         throw std::runtime_error("Invalid WAV header offset");
     }
@@ -30,7 +30,7 @@ static void writeU16LE(byteVec& bytes, size_t offset, uint32_t value) {
     }
 }
 
-static void writeU32LE(byteVec& bytes, size_t offset, uint32_t value) {
+void writeU32LE(byteVec& bytes, size_t offset, uint32_t value) {
     if (offset + 4 > bytes.size()) {
         throw std::runtime_error("Invalid WAV header offset");
     }
@@ -44,7 +44,7 @@ uint64_t convertMsToFrame(uint32_t pos, uint32_t sample_rate) {
     return static_cast<uint64_t>(pos) * sample_rate / 1000;
 }
 
-static WavLayout parseWav(const byteVec& bytes) {
+WavLayout parseWav(const byteVec& bytes) {
     if (bytes.size() < 12 || std::memcmp(bytes.data(), "RIFF", 4) != 0 ||
         std::memcmp(bytes.data() + 8, "WAVE", 4) != 0) {
         throw std::runtime_error("Not RIFF/WAVE file");
@@ -59,6 +59,19 @@ static WavLayout parseWav(const byteVec& bytes) {
         const uint32_t chunkSize = readU32LE(bytes, offset + 4);
         const size_t chunkData = offset + 8;
         if (chunkSize > bytes.size() - chunkData) {
+            char chunkId[5] = {};
+            std::memcpy(chunkId, bytes.data() + offset, 4);
+
+            printf(
+                "INVALID WAV CHUNK: %s | Offset: %zu | "
+                "Declared size: %u | Available: %zu | File size: %zu\n",
+                chunkId,
+                offset,
+                chunkSize,
+                bytes.size() - chunkData,
+                bytes.size()
+            );
+
             throw std::runtime_error("Invalid WAV chunk size");
         }
 
@@ -137,37 +150,44 @@ void updateWavSize(byteVec& bytes, size_t dataOffset, uint64_t newDataSize, uint
     writeU32LE(bytes, 4, static_cast<uint32_t>(newRiffSize));
 }
 
-static byteVec trimWavBytes(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs) {
+byteVec trimWavBytes(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs) {
     const WavLayout wav = parseWav(sourceBytes);
     checkFormat(wav);
-
-    if (endMs <= startMs) {
-        throw std::runtime_error("Trim end must greater than trim start");
-    }
 
     const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
     const uint64_t startFrame = convertMsToFrame(startMs, wav.sampleRate);
     const uint64_t endFrame = convertMsToFrame(endMs, wav.sampleRate);
 
-    if (startFrame >= endFrame || endFrame > totalFrames) {
-        throw std::runtime_error("Trim range outside WAV duration");
+    const uint64_t outputFrames = endFrame > startFrame ? endFrame - startFrame : 0;
+    const uint64_t availableFrames = startFrame < totalFrames ? std::min(endFrame, totalFrames) - startFrame : 0;
+    const uint64_t silenceFrames = outputFrames - availableFrames;
+    const uint64_t outputDataSize = outputFrames * wav.blockAlign;
+    if (outputDataSize > UINT32_MAX) {
+        throw std::runtime_error("WAV exceeds supported size");
     }
 
-    const uint64_t startOffset64 = startFrame * wav.blockAlign;
-    const uint64_t endOffset64 = endFrame * wav.blockAlign;
-    const size_t startOffset = static_cast<size_t>(startOffset64);
-    const size_t trimmedSize = static_cast<size_t>(endOffset64 - startOffset64);
-
     byteVec result(sourceBytes.begin(), sourceBytes.begin() + wav.dataOffset);
-    result.insert(result.end(), sourceBytes.begin() + wav.dataOffset + startOffset,
-        sourceBytes.begin() + wav.dataOffset + startOffset + trimmedSize);
 
-    updateWavSize(result, wav.dataOffset - 4, trimmedSize, result.size() - 8);
+    if (availableFrames > 0) {
+        const size_t startOffset = static_cast<size_t>(startFrame * wav.blockAlign);
+        const size_t copySize = static_cast<size_t>(availableFrames * wav.blockAlign);
+
+        result.insert(result.end(), sourceBytes.begin() + wav.dataOffset + startOffset,
+            sourceBytes.begin() + wav.dataOffset + startOffset + copySize);
+    }
+
+    result.insert(result.end(), static_cast<size_t>(silenceFrames * wav.blockAlign), std::byte{0});
+
+    updateWavSize(result, wav.dataOffset - 4, outputDataSize, result.size() - 8);
 
     return result;
 }
 
-static byteVec applyByteFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, bool fadeIn) {
+byteVec applyFadeIn(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs) { return applyByteFade(sourceBytes, startMs, endMs, true); }
+
+byteVec applyFadeOut(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs) { return applyByteFade(sourceBytes, startMs, endMs, false); }
+
+byteVec applyByteFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, bool fadeIn) {
     const WavLayout wav = parseWav(sourceBytes);
     checkFormat(wav);
 
@@ -206,12 +226,51 @@ static byteVec applyByteFade(const byteVec& sourceBytes, uint32_t startMs, uint3
     return result;
 }
 
-static byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t insertPosMs) {
+byteVec appendSilence(const byteVec& sourceBytes, uint32_t silenceDurationMs) {
+    WavLayout layout = parseWav(sourceBytes);
+    checkFormat(layout);
+
+    const uint64_t additionalFrames = convertMsToFrame(silenceDurationMs, layout.sampleRate);
+    const uint64_t additionalBytes = additionalFrames * layout.blockAlign;
+
+    byteVec result = sourceBytes;
+    const size_t dataEnd = layout.dataOffset + layout.dataSize;
+
+    result.insert(result.begin() + dataEnd, static_cast<size_t>(additionalBytes), std::byte{0});
+    updateWavSize(result, layout.dataOffset - 4, layout.dataSize + additionalBytes, result.size() - 8);
+
+    return result;
+}
+
+byteVec shiftWav(const byteVec& sourceBytes, uint32_t shiftMs) {
+    if (shiftMs == 0) { return sourceBytes; }
+
+    const WavLayout layout = parseWav(sourceBytes);
+    const uint64_t shiftFrames = convertMsToFrame(shiftMs, layout.sampleRate);
+    const uint64_t additionalBytes = shiftFrames * layout.blockAlign;
+
+    byteVec result = sourceBytes;
+
+    // const size_t dataEnd = layout.dataOffset + layout.dataSize;
+
+    result.insert(result.begin() + layout.dataOffset, static_cast<size_t>(additionalBytes), std::byte{0});
+
+    updateWavSize(result, layout.dataOffset - 4, layout.dataSize + additionalBytes, result.size() - 8);
+
+    return result;
+}
+
+byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t insertPosMs, uint32_t endMainTrackMs) {
     const WavLayout baseTrack = parseWav(baseBytes);
     const WavLayout clip = parseWav(clipBytes);
     checkFormat(baseTrack, clip);
 
-    const uint64_t baseTrackFrames = baseTrack.dataSize / baseTrack.blockAlign;
+    uint64_t baseTrackFrames = baseTrack.dataSize / baseTrack.blockAlign;
+
+    if (endMainTrackMs > 0) {
+        baseTrackFrames = std::min(baseTrackFrames, convertMsToFrame(endMainTrackMs, baseTrack.sampleRate));
+    }
+    
     const uint64_t clipFrames = clip.dataSize / clip.blockAlign;
     const uint64_t insertPosFrame = convertMsToFrame(insertPosMs, baseTrack.sampleRate);
 
@@ -219,52 +278,60 @@ static byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint3
         throw std::runtime_error("Clip position exceeds supported range");
     }
 
-    const uint64_t requiredFrames = insertPosFrame + clipFrames;
-    const uint64_t resultFrames = std::max(baseTrackFrames, requiredFrames);
+    const uint64_t resultFrames = std::max(baseTrackFrames, insertPosFrame + clipFrames);
+    const uint64_t resultDataSize = resultFrames * baseTrack.blockAlign;
 
     byteVec result = baseBytes;
 
-    // i.e. if inserting the clip extends beyond the original base track end
-    if (resultFrames > baseTrackFrames) {
-        const uint64_t additionalFrames = resultFrames - baseTrackFrames;
-        const uint64_t additionalBytes = additionalFrames * baseTrack.blockAlign;
+    const uint64_t originalDataSize = baseTrack.dataSize;
+    const size_t originalDataEnd = baseTrack.dataOffset + originalDataSize;
+    const size_t newDataEnd = baseTrack.dataOffset + resultDataSize;
 
-        if (additionalBytes > SIZE_MAX - result.size()) {
-            throw std::runtime_error("Extended WAV exceeds supported size");
-        }
-
-        const size_t dataEnd = baseTrack.dataOffset + baseTrack.dataSize;
-        result.insert(result.begin() + dataEnd, static_cast<size_t>(additionalBytes), std::byte{0});
-
-        updateWavSize(result, baseTrack.dataOffset - 4,
-            resultFrames * baseTrack.blockAlign, result.size() + additionalBytes - 8);
+    if (resultDataSize < originalDataSize) {
+        result.erase(result.begin() + newDataEnd, result.begin() + originalDataEnd);
+    } else if (resultDataSize > originalDataSize) {
+        result.insert(result.begin() + originalDataEnd, static_cast<size_t>(resultDataSize - originalDataSize), std::byte{0});
     }
+
+    if (resultDataSize != originalDataSize) {
+        updateWavSize(result, baseTrack.dataOffset - 4, resultDataSize, result.size() - 8);
+    }
+
+    // i.e. if inserting the clip extends beyond the original base track end
+    // if (resultFrames > baseTrackFrames) {
+    //     const uint64_t additionalBytes = resultDataSize - baseTrack.dataSize;
+    //     const size_t dataEnd = baseTrack.dataOffset + baseTrack.dataSize;
+    //     result.insert(result.begin() + dataEnd, static_cast<size_t>(additionalBytes), std::byte{0});
+
+    //     updateWavSize(result, baseTrack.dataOffset - 4,
+    //         resultFrames * baseTrack.blockAlign, result.size() - 8);
+    // }
 
     const uint32_t channels = baseTrack.blockAlign / sizeof(float);
 
     for (uint64_t frame = 0; frame < clipFrames; ++frame) {
         for (uint32_t channel = 0; channel < channels; ++channel) {
-            const uint64_t baseTrackOffset = baseTrack.dataOffset +
+            const uint64_t destOffset = baseTrack.dataOffset +
                 (insertPosFrame + frame) * baseTrack.blockAlign + channel * sizeof(float);
-            const uint64_t clipOffset = clip.dataOffset +
+            const uint64_t sourceOffset = clip.dataOffset +
                 frame * clip.blockAlign + channel * sizeof(float);
 
             float baseTrackSample;
             float clipSample;
 
-            std::memcpy(&baseTrackSample, result.data() + baseTrackOffset, sizeof(float));
-            std::memcpy(&clipSample, clipBytes.data() + clipOffset, sizeof(float));
+            std::memcpy(&baseTrackSample, result.data() + destOffset, sizeof(float));
+            std::memcpy(&clipSample, clipBytes.data() + sourceOffset, sizeof(float));
 
             baseTrackSample = std::clamp(baseTrackSample + clipSample, -1.0f, 1.0f);
 
-            std::memcpy(result.data() + baseTrackOffset, &baseTrackSample, sizeof(float));
+            std::memcpy(result.data() + destOffset, &baseTrackSample, sizeof(float));
         }
     }
 
     return result;
 }
 
-static byteVec concatenateWavBytes(const byteVec& firstBytes, const byteVec& secondBytes) {
+byteVec concatenateWavBytes(const byteVec& firstBytes, const byteVec& secondBytes) {
     const WavLayout first = parseWav(firstBytes);
     const WavLayout second = parseWav(secondBytes);
     checkFormat(first, second);
@@ -280,8 +347,7 @@ static byteVec concatenateWavBytes(const byteVec& firstBytes, const byteVec& sec
     return result;
 }
 
-// 
-static byteVec insertIntroSilence(const byteVec& sourceBytes, uint32_t silenceDurationMs) {
+byteVec insertIntroSilence(const byteVec& sourceBytes, uint32_t silenceDurationMs) {
     const WavLayout wav = parseWav(sourceBytes);
     checkFormat(wav);
 
@@ -300,7 +366,7 @@ static byteVec insertIntroSilence(const byteVec& sourceBytes, uint32_t silenceDu
     return result;
 }
 
-static byteVec insertSilence(const byteVec& firstBytes, const byteVec& secondBytes, uint32_t silenceDurationMs) {
+byteVec insertSilence(const byteVec& firstBytes, const byteVec& secondBytes, uint32_t silenceDurationMs) {
     const WavLayout first = parseWav(firstBytes);
     const WavLayout second = parseWav(secondBytes);
 
@@ -326,7 +392,7 @@ static byteVec insertSilence(const byteVec& firstBytes, const byteVec& secondByt
     return result;
 }
 
-static byteVec samplesToWav(const std::vector<float>& samples, uint32_t sampleRate, uint32_t channels) {
+byteVec samplesToWav(const std::vector<float>& samples, uint32_t sampleRate, uint32_t channels) {
     if (sampleRate == 0 || channels == 0) {
         throw std::runtime_error("Invalid WAV format");
     }
@@ -342,7 +408,7 @@ static byteVec samplesToWav(const std::vector<float>& samples, uint32_t sampleRa
     const uint32_t dataSize = static_cast<uint32_t>(samples.size() * sizeof(float));
     const uint32_t blockAlign = channels * sizeof(float);
 
-    if (blockAlign > UINT16_MAX || static_cast<uint64_t>(sampleRate) * blockAlign > UINT31_MAX) {
+    if (blockAlign > UINT16_MAX || static_cast<uint64_t>(sampleRate) * blockAlign > UINT32_MAX) {
         throw std::runtime_error("WAV format values exceed supported size");
     }
 

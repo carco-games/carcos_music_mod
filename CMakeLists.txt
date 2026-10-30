@@ -44,6 +44,7 @@ add_mod(carcos_music_mod
             src/audio/audio_handler.cpp
             src/config/config.cpp
             src/defaults/carco_defaults.cpp
+            src/defaults/wav_helpers.cpp
             src/hooks/hooks.cpp
             src/ui/ui.cpp
             vendor/miniaudio.c

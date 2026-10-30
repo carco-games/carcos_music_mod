@@ -63,8 +63,8 @@ struct ClipMetadata {
     uint32_t clipEndPosMs;
     uint32_t clipFadeInMs = 0;
     uint32_t clipFadeOutMs = 0;
-    uint32_t mainTrackFadeOutToClipMs = 0;
-    uint32_t mainTrackFadeInFromClipMs = 0;
+    uint32_t mainTrackFadeOut = 0;
+    uint32_t mainTrackFadeIn = 0;
     uint32_t clipInsertPosMs = 0;
     bool isAstClip = false;
     uint32_t newMainTrackPosMs = 0;
@@ -91,9 +91,6 @@ struct TrackMetadata {
 };
 
 static const TrackMetadata TRACK_METADATA[] = {
-    /* Structure:
-        // todo
-    */
     { // Blizzeta Intro
         "blizzeta_a", "Blizzeta",
         {
@@ -105,7 +102,7 @@ static const TrackMetadata TRACK_METADATA[] = {
     { // Blizzeta Phase 1
         "blizzeta_b", "Blizzeta",
         {
-            {Operation::TRIM, 57490, 111109},
+            {Operation::TRIM, 58490, 111109},
         }, {{8}}, 20248
     },
     { // Blizzeta Phase 2
@@ -156,8 +153,9 @@ static const TrackMetadata TRACK_METADATA[] = {
         {
             {Operation::TRIM, 136633, 203538},
             {Operation::INSERT_AST_CLIP, 0, 2604, 0, 850, 0, 469, 0, true, 1704},
+            // {Operation::LOOP_SETUP, 39283, 39655, 0, 0, 620, 0, 68143},
             {Operation::LOOP_SETUP, 39283, 39655, 0, 0, 620, 0, 68143},
-            {Operation::TRIM, 0, 68509}
+            // {Operation::TRIM, 0, 68509}
         }, {
             {0, false, 1994, 7974, 5, 3500},
             {0, false, 10029, 39027, 8, 13170},
@@ -198,6 +196,9 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 3485, 0, 102
     },
     { // Demo 35
+        // Current Issues:
+        // - Popping between first ast clip and main track
+        // - Main track does not fade out and end after 
         "demo35", "Ralis",
         {
             {Operation::TRIM, 127098, 242732},
@@ -264,7 +265,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         {
             {Operation::TRIM, 263, 197010},
             {Operation::TRIM, 0, 106548},
-            {Operation::LOOP_SETUP, 3504, 4130, 627, 0, 920, 0, 105921},
+            {Operation::LOOP_SETUP, 3504, 4130, 626, 0, 920, 0, 105921},
         }, {{4, true}}, 4130
     },
     { // Ganondorf Duel
@@ -287,7 +288,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         {
             {Operation::TRIM, 48913, 167988},
             {Operation::TRIM, 0, 117445},
-            {Operation::LOOP_SETUP, 3290, 3752, 463, 0, 834, 0, 116983}
+            {Operation::LOOP_SETUP, 3290, 3752, 462, 0, 834, 0, 116983}
         }, {{3, true}}, 3752
     },
     { // Hyrule Field

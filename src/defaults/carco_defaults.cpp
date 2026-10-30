@@ -155,11 +155,8 @@ static ModResult createTrimmedBaseFiles() {
         mods::log::debug("[Trimmed WAV] Output folder: {}", trimmedFolder.string());
         fs::create_directories(trimmedFolder);
         mods::log::debug("[Trimmed WAV] Output folder created/verified");
-        size_t tracksProcessed = 0;
-        size_t tracksSkipped = 0;
 
         for (auto& track : baseAudioFiles) {
-            mods::log::debug("[Trimmed WAV] Processing track: '{}'", track.name);
             const auto metadata = std::find_if(
                 std::begin(BASE_TRACK_METADATA),
                 std::end(BASE_TRACK_METADATA),
@@ -169,34 +166,20 @@ static ModResult createTrimmedBaseFiles() {
             );
 
             if (metadata == std::end(BASE_TRACK_METADATA)) {
-                mods::log::debug("[Trimmed WAV] No metadata found for '{}'; skipping", track.name);
-                ++tracksSkipped;
                 continue;
             }
 
-            mods::log::debug(
-                "[Trimmed WAV] Found metadata for '{}'; target duration: {} ms",
-                track.name,
-                metadata->targetDurationMs
-            );
+            // Skip files that have already been created
+            const fs::path checkPath = trimmedFolder / (track.name + ".wav");
+            if (fs::exists(checkPath)) {
+                mods::log::debug("Skipping file: {}", checkPath.string());
+                continue;
+            }
 
-            mods::log::debug("[Trimmed WAV] Generating WAV bytes for '{}'",
-                             track.name);
-
+            const fs::path outputPath = trimmedFolder / track.name;
             auto wavBytes = createTrimmedWav(track, metadata->targetDurationMs);
-            mods::log::debug(
-                "[Trimmed WAV] Generated {} bytes for '{}'",
-                wavBytes.size(),
-                track.name
-            );
-            const fs::path outputPath = trimmedFolder / (track.name);
-            mods::log::debug("[Trimmed WAV] Writing to: {}",
-                             outputPath.string());
             writeWavFile(outputPath, wavBytes);
-            mods::log::debug("[Trimmed WAV] Write completed for: {}",
-                             outputPath.string());
 
-            // Verify the file exists and report its size.
             if (fs::exists(outputPath)) {
                 mods::log::debug(
                     "[Trimmed WAV] Verified file exists: {} ({} bytes)",
@@ -209,17 +192,13 @@ static ModResult createTrimmedBaseFiles() {
                     outputPath.string()
                 );
             }
-
-            ++tracksProcessed;
         }
-
-        // const fs::path playPath = trimmedFolder / ("Fyrus.wav");
-        // g_handler->loadPrimaryTrack(playPath.string(), 0, 0);
-        // g_handler->initializePlayback();
     } catch (const std::exception& e) {
         svc_host->fail(mod_ctx, MOD_ERROR, e.what());
         return MOD_ERROR;
     }
+
+    mods::log::debug("Created all base tracks");
 }
 
 uint64_t getWavDuration(const byteVec& sourceBytes) {
@@ -258,19 +237,31 @@ byteVec clipOp_loopSetup(const byteVec& sourceBytes, const ClipMetadata& clip_me
     // Extract loop clip to overlay onto main track
     byteVec loopClip = clipOp_trimTrack(mainTrack, clip_metadata);
     
-    // Apply any fades to main track
-    if (clip_metadata.mainTrackFadeIn > 0) {
-        mainTrack = applyFadeIn(mainTrack, 0, clip_metadata.mainTrackFadeIn);
-    }
-    
     if (clip_metadata.mainTrackFadeOut > 0) {
         const uint64_t durationMs = getWavDuration(mainTrack);
         if (clip_metadata.mainTrackFadeOut > durationMs) {
             throw std::runtime_error("Fade out exceeds clip duration");
         }
         const uint32_t fadeOutStartMs = static_cast<uint32_t>(durationMs - clip_metadata.mainTrackFadeOut);
+
+        const uint64_t mainDurationMs = getWavDuration(mainTrack);
+        const uint64_t clipDurationMs = getWavDuration(loopClip);
+        printf("=== LOOP SETUP DEBUG ===\n");
+        printf("Main duration: %llu ms\n", mainDurationMs);
+        printf("Loop duration: %llu ms\n", clipDurationMs);
+        printf("Fade out start: %llu ms\n", fadeOutStartMs);
+        printf("Loop insert position: %u ms\n", clip_metadata.clipInsertPosMs);
+        printf("Loop end: %llu ms\n",
+            static_cast<uint64_t>(clip_metadata.clipInsertPosMs) + clipDurationMs);
+        printf("Overlap with main track: %lld ms\n",
+            static_cast<int64_t>(mainDurationMs) -
+            static_cast<int64_t>(clip_metadata.clipInsertPosMs));
+        printf("========================\n");
         const uint32_t fadeOutEndMs = static_cast<uint32_t>(durationMs);
         mainTrack = applyFadeOut(mainTrack, fadeOutStartMs, fadeOutEndMs);
+    }
+    if (clip_metadata.clipFadeInMs > 0) {
+        loopClip = applyFadeIn(loopClip, 0, clip_metadata.clipFadeInMs);
     }
 
     return overlay(mainTrack, loopClip, clip_metadata.clipInsertPosMs);
@@ -351,7 +342,7 @@ byteVec clipOp_insertSilence(const byteVec& sourceBytes, const ClipMetadata& cli
 }
 
 byteVec loadAstFile(const std::string& baseTrackName) {
-    const std::string path = "/Audiores/Stream/" + baseTrackName;
+    const std::string path = "/Audiores/Stream/" + baseTrackName + ".ast";
     DVDFileInfo fileInfo{};
 
     if (!DVDOpen(path.c_str(), &fileInfo)) {
@@ -386,12 +377,56 @@ byteVec loadAstFile(const std::string& baseTrackName) {
 
     DVDClose(&fileInfo);
 
+    mods::log::debug("Successfully read AST file");
     return result;
+}
+
+static std::vector<float> resampleAudio(const std::vector<float>& input, uint32_t inputSampleRate, uint32_t inputChannels,
+                                        uint32_t outputSampleRate, uint32_t outputChannels) {
+    const uint64_t inputFrames = input.size() / inputChannels;
+    const long double outputFramesExact = static_cast<long double>(inputFrames) * outputSampleRate / inputSampleRate;
+    const uint64_t outputFrames = static_cast<uint64_t>(std::llround(outputFramesExact));
+
+    ma_data_converter_config config = ma_data_converter_config_init(ma_format_f32, ma_format_f32, inputChannels, outputChannels,
+        inputSampleRate, outputSampleRate);
+    config.resampling.linear.lpfOrder = MA_MAX_FILTER_ORDER;
+
+    ma_data_converter converter{};
+
+    if (ma_data_converter_init(&config, nullptr, &converter) != MA_SUCCESS) {
+        throw std::runtime_error("Failed to initialize miniaudio audio converter");
+    }
+
+    struct ConverterCleanup {
+        ma_data_converter* converter;
+        ~ConverterCleanup() { ma_data_converter_uninit(converter, nullptr); }
+    } cleanup{ &converter };
+
+    const uint64_t outputLatency = ma_data_converter_get_output_latency(&converter);
+    const uint64_t outputCapacityFrames = outputFrames + outputLatency;
+    std::vector<float> output(static_cast<size_t>(outputCapacityFrames) * outputChannels);
+    
+    ma_uint64 framesIn = inputFrames;
+    ma_uint64 framesOut = outputCapacityFrames;
+    const ma_result result = ma_data_converter_process_pcm_frames(&converter, input.data(), &framesIn, output.data(), &framesOut);
+    output.resize(static_cast<size_t>(framesOut) * outputChannels);
+    const size_t expectedSamples = static_cast<size_t>(outputFrames) * outputChannels;
+
+    if (output.size() > expectedSamples) {
+        output.resize(expectedSamples);
+    }
+
+    return output;
 }
 
 byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& clip_metadata, std::string_view ast_name) {
     byteVec mainTrack = sourceBytes;
     byteVec astBytes = loadAstFile(std::string(ast_name));
+
+    // Get main track format
+    const WavLayout mainLayout = parseWav(mainTrack);
+    const uint32_t targetSampleRate = mainLayout.sampleRate;
+    const uint32_t targetChannels = mainLayout.channels;
 
     // Decode AST bytes
     Decoder decoder;
@@ -428,8 +463,11 @@ byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& cli
         framesRead += count;
     }
 
+    // Resample AST audio
+    samples = resampleAudio(samples, sampleRate, channels, mainLayout.sampleRate, mainLayout.channels);
+
     // Translate to WAV bytes
-    byteVec astClipWav = samplesToWav(samples, sampleRate, channels);
+    byteVec astClipWav = samplesToWav(samples, targetSampleRate, targetChannels);
 
     // Handle fades
     if (clip_metadata.clipFadeInMs > 0) {
@@ -452,70 +490,69 @@ byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& cli
     
     if (clip_metadata.mainTrackFadeOut > 0) {
         const uint64_t durationMs = getWavDuration(mainTrack);
+        const uint64_t fadeOutEndMs = clip_metadata.newMainTrackEndPosMs > 0 ? clip_metadata.newMainTrackEndPosMs : durationMs;
         if (clip_metadata.mainTrackFadeOut > durationMs) {
             throw std::runtime_error("Fade out exceeds clip duration");
         }
-        const uint32_t fadeOutStartMs = static_cast<uint32_t>(durationMs - clip_metadata.mainTrackFadeOut);
-        const uint32_t fadeOutEndMs = static_cast<uint32_t>(durationMs);
-        mainTrack = applyFadeOut(mainTrack, fadeOutStartMs, fadeOutEndMs);
+        const uint32_t fadeOutStartMs = static_cast<uint32_t>(fadeOutEndMs - clip_metadata.mainTrackFadeOut);
+        mainTrack = applyFadeOut(mainTrack, fadeOutStartMs, static_cast<uint32_t>(fadeOutEndMs));
     }
 
-    return overlay(mainTrack, astClipWav, clip_metadata.clipInsertPosMs);
+    mainTrack = shiftWav(mainTrack, clip_metadata.newMainTrackPosMs);
+
+    return overlay(mainTrack, astClipWav, clip_metadata.clipInsertPosMs, clip_metadata.newMainTrackEndPosMs);
 }
 
 static void processTrackEditing() {
+    mods::log::debug("Processing track edits");
     try {
         const fs::path trimmedFolder = getTrimmedFolder();
-        for (const auto& track : fs::directory_iterator(trimmedFolder)) {
-            if (!track.is_regular_file() || track.path().extension() != ".wav") continue;
-
-            fs::path filePath = track.path();
+        for (const TrackMetadata metadata : TRACK_METADATA) {
+            fs::path filePath = trimmedFolder / (std::string(metadata.baseTrackName) + ".wav");
             const std::string fileName = filePath.stem().string();
-
-            const auto metadata = std::find_if(
-                std::begin(TRACK_METADATA),
-                std::end(TRACK_METADATA),
-                [&](const TrackMetadata& entry) {
-                    return entry.name == fileName;
-                }
-            );
-
-            if (metadata == std::end(TRACK_METADATA)) {
-                continue;
-            }
 
             // Get the raw bytes of the base WAV that the new track will be created from
             FileBuffer baseWavBuffer = FILE_BUFFER_INIT;
+            mods::log::debug("Base track name: {}", metadata.baseTrackName);
+            mods::log::debug("File path: {}", filePath.string());
+            mods::log::debug("File exists: {}", fs::exists(filePath));
+            mods::log::debug("Trimmed folder: {}", trimmedFolder.string());
             AudioHandler::check(svc_file->read_all(mod_ctx, filePath.string().c_str(), &baseWavBuffer), "Reading base WAV track");
             byteVec workingBytes(static_cast<const std::byte*>(baseWavBuffer.data), 
                 static_cast<const std::byte*>(baseWavBuffer.data) + baseWavBuffer.size);
 
             // For each clip operation, edit on a raw byte level. 'workingBytes' should be edited during each
             // operation, and then the output WAV file should be created only once all operations have finished.
-            for (const auto clip : metadata->clips) {
+            for (const auto clip : metadata.clips) {
                 switch (clip.operation) {
                     case Operation::TRIM:
+                        mods::log::debug("Trimming track");
                         workingBytes = clipOp_trimTrack(workingBytes, clip);
                         break;
 
                     case Operation::LOOP_SETUP:
+                        mods::log::debug("Looping track");
                         workingBytes = clipOp_loopSetup(workingBytes, clip);
                         break;
 
                     case Operation::INSERT_AND_CUT:
+                        mods::log::debug("Inserting and cutting in track");
                         workingBytes = clipOp_insertAndCut(workingBytes, clip);
                         break;
 
                     case Operation::CUT:
+                        mods::log::debug("Cutting track");
                         workingBytes = clipOp_cut(workingBytes, clip);
                         break;
 
                     case Operation::INSERT_SILENCE:
+                        mods::log::debug("Inserting silence into track");
                         workingBytes = clipOp_insertSilence(workingBytes, clip);
                         break;
 
                     case Operation::INSERT_AST_CLIP:
-                        workingBytes = clipOp_insertAstClip(workingBytes, clip, metadata->baseTrackName);
+                        mods::log::debug("Inserting AST clip into track");
+                        workingBytes = clipOp_insertAstClip(workingBytes, clip, metadata.name);
                         break;
                 }
             }
@@ -526,11 +563,12 @@ static void processTrackEditing() {
             // Handle overall fades
 
             // Write resultant WAV file
-            const fs::path outputPath = getCarcoDefaultsDir() / (std::string(metadata->name) + ".wav");
+            const fs::path outputPath = getCarcoDefaultsDir() / (std::string(metadata.name) + ".wav");
             writeWavFile(outputPath, workingBytes);
         }
     } catch (const std::exception& e) {
-        throw std::runtime_error("Failed to process track edits");
+        mods::log::debug("Failed to process track edits: {}", e.what());
+        throw;
     }
 }
 
@@ -569,9 +607,9 @@ ModResult createCarcoDefaults(Folder& defaults_folder) {
 
     // Create trimmed base WAV files
     result = createTrimmedBaseFiles();
-    if (result != MOD_OK) {
-        return MOD_ERROR;
-    }
+    // if (result != MOD_OK) {
+    //     return MOD_ERROR;
+    // }
 
     // Gather needed base AST files and extract clips
     // For loop to iterate over (ideally) required ast filepaths
