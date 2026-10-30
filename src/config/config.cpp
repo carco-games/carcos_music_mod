@@ -65,7 +65,7 @@ ModResult registerMusicTrackCvars(std::string baseName, std::string displayName,
     }
 }
 
-ConfigVarHandle g_carcoDefaultsFolderPath;
+ConfigVarHandle g_baseTracksFolderPath;
 
 ModResult ConfigHandler::initialize(ModError* error) {
     g_config = this;
@@ -76,9 +76,9 @@ ModResult ConfigHandler::initialize(ModError* error) {
     DUNGEONS(REGISTER_MUSIC_TRACK_CVARS);
     BOSSES(REGISTER_MUSIC_TRACK_CVARS);
 
-    result = ConfigHandler::register_cvar<std::string>("carcoDefaultsFolderPath", "", g_carcoDefaultsFolderPath, error);
+    result = ConfigHandler::register_cvar<std::string>("baseTracksFolderPath", "", g_baseTracksFolderPath, error);
     if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to register carcoDefaultsFolderPath");
+        return mods::set_error(error, result, "Failed to register baseTracksFolderPath");
     }
 
     mapCvarsToHandler();
@@ -130,5 +130,5 @@ void ConfigHandler::mapCvarsToHandler() {
         bossMusic.getTracks()[i]->trackID = i;
         bossMusic.getTracks()[i]->trackType = 2;
     }
-    carcoDefaultsFolderPath = g_carcoDefaultsFolderPath;
+    baseTracksFolderPath = g_baseTracksFolderPath;
 }

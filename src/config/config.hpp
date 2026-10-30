@@ -316,9 +316,11 @@ public:
     DungeonMusic dungeonMusic;
     BossMusic bossMusic;
 
-    ConfigVarHandle getCarcoDefaultsFolderPathCvar() { return carcoDefaultsFolderPath; }
-    std::string getCarcoDefaultsFolderPath() { return getOption<std::string>(carcoDefaultsFolderPath, ""); }
-    ConfigVarHandle carcoDefaultsFolderPath;
+    // Carco Defaults Cvars
+    ConfigVarHandle getBaseTracksFolderPathCvar() { return baseTracksFolderPath; }
+    std::string getBaseTracksFolderPath() { return getOption<std::string>(baseTracksFolderPath, ""); }
+    void setBaseTracksFolderPath(std::string filePath) { setOption<std::string>(baseTracksFolderPath, filePath); }
+    ConfigVarHandle baseTracksFolderPath;
 
     TRACK_CVARS(DEFINE_AREA_GETTERS)
     TRACK_CVARS(DEFINE_DUNGEON_GETTERS)

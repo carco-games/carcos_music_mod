@@ -183,11 +183,11 @@ byteVec trimWavBytes(const byteVec& sourceBytes, uint32_t startMs, uint32_t endM
     return result;
 }
 
-byteVec applyFadeIn(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs) { return applyByteFade(sourceBytes, startMs, endMs, true); }
+byteVec applyFadeIn(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs) { return applyFade(sourceBytes, startMs, endMs, true); }
 
-byteVec applyFadeOut(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs) { return applyByteFade(sourceBytes, startMs, endMs, false); }
+byteVec applyFadeOut(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs) { return applyFade(sourceBytes, startMs, endMs, false); }
 
-byteVec applyByteFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, bool fadeIn) {
+byteVec applyFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, bool fadeIn) {
     const WavLayout wav = parseWav(sourceBytes);
     checkFormat(wav);
 
@@ -226,51 +226,12 @@ byteVec applyByteFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t end
     return result;
 }
 
-byteVec appendSilence(const byteVec& sourceBytes, uint32_t silenceDurationMs) {
-    WavLayout layout = parseWav(sourceBytes);
-    checkFormat(layout);
-
-    const uint64_t additionalFrames = convertMsToFrame(silenceDurationMs, layout.sampleRate);
-    const uint64_t additionalBytes = additionalFrames * layout.blockAlign;
-
-    byteVec result = sourceBytes;
-    const size_t dataEnd = layout.dataOffset + layout.dataSize;
-
-    result.insert(result.begin() + dataEnd, static_cast<size_t>(additionalBytes), std::byte{0});
-    updateWavSize(result, layout.dataOffset - 4, layout.dataSize + additionalBytes, result.size() - 8);
-
-    return result;
-}
-
-byteVec shiftWav(const byteVec& sourceBytes, uint32_t shiftMs) {
-    if (shiftMs == 0) { return sourceBytes; }
-
-    const WavLayout layout = parseWav(sourceBytes);
-    const uint64_t shiftFrames = convertMsToFrame(shiftMs, layout.sampleRate);
-    const uint64_t additionalBytes = shiftFrames * layout.blockAlign;
-
-    byteVec result = sourceBytes;
-
-    // const size_t dataEnd = layout.dataOffset + layout.dataSize;
-
-    result.insert(result.begin() + layout.dataOffset, static_cast<size_t>(additionalBytes), std::byte{0});
-
-    updateWavSize(result, layout.dataOffset - 4, layout.dataSize + additionalBytes, result.size() - 8);
-
-    return result;
-}
-
-byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t insertPosMs, uint32_t endMainTrackMs) {
+byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t insertPosMs) {
     const WavLayout baseTrack = parseWav(baseBytes);
     const WavLayout clip = parseWav(clipBytes);
     checkFormat(baseTrack, clip);
 
-    uint64_t baseTrackFrames = baseTrack.dataSize / baseTrack.blockAlign;
-
-    if (endMainTrackMs > 0) {
-        baseTrackFrames = std::min(baseTrackFrames, convertMsToFrame(endMainTrackMs, baseTrack.sampleRate));
-    }
-    
+    const uint64_t baseTrackFrames = baseTrack.dataSize / baseTrack.blockAlign;
     const uint64_t clipFrames = clip.dataSize / clip.blockAlign;
     const uint64_t insertPosFrame = convertMsToFrame(insertPosMs, baseTrack.sampleRate);
 

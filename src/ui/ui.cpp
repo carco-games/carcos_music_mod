@@ -11,6 +11,9 @@ UiHandler* g_ui;
 UiWindowHandle g_mainMusicMenu;
 UiWindowHandle g_musicPlayer;
 UiWindowHandle g_carcoDefaults;
+Folder g_baseTracksFolder;
+bool g_carcoDefaultCreationReady = false;
+bool g_canSetCarcoDefaults = false;
 constexpr size_t queueLimit{256};
 
 ModResult add_control(UiElementHandle pane, const UiControlDesc& desc) {
@@ -255,8 +258,6 @@ void listed(ModContext*, const FileEntry* entry, void* data) {
     folder.entries.push_back({0, entry->location, entry->name});
 }
 
-Folder g_carcoDefaultsFolder;
-
 struct FolderEntries {
     std::vector<Entry> entries;
     bool limited{};
@@ -269,93 +270,71 @@ void picked_folder(ModContext*, ModResult result, const char* const* locations, 
     std::sort(folder.entries.begin(), folder.entries.end(),
         [](const Entry& a, const Entry& b) { return a.name < b.name; });
     folder.folderPath = std::string(locations[0]);
-    g_carcoDefaultsFolder = folder;
+    g_baseTracksFolder = folder;
     last_file_location = folder.folderPath;
-    if (checkCarcoDefaultsFolder(g_carcoDefaultsFolder)) {
-        // Send success toast
-        createCarcoDefaults(g_carcoDefaultsFolder);
-    } else {
+    g_ui->getConfigHandler()->setBaseTracksFolderPath(folder.folderPath);
+    g_carcoDefaultCreationReady = checkBaseTracksFolder(g_baseTracksFolder);
+
+    if (!g_carcoDefaultCreationReady) {
         mods::log::debug("Missing Defaults");
         // Send toast warning that not all needed audio tracks for Carco defaults are present
     }
+
     g_picking = false;
 }
 
 void choose_folder(ModContext*, void*) {
     FilePickOptions options = FILE_PICK_OPTIONS_INIT;
-    // mods::file::pick_folder
-    // options.filters = 
-    // options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
+    options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
     auto* data = reinterpret_cast<void*>(static_cast<uintptr_t>(2));
     svc_file->pick_folder(mod_ctx, &options, picked_folder, data);
     g_picking = true;
 }
 
-ModResult addCarcoDefaultsFolder(UiElementHandle pane) {
-    UiControlDesc control = UI_CONTROL_DESC_INIT;
-    control.kind = UI_CONTROL_BUTTON;
-    control.label = "Carco Defaults Folder";
-    control.help_rml = "Path to folder containing required audio files for Carco Defaults";
-    // control.binding = UI_BINDING_CONFIG_VAR;
-    // control.config_var = g_ui->getConfigHandler()->getCarcoDefaultsFolderPathCvar();
-    control.on_pressed = choose_folder;
-    control.is_disabled = disabled;
-    return add_control(pane, control);
+void callCreateCarcoDefaults(ModContext*, void* data) {
+    g_canSetCarcoDefaults = createCarcoDefaults(g_baseTracksFolder);
 }
 
-void load_ast_file(const char* filepath) {
-    mods::log::debug("Loading AST file");
-    AudioHandler::check(svc_file->check(mod_ctx, filepath), "Accessing AST File");
-    g_ui->getAudioHandler()->testAstDecoding(std::string(filepath));
+bool checkCarcoDefaultCreationReady(ModContext*, void* data) {
+    return g_carcoDefaultCreationReady;
 }
 
-void picked_ast_file(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
-    mods::log::debug("Picked AST file");
-    g_picking = false;
+void setCarcoDefaultsMode(ModContext*, void* data) {
 
-    if (result == MOD_UNAVAILABLE) {
-        return;
-    }
-
-    try {
-        if (result != MOD_OK || !count || !locations || !locations[0]) {
-            throw std::runtime_error{error && *error ? error: "Could not select AST file."};
-        }
-
-        load_ast_file(locations[0]);
-    } catch (const std::exception& exception) {
-        mods::log::debug("Error picking AST file");
-    }
 }
 
-void test_ast_decoder(ModContext*, void* data) {
-    FilePickOptions options = FILE_PICK_OPTIONS_INIT;
-    options.default_location = last_file_location.empty() ? nullptr : last_file_location.c_str();
-    
-    svc_file->pick_file(mod_ctx, &options, picked_ast_file, data);
-    g_picking = true;
+bool checkCarcoDefaultsMode(ModContext*, void* data) {
+    return checkCarcoDefaultsExist();
 }
 
 ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+    // Check if Carco Defaults folder has necessary base tracks
+    Folder folder{};
+    folder.folderPath = g_ui->getConfigHandler()->getBaseTracksFolderPath();
+    g_carcoDefaultCreationReady = checkBaseTracksFolder(folder);
+
     UiControlDesc control = UI_CONTROL_DESC_INIT;
     control.kind = UI_CONTROL_BUTTON;
-    control.label = "Carco Defaults Folder";
+    control.label = "Set Base Tracks Folder";
     control.help_rml = "Path to folder containing required audio files for Carco Defaults";
-    // control.binding = UI_BINDING_CONFIG_VAR;
-    // control.config_var = g_ui->getConfigHandler()->getCarcoDefaultsFolderPathCvar();
     control.on_pressed = choose_folder;
-    // control.is_disabled = disabled;
     ModResult result = add_control(left, control);
 
     control = UI_CONTROL_DESC_INIT;
     control.kind = UI_CONTROL_BUTTON;
-    control.label = "Test AST Decoder";
-    control.help_rml = "Choose a single AST file";
-    control.on_pressed = test_ast_decoder;
-    control.is_disabled = disabled;
+    control.label = "Create Carco Defaults";
+    control.help_rml = "Create WAV files for use in Carco Defaults mode (Should only need to be done once)";
+    control.on_pressed = callCreateCarcoDefaults;
+    control.is_disabled = checkCarcoDefaultCreationReady;
+    result = add_control(left, control);
+
+    control = UI_CONTROL_DESC_INIT;
+    control.kind = UI_CONTROL_BUTTON;
+    control.label = "Enable Carco Defaults Mode";
+    control.help_rml = "Turn on Carco Defaults Mode";
+    control.on_pressed = setCarcoDefaultsMode;
+    control.is_disabled = checkCarcoDefaultsMode;
     return add_control(left, control);
-    
-    // return MOD_OK;
 }
 
 void on_main_menu_close(ModContext*, UiWindowHandle, void*) {

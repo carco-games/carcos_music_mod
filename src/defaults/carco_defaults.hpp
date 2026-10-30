@@ -13,9 +13,13 @@ struct Folder {
     bool limited{};
 };
 
-bool checkCarcoDefaultsFolder(Folder& defaults_folder);
+bool checkBaseTracksFolder(Folder& defaults_folder);
 
-ModResult createCarcoDefaults(Folder& defaults_folder);
+bool checkCarcoDefaultsFolder();
+
+bool checkCarcoDefaultsExist();
+
+bool createCarcoDefaults(Folder& defaults_folder);
 
 uint32_t findFirstAudibleMs(Decoder& decoder);
 
