@@ -106,3 +106,5 @@ byteVec insertSilence(const byteVec& firstBytes, const byteVec& secondBytes, uin
  * @return Samples in WAV format
  */
 byteVec samplesToWav(const std::vector<float>& samples, uint32_t sampleRate, uint32_t channels);
+
+byteVec amplifyWav(const byteVec& sourceBytes, int64_t ampAmnt, uint32_t ampStartPosMs, uint32_t ampEndPosMs, bool isRise, bool ampAll);

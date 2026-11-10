@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../context.hpp"
 #include <cstdint>
 #include <string_view>
 
@@ -83,6 +84,8 @@ struct Amplifications {
 };
 
 struct TrackMetadata {
+    int64_t trackType;
+    int64_t trackID;
     std::string_view name;
     std::string_view baseTrackName;
     std::vector<ClipMetadata> clips;
@@ -94,7 +97,7 @@ struct TrackMetadata {
 
 static const TrackMetadata TRACK_METADATA[] = {
     { // Blizzeta Intro
-        "blizzeta_a", "Blizzeta",
+        TRACK_Boss, BOSS_BLIZZETA_INTRO, "blizzeta_a", "Blizzeta",
         {
             {Operation::TRIM, 0, 57547, 0, 1794},
             {Operation::INSERT_SILENCE, 0, 16435},
@@ -102,26 +105,26 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{8}}
     },
     { // Blizzeta Phase 1
-        "blizzeta_b", "Blizzeta",
+        TRACK_Boss, BOSS_BLIZZETA_PHASE_1, "blizzeta_b", "Blizzeta",
         {
             {Operation::TRIM, 58490, 111109},
         }, {{8}}, 20248
     },
     { // Blizzeta Phase 2
-        "blizzeta_c", "Blizzeta",
+        TRACK_Boss, BOSS_BLIZZETA_PHASE_2, "blizzeta_c", "Blizzeta",
         {
             {Operation::TRIM, 125440, 265172}
         }, {{8}}, 10357
     },
     { // Hyrule Castle (Dungeon)
-        "d_lv09_01", "Hyrule_Castle",
+        TRACK_Dungeon, DUNG_HYRULE_CASTLE, "d_lv09_01", "Hyrule_Castle",
         {
             {Operation::TRIM, 92611, 161083},
             {Operation::LOOP_SETUP, 0, 1590, 0, 0, 0, 3608, 66882},
         }
     },
     { // Demo 4-B
-        "demo04_B", "Into_The_Twilight",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "demo04_B", "Into_The_Twilight",
         {
             {Operation::TRIM, 129649, 164037},
             {Operation::INSERT_AST_CLIP, 0, 24776, NO_FADES, 0, 24776},
@@ -130,7 +133,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 0, 2381
     },
     { // Demo 6-1A
-        "demo06_01_A", "Midna",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "demo06_01_A", "Midna",
         {
             {Operation::TRIM, 36822, 289702},
             {Operation::INSERT_AST_CLIP, 0, 20809, 0, 0, 50, 0, 0, 20809},
@@ -138,7 +141,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{10, false, 20811, 52622}}, 20553, 3500
     },
     { // Demo 11-1
-        "demo11_01", "Faron_Light_Spirit",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "demo11_01", "Faron_Light_Spirit",
         {
             {Operation::CUT, 22000, 47804, 0, 0, 283, 2341},
             // {Operation::INSERT_SILENCE, 25804, 28330},
@@ -151,7 +154,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, 32053
     },
     { // Demo 11-02
-        "demo11_02", "Faron_Light_Spirit",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "demo11_02", "Faron_Light_Spirit",
         {
             {Operation::TRIM, 136633, 203538},
             {Operation::INSERT_AST_CLIP, 0, 2604, 0, 850, 469, 0, 0, 1704},
@@ -164,7 +167,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, 39656
     },
     { // Demo 18_02
-        "demo18_02", "History_Of_Light_And_Shadow",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "demo18_02", "History_Of_Light_And_Shadow",
         {
             {Operation::INSERT_AND_CUT, 63116, 196152, 148, 0, 0, 1877, 61525, 0, 63116},
             {Operation::INSERT_AND_CUT, 70177, 194561, 133, 0, 0, 1107, 69199, 0, 70177},
@@ -182,7 +185,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, 0, 1760
     },
     { // Demo 27-4628
-        "demo27-4628", "Puppet_Zelda",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "demo27-4628", "Puppet_Zelda",
         {
             {Operation::TRIM, 43269, 72183},
             {Operation::INSERT_AND_CUT, 5949, 28914, 138, 0, 0, 619, 5192, 0, 5949},
@@ -191,7 +194,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 0, 0, 300
     },
     { // Demo 27-5750 Loop
-        "demo27-5750loop", "Puppet_Zelda",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "demo27-5750loop", "Puppet_Zelda",
         {
             {Operation::TRIM, 71731, 83200},
             {Operation::LOOP_SETUP, 3287, 3485, 0, 0, 0, 320, 11268},
@@ -201,7 +204,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         // Current Issues:
         // - Popping between first ast clip and main track
         // - Main track does not fade out and end after 
-        "demo35", "Ralis",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "demo35", "Ralis",
         {
             {Operation::TRIM, 127098, 242732},
             {Operation::INSERT_AST_CLIP, 0, 126809, 0, 5687, 1663, 0, 0, 121123},
@@ -211,7 +214,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 85372
     },
     { // Diababa Phase 2
-        "diababa_phase_2", "Diababa",
+        TRACK_Boss, BOSS_DIABABA_PHASE_2, "diababa_phase_2", "Diababa",
         {
             {Operation::TRIM, 56813, 161687},
             {Operation::LOOP_SETUP, 0, 169, 169, 0, 0, 169, 76140},
@@ -219,7 +222,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{3, true}}, 169, 0, 169
     },
     { // Ganon Demo 1
-        "e_ganon_d01", "Ganon",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "e_ganon_d01", "Ganon",
         {
             {Operation::TRIM, 26859, 130609, 462},
             {Operation::TRIM, 0, 18848},
@@ -227,27 +230,27 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{1, true}}, 0, 1391
     },
     { // Faron Woods
-        "faron_woods", "Faron_Woods",
+        TRACK_GeneralArea, GA_FARON_WOODS, "faron_woods", "Faron_Woods",
         {
             {Operation::LOOP_SETUP, 22679, 24795, 2116, 0, 0, 0, 165311}
         }, {}, 24795
     },
     { // Fyrus Intro
-        "fyrus_intro", "Fyrus",
+        TRACK_Boss, BOSS_FYRUS_INTRO, "fyrus_intro", "Fyrus",
         {
             {Operation::TRIM, 1325, 33939},
             {Operation::INSERT_SILENCE, 0, 6500},
         }, {}, 0, 167
     },
     { // Fyrus Main
-        "fyrus_main", "Fyrus",
+        TRACK_Boss, BOSS_FYRUS_PHASE_1, "fyrus_main", "Fyrus",
         {
             {Operation::TRIM, 33749, 149289},
             {Operation::LOOP_SETUP, 0, 1378, 1378, 0, 0, 736, 114162},
         }, {}, 1378, 0, 808
     },
     { // Ganon Bgm
-        "ganon_bgm", "Ganon",
+        TRACK_Boss, BOSS_GANON_PHASE_1, "ganon_bgm", "Ganon",
         {
             {Operation::TRIM, 45850, 108138, 157},
             {Operation::LOOP_SETUP, 0, 159, 159, 0, 0, 637, 61982},
@@ -255,7 +258,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{2, true}}, 159
     },
     { // Ganon Bgm Portal
-        "ganon_bgm_portal", "Ganon",
+        TRACK_Boss, BOSS_GANON_WARP, "ganon_bgm_portal", "Ganon",
         {
             {Operation::TRIM, 107573, 129199, 628},
             {Operation::LOOP_SETUP, 0, 328, 328, 0, 0, 530, 21180},
@@ -263,7 +266,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{2, true}}, 328
     },
     { // Ganondorf
-        "ganondorf", "Ganondorf",
+        TRACK_Boss, BOSS_GANONDORF_PHASE_1, "ganondorf", "Ganondorf",
         {
             {Operation::TRIM, 263, 197010},
             {Operation::TRIM, 0, 106548},
@@ -271,7 +274,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{4, true}}, 4130
     },
     { // Ganondorf Duel
-        "ganondorf_duel", "Ganondorf",
+        TRACK_Boss, BOSS_GANONDORF_DUEL, "ganondorf_duel", "Ganondorf",
         {
             {Operation::TRIM, 123553, 137364},
             {Operation::TRIM, 0, 6928},
@@ -279,14 +282,14 @@ static const TrackMetadata TRACK_METADATA[] = {
         }
     },
     { // Gerudo Desert
-        "gerudo_desert", "Gerudo_Desert",
+        TRACK_GeneralArea, GA_GERUDO_DESERT, "gerudo_desert", "Gerudo_Desert",
         {
             {Operation::TRIM, 1607, 100133},
             {Operation::LOOP_SETUP, 0, 180, 0, 0, 0, 2104, 98346}
         }, {}, 180
     },
     { // Hidden Village
-        "hidden_village", "Hidden_Village",
+        TRACK_GeneralArea, GA_HIDDEN_VILLAGE, "hidden_village", "Hidden_Village",
         {
             {Operation::TRIM, 48913, 167988},
             {Operation::TRIM, 0, 117445},
@@ -294,13 +297,13 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{3, true}}, 3752
     },
     { // Hyrule Field
-        "hyrule_field", "Hyrule_Field",
+        TRACK_GeneralArea, GA_HYRULE_FIELD_DAY, "hyrule_field", "Hyrule_Field",
         {
             {Operation::TRIM, 659, 251057},
         }, {{3, true}}, 0, 4000
     },
     { // Kakariko Village
-        "kakariko_village", "Kakariko_Village",
+        TRACK_GeneralArea, GA_KAKARIKO_VILLAGE, "kakariko_village", "Kakariko_Village",
         {
             {Operation::TRIM, 35963, 277127},
             {Operation::TRIM, 0, 192157},
@@ -308,14 +311,14 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 36275
     },
     { // Lake Hylia
-        "lake_hylia", "Lake_Hylia",
+        TRACK_GeneralArea, GA_LAKE_HYLIA, "lake_hylia", "Lake_Hylia",
         {
             {Operation::TRIM, 19575, 157136},
             {Operation::LOOP_SETUP, 24095, 25087, 990, 0, 0, 621, 137292}
         }, {}, 25087, 0, 400
     },
     { // Midna's Lament
-        "midnas_lament", "Midnas_Lament",
+        TRACK_Misc, MISC_PLACEHOLDER, "midnas_lament", "Midnas_Lament",
         {
             {Operation::TRIM, 278, 254709},
             {Operation::CUT, 124730, 194520},
@@ -324,14 +327,14 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{8, true}}, 23721, 0, 53
     },
     { // Morpheel Intro
-        "morpheel_intro", "Morpheel",
+        TRACK_Boss, BOSS_MORPHEEL_INTRO_1, "morpheel_intro", "Morpheel",
         {
             {Operation::TRIM, 0, 23099},
             {Operation::INSERT_SILENCE, 0, 3400}
         }, {}, 0, 432
     },
     { // Morpheel Phase 1
-        "morpheel_phase_1", "Morpheel",
+        TRACK_Boss, BOSS_MORPHEEL_PHASE_1, "morpheel_phase_1", "Morpheel",
         {
             {Operation::TRIM, 23099, 115348},
             {Operation::TRIM, 0, 68423},
@@ -339,7 +342,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 34748, 0, 382
     },
     { // Morpheel Phase 2 Intro
-        "morpheel_phase_2_intro", "Morpheel",
+        TRACK_Boss, BOSS_MORPHEEL_INTRO_2, "morpheel_phase_2_intro", "Morpheel",
         {
             {Operation::TRIM, 119915, 140087},
             {Operation::INSERT_SILENCE, 0, 11000},
@@ -347,7 +350,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 0, 0, 504
     },
     { // Morpheel Phase 2
-        "morpheel_phase_2", "Morpheel",
+        TRACK_Boss, BOSS_MORPHEEL_PHASE_2, "morpheel_phase_2", "Morpheel",
         {
             {Operation::TRIM, 157943, 248887},
             {Operation::TRIM, 0, 87587},
@@ -355,7 +358,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 765, 0, 713
     },
     { // Ook
-        "ook", "Ook",
+        TRACK_Boss, BOSS_COUNT, "ook", "Ook",
         {
             {Operation::TRIM, 13264, 166527},
             {Operation::LOOP_SETUP, 40127, 40595, 331, 0, 0, 3711, 151825},
@@ -363,27 +366,27 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 40458
     },
     { // Our Children Taken
-        "our_children_taken", "Ralis",
+        TRACK_Misc, MISC_PLACEHOLDER, "our_children_taken", "Ralis",
         {
             {Operation::TRIM, 699, 120430}
         }, {}, 0, 5627
     },
     { // Puppet Zelda
-        "puppet_zelda", "Puppet_Zelda",
+        TRACK_Boss, BOSS_PUPPET_ZELDA_PHASE_1, "puppet_zelda", "Puppet_Zelda",
         {
             {Operation::TRIM, 110663, 194519},
             {Operation::LOOP_SETUP, 1980, 2098, 59, 0, 0, 920, 83738}
         }, {{1, true}}, 2098, 0, 329
     },
     { // Toal Village Demo 2
-        "ToalVillage_d02", "Ilia",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "ToalVillage_d02", "Ilia",
         {
             {Operation::TRIM, 35111, 81341},
             {Operation::INSERT_SILENCE, 0, 6961, 0, 0, 39}
         }, {{4, true}}, 6961, 4103
     },
     { // Toal Village Demo 3
-        "ToalVillage_d03", "Into_The_Twilight",
+        TRACK_Cutscene, DEMO_PLACEHOLDER, "ToalVillage_d03", "Into_The_Twilight",
         {
             {Operation::TRIM, 1618, 164037},
             {Operation::CUT, 13734, 13994},
@@ -395,7 +398,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{5, true}}, 0, 1980
     },
     { // Vulnerable Theme
-        "vulnerable", "Fyrus",
+        TRACK_Boss, BOSS_FYRUS_VULN, "vulnerable", "Fyrus",
         {
             {Operation::TRIM, 155843, 162455},
             {Operation::LOOP_SETUP, 0, 736, 736, 0, 0, 128, 5876}

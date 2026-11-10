@@ -1,4 +1,5 @@
 #include "carco_defaults.hpp"
+#include "../config/config.hpp"
 #include "wav_helpers.hpp"
 #include <mods/svc/host.h>
 #include <fstream>
@@ -26,8 +27,6 @@ static fs::path getCarcoDefaultsDir() {
     return carcoDefaultsDir;
 }
 const char* g_dataDir = nullptr;
-
-AudioHandler* g_handler;
 
 static std::string requiredFileNames[] = {
     "Armogohma", "Blizzeta", "Diababa", "Faron_Light_Spirit", "Faron_Woods",
@@ -71,30 +70,32 @@ static std::string carcoDefaultsNames[] = {
     "ToalVillage_d03", "vulnerable",
 };
 
-bool checkCarcoDefaultsFolder() {
-
-}
-
-bool checkCarcoDefaultsExist() {
+std::vector<fs::path> collectCarcoDefaults() {
+    std::vector<fs::path> defaultsPaths{};
     const fs::path defaultsFolder = getCarcoDefaultsDir();
 
     if (!fs::exists(defaultsFolder) || !fs::is_directory(defaultsFolder)) {
-        return false;
+        return defaultsPaths;
     }
 
     for (const auto& file : fs::directory_iterator(defaultsFolder)) {
-        if (!file.is_regular_file() || file.path().extension() != ".wav") {
+        if (!file.is_regular_file()) {
             continue;
         }
 
         const std::string fileName = file.path().stem().string();
 
         for (const auto& name : carcoDefaultsNames) {
-            if (fileName == name) return true;
+            if (fileName == name) defaultsPaths.emplace_back(file.path());
         }
     }
 
-    return false;
+    return defaultsPaths;
+}
+
+bool checkCarcoDefaultsExist() {
+    std::vector<fs::path> defaultsPaths = collectCarcoDefaults();
+    return defaultsPaths.empty() ? false : true;
 }
 
 static byteVec createTrimmedWav(TrackFile& track, uint32_t targetDurationMs) {
@@ -479,6 +480,20 @@ byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& cli
     }
 }
 
+byteVec clipOp_amplify(const byteVec& sourceBytes, const Amplifications& amp_metadata) {
+    byteVec result = sourceBytes;
+    
+    if (amp_metadata.amplifyAmnt > 0) {
+        result = amplifyWav(sourceBytes, amp_metadata.amplifyAmnt, amp_metadata.amplifyStartPosMs,
+            amp_metadata.amplifyEndPosMs, false, amp_metadata.amplifyAll);
+    } else if (amp_metadata.rise > 0) {
+        result = amplifyWav(sourceBytes, 0, amp_metadata.amplifyStartPosMs,
+            amp_metadata.riseEndPosMs, true, false);
+    }
+
+    return result;
+}
+
 static bool processTrackEditing() {
     mods::log::debug("Processing track edits");
     try {
@@ -530,9 +545,12 @@ static bool processTrackEditing() {
             }
 
             // Handle amplifications
-
+            for (const auto amplification : metadata.amplifications) {
+                workingBytes = clipOp_amplify(workingBytes, amplification);
+            }
 
             // Handle overall fades
+            workingBytes = checkFades(workingBytes, metadata.trackFadeInMs, metadata.trackFadeOutMs);
 
             // Write resultant WAV file
             const fs::path outputPath = getCarcoDefaultsDir() / (std::string(metadata.name) + ".wav");
@@ -546,8 +564,6 @@ static bool processTrackEditing() {
     mods::log::debug("Successfully created Carco Defaults");
     return true;
 }
-
-static std::vector<AstClip> baseAstClips;
 
 bool createCarcoDefaults(Folder& defaults_folder) {
     mods::log::debug("Creating default tracks");
@@ -626,6 +642,76 @@ uint32_t findFirstAudibleMs(Decoder& decoder) {
     return 0;
 }
 
-void initializeDefaults(AudioHandler* audio_handler) {
-    g_handler = audio_handler;
+struct DefaultTrack {
+    fs::path filePath;
+    std::string name;
+    uint32_t loopStartPosMs;
+    bool found = false;
+};
+
+void setCarcoDefaults(ConfigHandler* config_handler) {
+    // Collect any files usable for Carco Defaults mode
+    std::vector<fs::path> carcoDefaultsPaths = collectCarcoDefaults();
+    if (carcoDefaultsPaths.empty()) return;
+
+    // Gather filePath, name, and loop start pos for each default
+    std::vector<DefaultTrack> carcoDefaults{};
+    for (const std::string& name : carcoDefaultsNames) {
+        DefaultTrack carcoDefault;
+        auto iter = std::find_if(
+            carcoDefaultsPaths.begin(),
+            carcoDefaultsPaths.end(),
+            [&name](const fs::path& defaultPath) {
+                return defaultPath.stem().string() == name;
+            }
+        );
+
+        auto trackMetadata = std::find_if(
+            std::begin(TRACK_METADATA),
+            std::end(TRACK_METADATA),
+            [&name](const TrackMetadata& metadata) {
+                return metadata.name == name;
+            }
+        );
+
+        fs::path filePath;
+        std::string name;
+        int64_t trackType;
+        int64_t trackID;
+        uint32_t loopStartPosMs;
+
+        if (iter != carcoDefaultsPaths.end() && trackMetadata != std::end(TRACK_METADATA)) {
+            filePath = *iter;
+            trackType = trackMetadata->trackType;
+            trackID = trackMetadata->trackID;
+            loopStartPosMs = trackMetadata->loopStartPosMs;
+        } else {
+            continue;
+        }
+
+        Track* track;
+        switch (trackType) {
+            case TRACK_GeneralArea:
+                track = config_handler->getGeneralAreaTrack(trackID);
+                break;
+
+            case TRACK_Dungeon:
+                track = config_handler->getDungeonTrack(trackID);
+                break;
+
+            case TRACK_Boss:
+                track = config_handler->getBossTrack(trackID);
+                break;
+
+            case TRACK_Cutscene:
+                break;
+
+            case TRACK_Misc:
+                break;
+        }
+
+        track->setFilepath(filePath.string());
+        track->setLoopStartPosMs(loopStartPosMs);
+        track->setPlayOriginal(false);
+    }
 }

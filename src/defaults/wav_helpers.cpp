@@ -141,6 +141,12 @@ void checkFormat(const WavLayout& first, const WavLayout& second) {
     }
 }
 
+void checkClipDuration(uint32_t startMs, uint32_t endMs, std::string type) {
+    if (endMs <= startMs) {
+        throw std::runtime_error(type + "end must be greater than " + type + " start");
+    }
+}
+
 void updateWavSize(byteVec& bytes, size_t dataOffset, uint64_t newDataSize, uint64_t newRiffSize) {
     if (newDataSize > UINT32_MAX || newRiffSize > UINT32_MAX) {
         throw std::runtime_error("New WAV exceeds supported size");
@@ -190,10 +196,7 @@ byteVec applyFadeOut(const byteVec& sourceBytes, uint32_t startMs, uint32_t endM
 byteVec applyFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, bool fadeIn) {
     const WavLayout wav = parseWav(sourceBytes);
     checkFormat(wav);
-
-    if (endMs <= startMs) {
-        throw std::runtime_error("Fade end must greater than fade start");
-    }
+    checkClipDuration(startMs, endMs, "fade");
 
     const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
     const uint64_t startFrame = static_cast<uint64_t>(startMs) * wav.sampleRate / 1000;
@@ -330,7 +333,6 @@ byteVec insertIntroSilence(const byteVec& sourceBytes, uint32_t silenceDurationM
 byteVec insertSilence(const byteVec& firstBytes, const byteVec& secondBytes, uint32_t silenceDurationMs) {
     const WavLayout first = parseWav(firstBytes);
     const WavLayout second = parseWav(secondBytes);
-
     checkFormat(first, second);
 
     const uint64_t silenceFrames = convertMsToFrame(silenceDurationMs, first.sampleRate);
@@ -413,4 +415,51 @@ byteVec samplesToWav(const std::vector<float>& samples, uint32_t sampleRate, uin
     std::memcpy(wav.data() + 44, samples.data(), dataSize);
 
     return wav;
+}
+
+byteVec amplifyWav(const byteVec& sourceBytes, int64_t ampAmnt, uint32_t ampStartPosMs, uint32_t ampEndPosMs, bool isRise, bool ampAll) {
+    const WavLayout wav = parseWav(sourceBytes);
+    checkFormat(wav);
+    checkClipDuration(ampStartPosMs, ampEndPosMs, "amplify");
+
+    const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
+    const uint64_t startFrame = convertMsToFrame(ampStartPosMs, wav.sampleRate);
+    const uint64_t endFrame = convertMsToFrame(ampEndPosMs, wav.sampleRate);
+
+    if (startFrame >= endFrame || endFrame > totalFrames) {
+        throw std::runtime_error("Amplification range outside WAV duration");
+    }
+
+    if (ampAmnt == 0 && !isRise) { return sourceBytes; }
+
+    byteVec result = sourceBytes;
+    const uint32_t channels = wav.blockAlign / sizeof(float);
+
+    uint64_t endPos = isRise ? totalFrames : ampAll ? totalFrames : endFrame;
+    for (uint64_t frame = startFrame; frame < endPos; ++frame) {
+        float gainDb;
+
+        if (isRise && frame < endFrame) {
+            const float progress = static_cast<float>(frame - startFrame) /
+                static_cast<float>(endFrame - startFrame);
+            gainDb = static_cast<float>(ampAmnt) * progress;
+        } else {
+            gainDb = static_cast<float>(ampAmnt);
+        }
+
+        const float multiplier = std::pow(10.0f, gainDb / 20.0f);
+
+        for (uint32_t channel = 0; channel < channels; ++channel) {
+            const uint64_t offset = wav.dataOffset + frame * wav.blockAlign +
+                channel * sizeof(float);
+
+            float sample;
+            std::memcpy(&sample, result.data() + offset, sizeof(float));
+            sample *= multiplier;
+            sample = std::clamp(sample, -1.0f, 1.0f);
+            std::memcpy(result.data() + offset, &sample, sizeof(float));
+        }
+    }
+
+    return result;
 }

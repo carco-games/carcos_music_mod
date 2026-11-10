@@ -209,10 +209,7 @@ public:
     void setFilepath(std::string value) { setOption(*Filepath, value); }
 
     ConfigVarHandle getVolumeCvar() { return *Volume; }
-    int64_t getVolume() { 
-        const int64_t volume = getOption<int64_t>(*Volume, 70);
-        return volume;
-    }
+    int64_t getVolume() { return getOption<int64_t>(*Volume, 70); }
     void setVolume(int64_t value) { setOption(*Volume, value); }
 
     ConfigVarHandle getLoopStartPosMsCvar() { return *LoopStartPosMs; }

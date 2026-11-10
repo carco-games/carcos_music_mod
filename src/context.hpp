@@ -11,6 +11,14 @@ extern "C" {
     extern ModContext* mod_ctx;
 }
 
+enum TrackType {
+    /* 0x0 */ TRACK_GeneralArea,
+    /* 0x1 */ TRACK_Dungeon,
+    /* 0x2 */ TRACK_Boss,
+    /* 0x3 */ TRACK_Cutscene,
+    /* 0x4 */ TRACK_Misc,
+};
+
 enum GeneralAreaTracks {
     /* 0x00 */ GA_CASTLE_TOWN,
     /* 0x01 */ GA_CAVE,
@@ -100,4 +108,12 @@ enum BossTracks {
     /* 0x30 */ BOSS_GANONDORF_PHASE_1,
     /* 0x31 */ BOSS_GANONDORF_DUEL,
     /* 0x32 */ BOSS_COUNT,
+};
+
+enum CutsceneTracks {
+    /* 0x00 */ DEMO_PLACEHOLDER,
+};
+
+enum MiscTracks {
+    /* 0x00 */ MISC_PLACEHOLDER,
 };

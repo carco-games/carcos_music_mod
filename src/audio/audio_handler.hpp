@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../context.hpp"
+#include "carco_stream.hpp"
 #include "../defaults/track_metadata.hpp"
 #include <mods/svc/file.h>
 #include <cstddef>
@@ -14,6 +15,10 @@
 class ConfigHandler;
 class Track;
 
+enum StreamType {
+    /* 0x0 */ PRIMARY,
+    /* 0x1 */ SECONDARY,
+};
 
 class Decoder {
 public:
@@ -94,37 +99,12 @@ struct AstClip {
 class AudioHandler {
 public:
     void initialize(ConfigHandler* config_handler);
-    void loadPrimaryTrack(std::string filepath, int64_t trackID, int64_t trackType);
-    void stopPrimaryStream();
-    void stopTracks();
+    void loadTrack(std::string filepath, int64_t trackID, int64_t trackType);
+    // void stopPrimaryStream();
     ModResult update(ModError* error);
-    static void extractAstClips(std::vector<AstClip>& baseAstClips, std::string_view name);
-    void testAstDecoding(std::string filepath);
+    bool checkDuck();
+    void stopBgmMusic();
     ConfigHandler* getConfigHandler() { return configHandler; }
-    Track* getPrimaryTrack();
-
-    enum TrackType {
-        /* 0x0 */ TRACK_GeneralArea,
-        /* 0x1 */ TRACK_Dungeon,
-        /* 0x2 */ TRACK_Boss,
-    };
-
-    #define TRACK_SETTERS_GETTERS(type)                                                 \
-        bool getStart##type##Track() { return start##type##Track; }                     \
-        void setStart##type##Track(bool value) { start##type##Track = value; }          \
-        bool getStop##type##Track() { return stop##type##Track; }                       \
-        void setStop##type##Track(bool value) { stop##type##Track = value; }            \
-        bool get##type##TrackPlaying() { return type##TrackPlaying; }                   \
-        void set##type##TrackPlaying(bool value) { type##TrackPlaying = value; }        \
-        int64_t get##type##TrackID() { return type##TrackID; }                          \
-        void set##type##TrackID(int64_t trackID) { type##TrackID = trackID; }           \
-        int64_t get##type##TrackType() { return type##TrackType; }                      \
-        void set##type##TrackType(int64_t trackType) { type##TrackType = trackType; }
-
-    TRACK_SETTERS_GETTERS(Primary);
-    TRACK_SETTERS_GETTERS(Secondary);
-    TRACK_SETTERS_GETTERS(Ast);
-
     bool getStopAllTrack() { return stopAllTracks; }
     void setStopAllTracks(bool value) { stopAllTracks = value; }
 
@@ -135,52 +115,24 @@ public:
         }
     }
 
-    bool getAllowFadeOut() { return allowFadeOut; }
-
     // Miniaudio
-    bool initializePrimaryPlayback();
-    void shutdownPlayback();
-    void setVolume(int64_t value) {
-        value = std::clamp<int64_t>(value, 0, 100);
-        volume.store(static_cast<float>(value) / 100.0f);
-    }
+    void renderPrimaryAudio(float* output, ma_uint32 frameCount);
 
     // Audio Playback Operations
-    void fadeOutPrimary(int64_t fade_time_ms, float target_volume);
     void resumeOriginalMusic();
 private:
     ConfigHandler* configHandler;
-
-    bool startPrimaryTrack;
-    bool stopPrimaryTrack;
-    bool PrimaryTrackPlaying;
-    int64_t PrimaryTrackID;
-    int64_t PrimaryTrackType;
-    bool PrimaryTrackFadeOut;
-    int64_t PrimaryTrackFadeOutTime;
-    float PrimaryTrackFadeOutTargetVolume;
-    bool PrimaryFadeFinished;
-
-    bool startSecondaryTrack;
-    bool stopSecondaryTrack;
-    bool SecondaryTrackPlaying;
-    int64_t SecondaryTrackID;
-    int64_t SecondaryTrackType;
-
-    bool startAstTrack;
-    bool stopAstTrack;
-    bool AstTrackPlaying;
-    int64_t AstTrackID;
-    int64_t AstTrackType;
-
-    bool allowFadeOut{false};
+    CarcoStream primaryStream;
+    CarcoStream secondaryStream;
     bool stopAllTracks;
 
     // Miniaudio
-    static void dataCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
-    void renderAudio(float* output, ma_uint32 frameCount);
-    ma_device audioDevice{};
-    bool audioDeviceInitialized = false;
+    ma_device primaryAudioDevice{};
+    bool primaryAudioDeviceInitialized = false;
     std::atomic<bool> primaryPlaybackEnabled{false};
-    std::atomic<float> volume{1.0f};
+    std::atomic<float> primaryVolume{1.0f};
+
+    ma_device secondaryAudioDevice{};
+    bool secondaryAudioDeviceInitialized = false;
+    std::atomic<bool> secondaryPlaybackEnabled{false};
 };

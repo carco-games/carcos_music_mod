@@ -42,6 +42,7 @@ add_mod(carcos_music_mod
         SOURCES 
             src/mod.cpp
             src/audio/audio_handler.cpp
+            src/audio/carco_stream.cpp
             src/config/config.cpp
             src/defaults/carco_defaults.cpp
             src/defaults/wav_helpers.cpp

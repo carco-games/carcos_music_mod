@@ -300,7 +300,7 @@ bool checkCarcoDefaultCreationReady(ModContext*, void* data) {
 }
 
 void setCarcoDefaultsMode(ModContext*, void* data) {
-
+    setCarcoDefaults(g_ui->getConfigHandler());
 }
 
 bool checkCarcoDefaultsMode(ModContext*, void* data) {

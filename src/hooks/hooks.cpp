@@ -24,14 +24,14 @@ DEFINE_HOOK(&Z2SceneMgr::sceneBgmStart, SceneBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
 // DEFINE_HOOK_SYMBOL("duskExecute", void(), DuskExecute);
 
-#define REPLACE_TRACK_PRIMARY(bgmID, areaID, type)                                  \
+#define REPLACE_TRACK_PRIMARY(bgmID, areaID, type)                          \
     case bgmID:                                                             \
         if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
             if (!g_hooks->getAudioHandler()->getStartPrimaryTrack()) {      \
                 g_hooks->getAudioHandler()->setStartPrimaryTrack(true);     \
                 g_hooks->getAudioHandler()->setPrimaryTrackID(areaID);      \
                 g_hooks->getAudioHandler()->setPrimaryTrackType(            \
-                    AudioHandler::TrackType::TRACK_##type);                 \
+                    TrackType::TRACK_##type);                               \
             }                                                               \
         }                                                                   \
         break;
@@ -43,7 +43,7 @@ DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
                 g_hooks->getAudioHandler()->setStartSecondaryTrack(true);   \
                 g_hooks->getAudioHandler()->setSecondaryTrackID(areaID);    \
                 g_hooks->getAudioHandler()->setSecondaryTrackType(          \
-                    AudioHandler::TrackType::TRACK_##type);                 \
+                    TrackType::TRACK_##type);                               \
             }                                                               \
         }                                                                   \
         break;
@@ -55,13 +55,10 @@ DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
                 g_hooks->getAudioHandler()->setStartAstTrack(true);         \
                 g_hooks->getAudioHandler()->setAstTrackID(areaID);          \
                 g_hooks->getAudioHandler()->setAstTrackType(                \
-                    AudioHandler::TrackType::TRACK_##type);                 \
+                    TrackType::TRACK_##type);                               \
             }                                                               \
         }                                                                   \
         break;
-
-
-bool g_bypassBgmStop = false;
 
 // HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
 //     Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
@@ -81,26 +78,17 @@ HookAction onBgmStartPost(ModContext*, void* args, void*, void*) {
     switch (bgmID) {
         case Z2BGM_CASTLE_TOWN:
             if (!configHandler->getGeneralAreaTrack(GA_CASTLE_TOWN)->getPlayOriginal()) {
-                if (!g_hooks->getAudioHandler()->getStartPrimaryTrack()) {
-                    const std::string filePath = g_hooks->getConfigHandler()->getGeneralAreaFilepath(GA_CASTLE_TOWN);
-                    g_hooks->getAudioHandler()->loadPrimaryTrack(filePath, GA_CASTLE_TOWN, AudioHandler::TrackType::TRACK_GeneralArea);
-                    g_hooks->getAudioHandler()->initializePrimaryPlayback();
-                }
+                g_hooks->getAudioHandler()->loadTrack(g_hooks->getConfigHandler()->getGeneralAreaFilepath(GA_CASTLE_TOWN),
+                    GA_CASTLE_TOWN, TrackType::TRACK_GeneralArea);
             }
             break;
 
         case Z2BGM_RANCH:
             mods::log::debug("Handling Ordon Ranch");
             if (!configHandler->getGeneralAreaTrack(GA_ORDON_RANCH)->getPlayOriginal()) {
-                // Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
-                // if (!g_hooks->getAudioHandler()->getStartPrimaryTrack()) {
                     mods::log::debug("Starting Ordon Ranch Custom Track");
-                    // g_hooks->getAudioHandler()->setStartPrimaryTrack(true);
-                    const std::string filePath = g_hooks->getConfigHandler()->getGeneralAreaFilepath(GA_ORDON_RANCH);
-                    g_hooks->getAudioHandler()->loadPrimaryTrack(filePath, GA_ORDON_RANCH, AudioHandler::TrackType::TRACK_GeneralArea);
-                    g_hooks->getAudioHandler()->initializePrimaryPlayback();
-                    
-                // }
+                    g_hooks->getAudioHandler()->loadTrack(g_hooks->getConfigHandler()->getGeneralAreaFilepath(GA_ORDON_RANCH),
+                        GA_ORDON_RANCH, TrackType::TRACK_GeneralArea);
             }
             break;
         // General Areas
@@ -166,16 +154,16 @@ HookAction onBgmStartPost(ModContext*, void* args, void*, void*) {
 // }
 
 void onProcessBgmFramework(ModContext*, void* args, void*, void*) {
-    if (g_hooks->getAudioHandler()->getPrimaryTrackPlaying()) {
+    if (g_hooks->getAudioHandler()->checkDuck()) {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
+    } else {
+        Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
     }
 }
 
 HookAction onBgmStop(ModContext*, void* args, void*, void*) {
     // g_hooks->getAudioHandler()->setStopPrimaryTrack(true);
-    if (g_hooks->getAudioHandler()->getAllowFadeOut()) {
-        g_hooks->getAudioHandler()->fadeOutPrimary(1000, 0.0f);
-    }
+    g_hooks->getAudioHandler()->stopBgmMusic();
     return HOOK_CONTINUE;
 }
 
@@ -189,16 +177,18 @@ HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
     }
 
     switch (bgmID) {
-        REPLACE_TRACK_SECONDARY(Z2BGM_BOSSBABA_0, BOSS_DIABABA_INTRO, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_BOSSFIREMAN_1, BOSS_FYRUS_INTRO, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_OCTAEEL_D01, BOSS_MORPHEEL_INTRO_1, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_OCTAEEL_D02, BOSS_MORPHEEL_INTRO_2, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_DRAGON_D01, BOSS_ARGOROK_INTRO_1, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_DRAGON_D02, BOSS_ARGOROK_INTRO_2, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_GOMA_D01, BOSS_ARMOGOHMA_INTRO, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_HARAGIGANT_D01, BOSS_STALLORD_INTRO_1, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_HARAGIGANT_D02, BOSS_STALLORD_INTRO_2, Boss);
-        REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_SNOWWOMAN_D1, BOSS_BLIZZETA_INTRO, Boss);
+        case Z2BGM_BOSSBABA_0:
+
+        // REPLACE_TRACK_SECONDARY(Z2BGM_BOSSBABA_0, BOSS_DIABABA_INTRO, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_BOSSFIREMAN_1, BOSS_FYRUS_INTRO, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_OCTAEEL_D01, BOSS_MORPHEEL_INTRO_1, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_OCTAEEL_D02, BOSS_MORPHEEL_INTRO_2, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_DRAGON_D01, BOSS_ARGOROK_INTRO_1, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_DRAGON_D02, BOSS_ARGOROK_INTRO_2, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_GOMA_D01, BOSS_ARMOGOHMA_INTRO, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_HARAGIGANT_D01, BOSS_STALLORD_INTRO_1, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_HARAGIGANT_D02, BOSS_STALLORD_INTRO_2, Boss);
+        // REPLACE_TRACK_SECONDARY(Z2BGM_BOSS_SNOWWOMAN_D1, BOSS_BLIZZETA_INTRO, Boss);
     }
 
     return HOOK_CONTINUE;
@@ -213,12 +203,12 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
     ConfigHandler* configHandler = g_hooks->getConfigHandler();
 
     switch (seqMgr.getStreamBgmID()) {
-        REPLACE_TRACK_AST(0x2000016, BOSS_DIABABA_END, Boss);
-        REPLACE_TRACK_AST(0x200001E, BOSS_FYRUS_END, Boss);
-        REPLACE_TRACK_AST(0x2000020, BOSS_MORPHEEL_END, Boss);
-        REPLACE_TRACK_AST(0x2000048, BOSS_STALLORD_END, Boss);
-        REPLACE_TRACK_AST(0x2000049, BOSS_ARGOROK_END, Boss);
-        REPLACE_TRACK_AST(0x200004F, BOSS_ARMOGOHMA_END, Boss);
+        // REPLACE_TRACK_AST(0x2000016, BOSS_DIABABA_END, Boss);
+        // REPLACE_TRACK_AST(0x200001E, BOSS_FYRUS_END, Boss);
+        // REPLACE_TRACK_AST(0x2000020, BOSS_MORPHEEL_END, Boss);
+        // REPLACE_TRACK_AST(0x2000048, BOSS_STALLORD_END, Boss);
+        // REPLACE_TRACK_AST(0x2000049, BOSS_ARGOROK_END, Boss);
+        // REPLACE_TRACK_AST(0x200004F, BOSS_ARMOGOHMA_END, Boss);
     }
 
     return HOOK_CONTINUE;
