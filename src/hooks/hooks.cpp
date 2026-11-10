@@ -76,38 +76,77 @@ HookAction onBgmStartPost(ModContext*, void* args, void*, void*) {
     // I need a better way to check for day to night
     // (and vice versa) track transitions
     switch (bgmID) {
+        // General Areas
         case Z2BGM_CASTLE_TOWN:
-            if (!configHandler->getGeneralAreaTrack(GA_CASTLE_TOWN)->getPlayOriginal()) {
-                g_hooks->getAudioHandler()->loadTrack(g_hooks->getConfigHandler()->getGeneralAreaFilepath(GA_CASTLE_TOWN),
-                    GA_CASTLE_TOWN, TrackType::TRACK_GeneralArea);
-            }
+            g_hooks->getAudioHandler()->loadTrack(GA_CASTLE_TOWN, TrackType::TRACK_GeneralArea);
             break;
 
         case Z2BGM_RANCH:
-            mods::log::debug("Handling Ordon Ranch");
-            if (!configHandler->getGeneralAreaTrack(GA_ORDON_RANCH)->getPlayOriginal()) {
-                    mods::log::debug("Starting Ordon Ranch Custom Track");
-                    g_hooks->getAudioHandler()->loadTrack(g_hooks->getConfigHandler()->getGeneralAreaFilepath(GA_ORDON_RANCH),
-                        GA_ORDON_RANCH, TrackType::TRACK_GeneralArea);
-            }
+            g_hooks->getAudioHandler()->loadTrack(GA_ORDON_RANCH, TrackType::TRACK_GeneralArea);
             break;
-        // General Areas
-        // REPLACE_TRACK_PRIMARY(Z2BGM_SUB_DUNGEON, GA_CAVE, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_DEATH_MOUNTAIN01, GA_DEATH_MOUNTAIN, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_FILONE_FOREST, GA_FARON_WOODS, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_DESERT, GA_GERUDO_DESERT, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_FIELD_LINK_DAY, GA_HYRULE_FIELD_DAY, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_FIELD_LINK_NIGHT, GA_HYRULE_FIELD_NIGHT, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_INDOOR, GA_INSIDE_A_HOUSE, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_DEATH_MOUNTAIN02, GA_INSIDE_DEATH_MOUNTAIN, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_KAKARIKO, GA_KAKARIKO_VILLAGE, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_CHURCH2, GA_KAKARIKO_SANCTUARY, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_LAKE, GA_LAKE_HYLIA, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_HOLY_FOREST, GA_LOST_WOODS, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_SHOP_MARO, GA_MALO_MART, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_TOAL_VILLEGE, GA_ORDON_VILLAGE, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_TWILIGHT, GA_TWILIGHT, GeneralArea);
-        // REPLACE_TRACK_PRIMARY(Z2BGM_SHOP01, GA_SHOP, GeneralArea);
+
+        case Z2BGM_SUB_DUNGEON:
+            g_hooks->getAudioHandler()->loadTrack(GA_CAVE, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_DEATH_MOUNTAIN01:
+            g_hooks->getAudioHandler()->loadTrack(GA_DEATH_MOUNTAIN, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_FILONE_FOREST:
+            g_hooks->getAudioHandler()->loadTrack(GA_FARON_WOODS, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_DESERT:
+            g_hooks->getAudioHandler()->loadTrack(GA_GERUDO_DESERT, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_FIELD_LINK_DAY:
+            g_hooks->getAudioHandler()->loadTrack(GA_HYRULE_FIELD_DAY, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_FIELD_LINK_NIGHT:
+            g_hooks->getAudioHandler()->loadTrack(GA_HYRULE_FIELD_NIGHT, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_INDOOR:
+            g_hooks->getAudioHandler()->loadTrack(GA_INSIDE_A_HOUSE, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_DEATH_MOUNTAIN02:
+            g_hooks->getAudioHandler()->loadTrack(GA_INSIDE_DEATH_MOUNTAIN, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_KAKARIKO:
+            g_hooks->getAudioHandler()->loadTrack(GA_KAKARIKO_VILLAGE, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_CHURCH2:
+            g_hooks->getAudioHandler()->loadTrack(GA_KAKARIKO_SANCTUARY, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_LAKE:
+            g_hooks->getAudioHandler()->loadTrack(GA_LAKE_HYLIA, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_HOLY_FOREST:
+            g_hooks->getAudioHandler()->loadTrack(GA_LOST_WOODS, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_SHOP_MARO:
+            g_hooks->getAudioHandler()->loadTrack(GA_MALO_MART, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_TOAL_VILLEGE:
+            g_hooks->getAudioHandler()->loadTrack(GA_ORDON_VILLAGE, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_TWILIGHT:
+            g_hooks->getAudioHandler()->loadTrack(GA_TWILIGHT, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_SHOP01:
+            g_hooks->getAudioHandler()->loadTrack(GA_SHOP, TrackType::TRACK_GeneralArea);
 
         // // Dungeons
         // REPLACE_TRACK_PRIMARY(Z2BGM_DUNGEON_FOREST, DUNG_FOREST_TEMPLE, Dungeon);

@@ -99,7 +99,7 @@ struct AstClip {
 class AudioHandler {
 public:
     void initialize(ConfigHandler* config_handler);
-    void loadTrack(std::string filepath, int64_t trackID, int64_t trackType);
+    void loadTrack(int64_t trackID, int64_t trackType);
     // void stopPrimaryStream();
     ModResult update(ModError* error);
     bool checkDuck();

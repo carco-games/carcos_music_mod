@@ -308,6 +308,20 @@ public:
     Track* getGeneralAreaTrack(size_t trackID) { return generalAreaMusic.getTracks()[trackID]; }
     Track* getDungeonTrack(size_t trackID) { return dungeonMusic.getTracks()[trackID]; }
     Track* getBossTrack(size_t trackID) { return bossMusic.getTracks()[trackID]; }
+    Track* getTrack(int64_t trackType, size_t trackID) {
+        switch (trackType) {
+            case TRACK_GeneralArea:
+                return getGeneralAreaTrack(trackID);
+
+            case TRACK_Dungeon:
+                return getDungeonTrack(trackID);
+
+            case TRACK_Boss:
+                return getBossTrack(trackID);
+
+            // add cutscene and misc getters
+        }
+    }
 
     GeneralAreaMusic generalAreaMusic;
     DungeonMusic dungeonMusic;

@@ -19,7 +19,6 @@ public:
     bool checkTrackPlaying(int64_t id);
 
     // Helpers
-    Track* getTrack(ConfigHandler* config);
     bool isPlaying() { return playing; }
 private:
     static void streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);

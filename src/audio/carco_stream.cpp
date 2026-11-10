@@ -5,7 +5,7 @@
 void CarcoStream::configureStream(ConfigHandler* config, int64_t id, int64_t type) {
     streamID = id;
     streamType = type;
-    Track* track = getTrack(config);
+    Track* track = config->getTrack(type, id);
 
     volume = static_cast<float>(track->getVolume()) / 100.0f;
 
@@ -104,7 +104,7 @@ void CarcoStream::checkFadeFinished() {
 }
 
 void CarcoStream::checkVolume(ConfigHandler* config) {
-    Track* track = getTrack(config);
+    Track* track = config->getTrack(streamType, streamID);
     float newVolume = static_cast<float>(track->getVolume()) / 100.0f;
     if (newVolume != volume && !(fadeOut || fadeIn)) {
         volume = newVolume;
@@ -188,17 +188,5 @@ void CarcoStream::renderAudio(float* output, ma_uint32 frameCount) {
     } catch (...) {
         // std::fill_n(output, sampleCount, 0.0f);
         playbackEnabled = false;
-    }
-}
-
-Track* CarcoStream::getTrack(ConfigHandler* config) {
-    switch (streamType) {
-        case TRACK_GeneralArea:
-            return config->getGeneralAreaTrack(streamID);
-        case TRACK_Dungeon:
-            return config->getDungeonTrack(streamID);
-        case TRACK_Boss:
-            return config->getBossTrack(streamID);
-        // add cutscene and misc getters
     }
 }

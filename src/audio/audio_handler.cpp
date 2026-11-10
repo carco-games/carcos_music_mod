@@ -417,15 +417,25 @@ double secondaryDuration() {
 //     openRetries = 0;
 // }
 
-void AudioHandler::loadTrack(std::string filepath, int64_t trackID, int64_t trackType) {
+void AudioHandler::loadTrack(int64_t trackID, int64_t trackType) {
+    Track* track = configHandler->getTrack(trackType, trackID);
+
+    // Check if custom music should be played at all
+    if (track->getPlayOriginal()) {
+        return;
+    }
+
     // Check if requested track is already playing
     if (primaryStream.checkTrackPlaying(trackID) || secondaryStream.checkTrackPlaying(trackID)) {
         return;
     }
 
-    check(svc_file->check(mod_ctx, filepath.c_str()), "Accessing Track File");
+    // Get filepath of track
+    const std::string filePath = track->getFilepath();
+
+    check(svc_file->check(mod_ctx, filePath.c_str()), "Accessing Track File");
     FileStreamHandle file{};
-    check(svc_file->open(mod_ctx, filepath.c_str(), FILE_OPEN_READ, &file), "Opening file");
+    check(svc_file->open(mod_ctx, filePath.c_str(), FILE_OPEN_READ, &file), "Opening file");
     uint64_t size{};
     const auto sizeResult = svc_file->size(mod_ctx, file, &size);
     svc_file->close(mod_ctx, file);
@@ -435,9 +445,9 @@ void AudioHandler::loadTrack(std::string filepath, int64_t trackID, int64_t trac
     }
 
     auto next = std::make_unique<TrackFile>();
-    check(svc_file->read_all(mod_ctx, filepath.c_str(), &next->bytes), "Reading music");
+    check(svc_file->read_all(mod_ctx, filePath.c_str(), &next->bytes), "Reading music");
     next->decoder.open({static_cast<const std::byte*>(next->bytes.data), next->bytes.size});
-    next->location = filepath;
+    next->location = filePath;
 
     if (!primaryStream.isPlaying()) {
         primaryTrack = std::move(next);
