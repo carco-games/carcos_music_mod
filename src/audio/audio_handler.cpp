@@ -378,14 +378,13 @@ std::unique_ptr<TrackFile> astTrack;
 // AudioStreamHandle astStream{};
 std::array<float, 4096 * 2> pcm{};
 uint32_t pendingFrames{}, pendingOffset{}, openRetries{};
-int64_t seekPercent{};
+int64_t primarySeekPercent{};
 bool picking{}, playing{}, primaryPaused{}, primaryEof{}, primaryLoop{}, duckBgm{true}, primaryWrapped{};
 double startSeconds{}, positionSeconds{};
 
 void AudioHandler::initialize(ConfigHandler* config_handler) {
     configHandler = config_handler;
     g_audioHandler = this;
-    initializeDefaults(this);
 }
 
 double primaryDuration() {
@@ -396,52 +395,37 @@ double secondaryDuration() {
     return secondaryTrack ? double(secondaryTrack->decoder.length_frames()) / secondaryTrack->decoder.sample_rate() : 0;
 }
 
-void close_primary_stream() {
-    // if (stream) {
-    //     svc_audio->close(mod_ctx, stream);
-    // }
-    // stream = 0;
-    // snapshot = AUDIO_STREAM_STATE_INIT;
-    // pendingFrames = pendingOffset = 0;
-    // startPending = false;
-    // eof = false;
-}
+// void primaryStartAt(double seconds, bool shouldPlay) {
+//     if (!primaryTrack) {
+//         return;
+//     }
 
-void stop() {
-    close_primary_stream();
-    // advancePending = false;
-    // playing = primaryPaused = false;
-    // positionSeconds = startSeconds = 0;
-    // message.clear();
-}
+//     const auto frame = std::min<uint64_t>(
+//         static_cast<uint64_t>(std::max(0.0, seconds) * primaryTrack->decoder.sample_rate()),
+//         primaryTrack->decoder.length_frames() - 1);
+//     if (!primaryTrack->decoder.seek(frame)) {
+//         g_audioHandler->setPrimaryStreamPlaying(false);
+//         primaryPaused = false;
+//         throw std::runtime_error{"The decoder could not seek to that position."};
+//     }
 
-void primaryStartAt(double seconds, bool shouldPlay) {
-    if (!primaryTrack) {
+//     positionSeconds = startSeconds + double(frame) / primaryTrack->decoder.sample_rate();
+//     g_audioHandler->setPrimaryStreamPlaying(shouldPlay);
+//     primaryPaused = !g_audioHandler->getPrimaryStreamPlaying();
+//     primaryWrapped = false;
+//     g_audioHandler->setStartPrimaryStream(true);
+//     openRetries = 0;
+// }
+
+void AudioHandler::loadTrack(std::string filepath, int64_t trackID, int64_t trackType) {
+    // Check if requested track is already playing
+    if (primaryStream.checkTrackPlaying(trackID) || secondaryStream.checkTrackPlaying(trackID)) {
         return;
     }
 
-    close_primary_stream();
-    const auto frame = std::min<uint64_t>(
-        static_cast<uint64_t>(std::max(0.0, seconds) * primaryTrack->decoder.sample_rate()),
-        primaryTrack->decoder.length_frames() - 1);
-    if (!primaryTrack->decoder.seek(frame)) {
-        g_audioHandler->setPrimaryTrackPlaying(false);
-        primaryPaused = false;
-        throw std::runtime_error{"The decoder could not seek to that position."};
-    }
-
-    positionSeconds = startSeconds + double(frame) / primaryTrack->decoder.sample_rate();
-    g_audioHandler->setPrimaryTrackPlaying(shouldPlay);
-    primaryPaused = !g_audioHandler->getPrimaryTrackPlaying();
-    primaryWrapped = false;
-    g_audioHandler->setStartPrimaryTrack(true);
-    openRetries = 0;
-}
-
-void AudioHandler::loadPrimaryTrack(std::string filepath, int64_t trackID, int64_t trackType) {
     check(svc_file->check(mod_ctx, filepath.c_str()), "Accessing Track File");
     FileStreamHandle file{};
-    AudioHandler::check(svc_file->open(mod_ctx, filepath.c_str(), FILE_OPEN_READ, &file), "Opening file");
+    check(svc_file->open(mod_ctx, filepath.c_str(), FILE_OPEN_READ, &file), "Opening file");
     uint64_t size{};
     const auto sizeResult = svc_file->size(mod_ctx, file, &size);
     svc_file->close(mod_ctx, file);
@@ -449,268 +433,50 @@ void AudioHandler::loadPrimaryTrack(std::string filepath, int64_t trackID, int64
     if (!size || size > 256u * 1024u * 1024u) {
         throw std::runtime_error{"Audio file is empty."};
     }
+
     auto next = std::make_unique<TrackFile>();
     check(svc_file->read_all(mod_ctx, filepath.c_str(), &next->bytes), "Reading music");
     next->decoder.open({static_cast<const std::byte*>(next->bytes.data), next->bytes.size});
     next->location = filepath;
-    std::string nextLocation{filepath};
 
-    shutdownPlayback();
-    stop();
-
-    primaryTrack = std::move(next);
-    seekPercent = 0;
-    PrimaryTrackPlaying = true;
-    PrimaryTrackID = trackID;
-    PrimaryTrackType = trackType;
-    if (!initializePrimaryPlayback()) {
-        PrimaryTrackPlaying = false;
-        throw std::runtime_error{"Failed to initialize primary track playback"};
+    if (!primaryStream.isPlaying()) {
+        primaryTrack = std::move(next);
+        primaryStream.configureStream(configHandler, trackID, trackType);
+        primaryStream.initStream(next.get());
+    } else if (!secondaryStream.isPlaying()) {
+        secondaryTrack = std::move(next);
+        secondaryStream.configureStream(configHandler, trackID, trackType);
+        secondaryStream.initStream(next.get());
     }
 }
-
-void AudioHandler::stopPrimaryStream() {
-    close_primary_stream();
-    PrimaryTrackPlaying = false;
-}
-
-void AudioHandler::stopTracks() {
-
-}
-
-uint32_t duckCount = 0;
 
 ModResult AudioHandler::update(ModError* error) {
-    if (PrimaryFadeFinished) {
-        mods::log::debug("Shutting down primary playback");
-        PrimaryFadeFinished = false;
-        shutdownPlayback();
-        PrimaryTrackPlaying = false;
-    }
+    // Check fade finishes
+    primaryStream.checkFadeFinished();
+    secondaryStream.checkFadeFinished();
 
-    if (PrimaryTrackPlaying) {
-        Track* track = getPrimaryTrack();
-
-        if (track) {
-            setVolume(configHandler->getGeneralAreaTrack(PrimaryTrackID)->getVolume());
-            // Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
-        }
-    }
+    // Check volume changes
+    primaryStream.checkVolume(configHandler);
+    secondaryStream.checkVolume(configHandler);
 
     return MOD_OK;
 }
 
-Track* AudioHandler::getPrimaryTrack() {
-    switch (PrimaryTrackType) {
-        case TRACK_GeneralArea:
-            return configHandler->getGeneralAreaTrack(PrimaryTrackID);
-        case TRACK_Dungeon:
-            return configHandler->getDungeonTrack(PrimaryTrackID);
-        case TRACK_Boss:
-            return configHandler->getBossTrack(PrimaryTrackID);
+bool AudioHandler::checkDuck() {
+    if (primaryStream.isPlaying()) {
+        return true;
     }
+
+    if (secondaryStream.isPlaying()) {
+        return true;
+    }
+
+    return false;
 }
 
-static void extractAstClips(std::vector<AstClip>& baseAstClips, std::string_view name) {
-    for (const auto& metadata : AST_METADATA) {
-        if (metadata.name != name) {
-            continue;
-        }
-
-        auto track = std::make_unique<TrackFile>();
-        // Get ast filepath from name or send direct filepath to this function
-        // check(svc_file->read_all(mod_ctx, filepath, &track->bytes), "Reading AST File");
-        track->decoder.open({static_cast<const std::byte*>(track->bytes.data), track->bytes.size});
-        const uint32_t sampleRate = track->decoder.sample_rate();
-        const uint32_t channels = track->decoder.channels();
-        const uint64_t startFrame = static_cast<uint64_t>(metadata.clipStartPosMs) * sampleRate / 1000;
-        const uint64_t endFrame = static_cast<uint64_t>(metadata.clipEndPosMs) * sampleRate / 1000;
-
-        if (endFrame <= startFrame || endFrame > track->decoder.length_frames()) {
-            throw std::runtime_error{"Invalid clip positions"};
-        }
-
-        const uint64_t framesToRead = endFrame - startFrame;
-
-        if (!track->decoder.seek(startFrame)) {
-            throw std::runtime_error{"Failed to see to clip start pos"};
-        }
-
-        if (framesToRead > std::numeric_limits<size_t>::max() / channels) {
-            throw std::runtime_error{"Clip too large"};
-        }
-
-        AstClip clip;
-        clip.name = std::string{metadata.name};
-        clip.sampleRate = sampleRate;
-        clip.channels = channels;
-        clip.startMs = metadata.clipStartPosMs;
-        clip.endMs = metadata.clipEndPosMs;
-        clip.samples.resize(static_cast<size_t>(framesToRead) * channels);
-
-        uint64_t framesRead = 0;
-        while (framesRead < framesToRead) {
-            const size_t sampleOffset = static_cast<size_t>(framesRead) * channels;
-            const size_t remainingSamples = clip.samples.size() - sampleOffset;
-            const uint32_t count = track->decoder.read(std::span<float>{clip.samples}.subspan(sampleOffset));
-
-            if (count == 0) {
-                throw std::runtime_error{"Ast decoder ended before clip was fully read"};
-            }
-
-            framesRead += count;
-
-            if (framesRead > framesToRead || remainingSamples / channels < count) {
-                throw std::runtime_error{"Ast decoder returned more frames than requested"};
-            }
-        }
-
-        baseAstClips.emplace_back(std::move(clip));
-    }
-}
-
-void AudioHandler::testAstDecoding(std::string filepath) {
-    auto next = std::make_unique<TrackFile>();
-    check(svc_file->read_all(mod_ctx, filepath.c_str(), &next->bytes), "Reading AST File");
-    next->decoder.open({static_cast<const std::byte*>(next->bytes.data), next->bytes.size});
-    next->location = filepath;
-    mods::log::debug(
-        "AST decoding initial results:\n"
-        "Format: {}\n"
-        "Sample Rate: {}\n"
-        "Channels: {}\n"
-        "Length (frames): {}\n",
-        next->decoder.format_name(),
-        next->decoder.sample_rate(),
-        next->decoder.channels(),
-        next->decoder.length_frames()
-    );
-
-    std::vector<float> samples(1024 * next->decoder.channels());
-    const uint32_t framesRead = next->decoder.read(samples);
-    mods::log::debug("Decoded {} frames ({} float samples)\n", framesRead, framesRead * next->decoder.channels());
-}
-
-bool AudioHandler::initializePrimaryPlayback() {
-    if (!primaryTrack) {
-        return false;
-    }
-
-    if (audioDeviceInitialized) {
-        shutdownPlayback();
-    }
-
-    ma_device_config config = ma_device_config_init(ma_device_type_playback);
-
-    config.playback.format = ma_format_f32;
-    config.playback.channels = primaryTrack->decoder.channels();
-    config.sampleRate = primaryTrack->decoder.sample_rate();
-    config.dataCallback = dataCallback;
-    config.pUserData = this;
-
-    if (ma_device_init(nullptr, &config, &audioDevice) != MA_SUCCESS) {
-        mods::log::debug("Failed to initialize miniaudio playback");
-        return false;
-    }
-
-    audioDeviceInitialized = true;
-    primaryPlaybackEnabled.store(true);
-
-    if (ma_device_start(&audioDevice) != MA_SUCCESS) {
-        primaryPlaybackEnabled.store(false);
-        shutdownPlayback();
-        mods::log::debug("Failed to start miniaudio playback device");
-        return false;
-    }
-
-    return true;
-}
-
-void AudioHandler::shutdownPlayback() {
-    if (PrimaryTrackPlaying) {
-        primaryPlaybackEnabled.store(false);
-
-        if (audioDeviceInitialized) {
-            ma_device_uninit(&audioDevice);
-            audioDeviceInitialized = false;
-        }
-
-        allowFadeOut = false;
-    }
-}
-
-void AudioHandler::dataCallback(ma_device* device, void* output, const void*, ma_uint32 frameCount) {
-    auto* handler = static_cast<AudioHandler*>(device->pUserData);
-    auto* out = static_cast<float*>(output);
-    if (handler) {
-        handler->renderAudio(static_cast<float*>(output), frameCount);
-    }
-
-    float volume = handler->volume.load();
-
-    // Handle Fade Out
-    static int64_t fadeElapsedMs = 0;
-    if (handler->PrimaryTrackFadeOut) {
-        const int64_t elapsedMs = static_cast<int64_t>(1000.0f * frameCount / device->sampleRate);
-        fadeElapsedMs += elapsedMs;
-
-        const float fadeProgress = std::min(1.0f, static_cast<float>(fadeElapsedMs) / static_cast<float>(handler->PrimaryTrackFadeOutTime));
-        volume += (handler->PrimaryTrackFadeOutTargetVolume - volume) * fadeProgress;
-
-        if (fadeProgress >= 1.0f) {
-            volume = handler->PrimaryTrackFadeOutTargetVolume;
-
-            if (volume == 0.0f) {
-                handler->PrimaryFadeFinished = true;
-                handler->PrimaryTrackFadeOut = false;
-            }
-            // return;
-        }
-    } else {
-        fadeElapsedMs = 0;
-    }
-
-    for (ma_uint32 i = 0; i < frameCount * device->playback.channels; ++i) {
-        out[i] *= volume;
-    }
-}
-
-void AudioHandler::renderAudio(float* output, ma_uint32 frameCount) {
-    if (!primaryPlaybackEnabled.load() || !primaryTrack) {
-        const size_t sampleCount = static_cast<size_t>(frameCount) *
-            (primaryTrack ? primaryTrack->decoder.channels() : 2);
-
-        std::fill_n(output, sampleCount, 0.0f);
-        return;
-    }
-
-    if (!allowFadeOut) {
-        allowFadeOut = true;
-    }
-
-    const uint32_t channels = primaryTrack->decoder.channels();
-    const size_t sampleCount = static_cast<size_t>(frameCount) * channels;
-
-    try {
-        const uint32_t framesRead = primaryTrack->decoder.read(std::span<float>{output, sampleCount});
-        if (framesRead < frameCount) {
-            std::fill(output + static_cast<size_t>(framesRead) * channels,
-                output + sampleCount, 0.0f);
-
-            primaryPlaybackEnabled.store(false);
-        }
-    } catch (...) {
-        std::fill_n(output, sampleCount, 0.0f);
-        primaryPlaybackEnabled.store(false);
-    }
-}
-
-void AudioHandler::fadeOutPrimary(int64_t fade_time_ms, float target_volume) {
-    if (PrimaryTrackPlaying) {
-        PrimaryTrackFadeOut = true;
-        PrimaryTrackFadeOutTime = fade_time_ms;
-        PrimaryTrackFadeOutTargetVolume = target_volume;
-    }
+void AudioHandler::stopBgmMusic() {
+    primaryStream.fadeOutStream(1000, 0.0f);
+    secondaryStream.fadeOutStream(1000, 0.0f);
 }
 
 void AudioHandler::resumeOriginalMusic() {
