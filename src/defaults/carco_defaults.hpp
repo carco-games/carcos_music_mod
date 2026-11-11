@@ -17,6 +17,8 @@ struct Folder {
 
 bool checkBaseTracksFolder(Folder& defaults_folder);
 
+bool checkBaseTrackExists(std::string name, std::string folderpath);
+
 bool checkCarcoDefaultsExist();
 
 bool createCarcoDefaults(Folder& defaults_folder);
