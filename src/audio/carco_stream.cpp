@@ -7,7 +7,7 @@ void CarcoStream::configureStream(ConfigHandler* config, int64_t id, int64_t typ
     streamType = type;
     Track* track = config->getTrack(type, id);
 
-    volume = static_cast<float>(track->getVolume()) / 100.0f;
+    volume = track->getVolume() / 100;
 
     if (track->getFadeInDurationMs() > 0) {
         fadeIn = true;
@@ -105,7 +105,7 @@ void CarcoStream::checkFadeFinished() {
 
 void CarcoStream::checkVolume(ConfigHandler* config) {
     Track* track = config->getTrack(streamType, streamID);
-    float newVolume = static_cast<float>(track->getVolume()) / 100.0f;
+    int64_t newVolume = track->getVolume() / 100;
     if (newVolume != volume && !(fadeOut || fadeIn)) {
         volume = newVolume;
     }
@@ -126,7 +126,7 @@ void CarcoStream::streamCallback(ma_device* device, void* output, const void*, m
         stream->renderAudio(static_cast<float*>(output), frameCount);
     }
 
-    float volume = stream->volume;
+    float volume = static_cast<float>(stream->volume);
     static int64_t fadeElapsedMs = 0;
     if (stream->fadeOut) {
         const int64_t elapsedMs = static_cast<int64_t>(1000.0f * frameCount / device->sampleRate);

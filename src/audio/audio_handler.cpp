@@ -439,7 +439,7 @@ void AudioHandler::loadTrack(int64_t trackID, int64_t trackType) {
     uint64_t size{};
     const auto sizeResult = svc_file->size(mod_ctx, file, &size);
     svc_file->close(mod_ctx, file);
-    AudioHandler::check(sizeResult, "Reading file size");
+    check(sizeResult, "Reading file size");
     if (!size || size > 256u * 1024u * 1024u) {
         throw std::runtime_error{"Audio file is empty."};
     }

@@ -2,6 +2,7 @@
 #include "../config/config.hpp"
 #include "../audio/audio_handler.hpp"
 #include "../defaults/carco_defaults.hpp"
+#include "music_player.hpp"
 #include <mods/svc/file.hpp>
 
 IMPORT_SERVICE(UiService, svc_ui);
@@ -25,19 +26,19 @@ ModResult add_control(UiElementHandle pane, const UiControlDesc& desc) {
 
 std::string display_name(const char* selected) {
     std::array<char, 1024> name{};
-    AudioHandler::check(svc_file->display_name(mod_ctx, selected, name.data(), name.size()), "Reading file name");
+    check(svc_file->display_name(mod_ctx, selected, name.data(), name.size()), "Reading file name");
     return name.data();
 }
 
 void load_track(const char* filepath) {
-    AudioHandler::check(svc_file->check(mod_ctx, filepath),
+    check(svc_file->check(mod_ctx, filepath),
         "Accessing music (select it again if permission was revoked)");
     FileStreamHandle file{};
-    AudioHandler::check(svc_file->open(mod_ctx, filepath, FILE_OPEN_READ, &file), "Opening file");
+    check(svc_file->open(mod_ctx, filepath, FILE_OPEN_READ, &file), "Opening file");
     uint64_t size{};
     const auto sizeResult = svc_file->size(mod_ctx, file, &size);
     svc_file->close(mod_ctx, file);
-    AudioHandler::check(sizeResult, "Reading file size");
+    check(sizeResult, "Reading file size");
     if (!size || size > 256u * 1024u * 1024u) {
         throw std::runtime_error{"Choose a nonempty music file smaller than 256 MiB."};
     }
@@ -260,7 +261,7 @@ void listed(ModContext*, const FileEntry* entry, void* data) {
 
 void picked_folder(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
     Folder folder{};
-    AudioHandler::check(svc_file->list(mod_ctx, locations[0], listed, &folder), "Reading folder");
+    check(svc_file->list(mod_ctx, locations[0], listed, &folder), "Reading folder");
     std::sort(folder.entries.begin(), folder.entries.end(),
         [](const Entry& a, const Entry& b) { return a.name < b.name; });
     folder.folderPath = std::string(locations[0]);
@@ -373,13 +374,33 @@ void on_music_player_close(ModContext*, UiWindowHandle, void*) {
     g_musicPlayer = 0;
 }
 
-void openMusicPlayer(ModContext*, void* user_data) {
+MusicPlayerView playerView{};
+
+void openMusicPlayer(ModContext*, void*) {
     if (g_musicPlayer != 0) {
         return;
     }
 
-    UiTabDesc tabs[1] = {UI_TAB_DESC_INIT};
+    UiTabDesc tabs[] = {UI_TAB_DESC_INIT};
     tabs[0].title = "Music Player";
+    tabs[0].build = buildPlayer;
+    tabs[0].update = updateMusicPlayerView;
+    tabs[0].user_data = &playerView;
+
+    UiWindowDesc desc = UI_WINDOW_DESC_INIT;
+    desc.tabs = tabs;
+    desc.tab_count = std::size(tabs);
+    desc.rcss = "window { max-width: 960dp; max-height: 600dp; }";
+    desc.on_closed = [](ModContext*, UiWindowHandle, void*) {
+        g_musicPlayer = 0;
+        playerView = {};
+    };
+
+    try {
+        check(svc_ui->window_push(mod_ctx, &desc, &g_musicPlayer), "Opening music player");
+    } catch (const std::exception& exception) {
+        mods::log::debug(exception.what());
+    }
 }
 
 void on_carco_defaults_close(ModContext*, UiWindowHandle, void*) {
@@ -689,7 +710,7 @@ ModResult buildModPanel(ModContext*, UiElementHandle panel, void*, ModError* err
     return add_control(panel, control);
 }
 
-ModResult update(ModContext*, void*, ModError*) {
+ModResult updateModPanel(ModContext*, void*, ModError*) {
     
 }
 
@@ -698,10 +719,17 @@ ModResult UiHandler::initialize(ConfigHandler* config_handler, AudioHandler* aud
     audioHandler = audio_handler;
     g_ui = this;
 
+    // Register styles
+    UiStyleHandle style{};
+    const auto styleResult = svc_ui->register_styles_file(mod_ctx, UI_SCOPE_WINDOW, "player.rcss", &style);
+    if (styleResult != MOD_OK) {
+        return styleResult;
+    }
+
     // Build mod panel
     UiModsPanelDesc panel = UI_MODS_PANEL_DESC_INIT;
     panel.build = buildModPanel;
-    panel.update = update;
+    panel.update = updateModPanel;
     ModResult result = svc_ui->register_mods_panel(mod_ctx, &panel);
     if (result != MOD_OK) {
         return result;
@@ -723,5 +751,8 @@ ModResult UiHandler::initialize(ConfigHandler* config_handler, AudioHandler* aud
     menu.on_selected = openMusicPlayer;
     UiMenuTabHandle playerHandler{};
     return svc_ui->register_menu_tab(mod_ctx, &menu, &playerHandler);
+}
 
+AudioHandler* getAudio() {
+    return g_ui->getAudioHandler();
 }

@@ -3,7 +3,7 @@ project(carcos_music_mod CXX)
 
 # The Dusklight version to build against: a release tag (e.g. "v1.5.0") or a commit SHA.
 if (NOT DUSKLIGHT_VERSION)
-    set(DUSKLIGHT_VERSION "6d3d9335bd23560c1d262a64d236697b41921465")
+    set(DUSKLIGHT_VERSION "77705f8bb95ef7b7dca4675b149c4bcb6a48da34")
 endif ()
 # Fetches the Dusklight sources into ./dusklight and provides DUSKLIGHT_DIR.
 # Use -DDUSKLIGHT_DIR= to point at an existing Dusklight checkout.

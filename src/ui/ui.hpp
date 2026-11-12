@@ -15,3 +15,6 @@ private:
     ConfigHandler* configHandler;
     AudioHandler* audioHandler;
 };
+
+void openMusicPlayer(ModContext*, void* user_data);
+AudioHandler* getAudio();

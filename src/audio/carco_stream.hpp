@@ -17,15 +17,27 @@ public:
     void checkFadeFinished();
     void checkVolume(ConfigHandler* config);
     bool checkTrackPlaying(int64_t id);
+    void pausePlayback();
+    void resumePlayback();
 
     // Helpers
     bool isPlaying() { return playing; }
+    TrackFile* getTrackFile() { return trackFileP; }
+    void setTrackFile(TrackFile* track) { trackFileP = track; }
+    int64_t getVolume() { return volume; } 
+    void setVolume(int64_t value) { volume = value; }
+    int64_t getPitch() { return pitch; }
+    void setPitch(int64_t value) { pitch = value; }
+
+    // Music player specific functions
+    void close();
 private:
     static void streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
     void renderAudio(float* output, ma_uint32 frameCount);
 
     TrackFile* trackFileP;
     bool beginStream;
+    bool pauseStream;
     bool stopStream;
     bool playbackEnabled;
     bool playing;
@@ -39,8 +51,9 @@ private:
     float fadeTargetVolume;
     bool pauseOnFadeOut;
     bool fadeComplete;
-    float volume;
+    int64_t volume;
     int64_t loopStartPosMs;
     ma_device audioDevice;
     bool audioDeviceInitialized;
+    int64_t pitch;
 };

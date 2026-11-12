@@ -66,6 +66,11 @@ DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
 // }
 
 HookAction onBgmStartPost(ModContext*, void* args, void*, void*) {
+    // If music player is active, skip track replacement logic
+    if (g_hooks->getAudioHandler()->getMusicPlayerStream()->isPlaying()) {
+        return HOOK_CONTINUE;
+    }
+
     mods::log::debug("Starting bgm");
     // Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
     u32 bgmID = mods::arg<u32>(args, 1);
