@@ -108,22 +108,18 @@ public:
     bool getStopAllTrack() { return stopAllTracks; }
     void setStopAllTracks(bool value) { stopAllTracks = value; }
 
-    static void check(ModResult result, const char* operation) {
-        if (result != MOD_OK) {
-            throw std::runtime_error{
-                std::string{operation} + " failed (" + std::to_string(result) + ")."};
-        }
-    }
-
     // Miniaudio
     void renderPrimaryAudio(float* output, ma_uint32 frameCount);
 
     // Audio Playback Operations
     void resumeOriginalMusic();
+
+    CarcoStream* getMusicPlayerStream() { return &musicPlayerStream; }
 private:
     ConfigHandler* configHandler;
     CarcoStream primaryStream;
     CarcoStream secondaryStream;
+    CarcoStream musicPlayerStream;
     bool stopAllTracks;
 
     // Miniaudio
@@ -136,3 +132,10 @@ private:
     bool secondaryAudioDeviceInitialized = false;
     std::atomic<bool> secondaryPlaybackEnabled{false};
 };
+
+static void check(ModResult result, const char* operation) {
+    if (result != MOD_OK) {
+        throw std::runtime_error{
+            std::string{operation} + " failed (" + std::to_string(result) + ")."};
+    }
+}

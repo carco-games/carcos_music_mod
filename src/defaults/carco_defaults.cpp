@@ -42,8 +42,7 @@ static std::string requiredFileNames[] = {
     "Fyrus", "Ganon", "Ganondorf", "Gerudo_Desert", "Hidden_Village",
     "History_Of_Light_And_Shadow", "Hyrule_Castle", "Ilia",
     "Into_The_Twilight", "Kakariko_Village", "Lake_Hylia", "Midna",
-    "Midnas_Lament", "Morpheel", "Ook", "Puppet_Zelda",
-    "Ralis",
+    "Midnas_Lament", "Morpheel", "Ook", "Puppet_Zelda", "Ralis",
 };
 
 bool checkBaseTracksFolder(Folder& defaults_folder) {
@@ -62,6 +61,18 @@ bool checkBaseTracksFolder(Folder& defaults_folder) {
     }
 
     return true;
+}
+
+bool checkBaseTrackExists(std::string name, std::string folderpath) {
+    for (const auto& entry : fs::directory_iterator(folderpath)) {
+        if (!entry.is_regular_file()) continue;
+
+        if (entry.path().stem() == name) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 static std::string carcoDefaultsNames[] = {

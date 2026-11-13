@@ -7,7 +7,7 @@ void CarcoStream::configureStream(ConfigHandler* config, int64_t id, int64_t typ
     streamType = type;
     Track* track = config->getTrack(type, id);
 
-    volume = static_cast<float>(track->getVolume()) / 100.0f;
+    volume = track->getVolume() / 100;
     fadeStartVolume = volume;
     fadeElapsedMs = 0;
 
@@ -128,18 +128,45 @@ void CarcoStream::fadeOutStream(int64_t fadeTimeMs, float targetVolume) {
     }
 }
 
+void CarcoStream::fadeToPause(int64_t fadeTimeMs) {
+    if (playing && allowFadeOut) {
+        fadeOut = true;
+        pauseOnFade = true;
+        fadeOutTime = fadeTimeMs;
+        fadeTargetVolume = 0.0f;
+    }
+}
+
+void CarcoStream::fadeFromPause(int64_t fadeTimeMs) {
+    if (!playing || !paused) {
+        return;
+    }
+
+    paused = false;
+    fadeTargetVolume = volume;
+    volume = 0.0f;
+
+    // fadeElapsedMs = 0;
+    // fadeOutTime = 
+}
+
 void CarcoStream::checkFadeFinished() {
     if (fadeComplete) {
-        mods::log::debug("Shutting down playback");
         fadeComplete = false;
-        shutdownPlayback();
-        playing = false;
+        if (!pauseOnFade) {
+            mods::log::debug("Shutting down playback");
+            shutdownPlayback();
+            playing = false;
+        } else {
+            paused = true;
+            pauseOnFade = false;
+        }
     }
 }
 
 void CarcoStream::checkVolume(ConfigHandler* config) {
     Track* track = config->getTrack(streamType, streamID);
-    float newVolume = static_cast<float>(track->getVolume()) / 100.0f;
+    int64_t newVolume = track->getVolume() / 100;
     if (newVolume != volume && !(fadeOut || fadeIn)) {
         volume = newVolume;
     }
@@ -156,12 +183,20 @@ bool CarcoStream::checkTrackPlaying(int64_t id) {
 void CarcoStream::streamCallback(ma_device* device, void* output, const void*, ma_uint32 frameCount) {
     auto* stream = static_cast<CarcoStream*>(device->pUserData);
     auto* out = static_cast<float*>(output);
+
+    size_t sampleCount = static_cast<size_t>(frameCount) * device->playback.channels;
+    
+    if (stream->paused) {
+        std::fill_n(out, sampleCount, 0.0f);
+        return;
+    }
+
     if (stream) {
         stream->renderAudio(static_cast<float*>(output), frameCount);
     }
 
     float volume = stream->volume;
-    // static int64_t fadeElapsedMs = 0;
+    static int64_t fadeElapsedMs = 0;
     if (stream->fadeOut) {
         const int64_t elapsedMs = static_cast<int64_t>(1000.0f * frameCount / device->sampleRate);
         stream->fadeElapsedMs += elapsedMs;
