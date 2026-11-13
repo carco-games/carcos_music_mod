@@ -14,6 +14,8 @@ public:
     bool initPlayback();
     void shutdownPlayback();
     void fadeOutStream(int64_t fadeTimeMs, float targetVolume);
+    void fadeToPause(int64_t fadeTimeMs);
+    void fadeFromPause(int64_t fadeTimeMs);
     void checkFadeFinished();
     void checkVolume(ConfigHandler* config);
     bool checkTrackPlaying(int64_t id);
@@ -41,11 +43,13 @@ private:
     bool stopStream;
     bool playbackEnabled;
     bool playing;
+    bool paused;
     int64_t streamID;
     int64_t streamType;
     bool allowFadeOut;
     bool fadeOut;
     bool fadeIn;
+    bool pauseOnFade;
     int64_t fadeInTime;
     int64_t fadeOutTime;
     float fadeTargetVolume;

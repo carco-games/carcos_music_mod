@@ -94,12 +94,39 @@ void CarcoStream::fadeOutStream(int64_t fadeTimeMs, float targetVolume) {
     }
 }
 
+void CarcoStream::fadeToPause(int64_t fadeTimeMs) {
+    if (playing && allowFadeOut) {
+        fadeOut = true;
+        pauseOnFade = true;
+        fadeOutTime = fadeTimeMs;
+        fadeTargetVolume = 0.0f;
+    }
+}
+
+void CarcoStream::fadeFromPause(int64_t fadeTimeMs) {
+    if (!playing || !paused) {
+        return;
+    }
+
+    paused = false;
+    fadeTargetVolume = volume;
+    volume = 0.0f;
+
+    // fadeElapsedMs = 0;
+    // fadeOutTime = 
+}
+
 void CarcoStream::checkFadeFinished() {
     if (fadeComplete) {
-        mods::log::debug("Shutting down playback");
         fadeComplete = false;
-        shutdownPlayback();
-        playing = false;
+        if (!pauseOnFade) {
+            mods::log::debug("Shutting down playback");
+            shutdownPlayback();
+            playing = false;
+        } else {
+            paused = true;
+            pauseOnFade = false;
+        }
     }
 }
 
@@ -122,6 +149,14 @@ bool CarcoStream::checkTrackPlaying(int64_t id) {
 void CarcoStream::streamCallback(ma_device* device, void* output, const void*, ma_uint32 frameCount) {
     auto* stream = static_cast<CarcoStream*>(device->pUserData);
     auto* out = static_cast<float*>(output);
+
+    size_t sampleCount = static_cast<size_t>(frameCount) * device->playback.channels;
+    
+    if (stream->paused) {
+        std::fill_n(out, sampleCount, 0.0f);
+        return;
+    }
+
     if (stream) {
         stream->renderAudio(static_cast<float*>(output), frameCount);
     }
