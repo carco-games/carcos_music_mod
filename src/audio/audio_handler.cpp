@@ -450,13 +450,15 @@ void AudioHandler::loadTrack(int64_t trackID, int64_t trackType) {
     next->location = filePath;
 
     if (!primaryStream.isPlaying()) {
+        mods::log::debug("Initializing primary stream");
         primaryTrack = std::move(next);
         primaryStream.configureStream(configHandler, trackID, trackType);
-        primaryStream.initStream(next.get());
+        primaryStream.initStream(primaryTrack.get());
     } else if (!secondaryStream.isPlaying()) {
+        mods::log::debug("Initializing secondary stream");
         secondaryTrack = std::move(next);
         secondaryStream.configureStream(configHandler, trackID, trackType);
-        secondaryStream.initStream(next.get());
+        secondaryStream.initStream(secondaryTrack.get());
     }
 }
 

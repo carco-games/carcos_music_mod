@@ -49,6 +49,8 @@ byteVec trimWavBytes(const byteVec& sourceBytes, uint32_t startMs, uint32_t endM
  */
 byteVec applyFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, bool fadeIn);
 
+byteVec applyFadeFrames(const byteVec& sourceBytes, uint64_t startFrame, uint64_t endFrame, bool fadeIn);
+
 
 // Fade helpers
 byteVec applyFadeIn(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs);

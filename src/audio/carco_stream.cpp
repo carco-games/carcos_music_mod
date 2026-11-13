@@ -8,6 +8,8 @@ void CarcoStream::configureStream(ConfigHandler* config, int64_t id, int64_t typ
     Track* track = config->getTrack(type, id);
 
     volume = static_cast<float>(track->getVolume()) / 100.0f;
+    fadeStartVolume = volume;
+    fadeElapsedMs = 0;
 
     if (track->getFadeInDurationMs() > 0) {
         fadeIn = true;
@@ -15,12 +17,13 @@ void CarcoStream::configureStream(ConfigHandler* config, int64_t id, int64_t typ
     }
 
     if (track->getFadeOutDurationMs() > 0) {
-        fadeOut = true;
+        fadeOut = true; // I think this might cause a bug? Not sure
         fadeOutTime = track->getFadeOutDurationMs();
     }
 
     if (track->getLoopStartPosMs() > 0) {
         loopStartPosMs = track->getLoopStartPosMs();
+        mods::log::debug("Setting loop start pos to: {}", loopStartPosMs);
     } else {
         loopStartPosMs = 0;
     }
@@ -40,6 +43,7 @@ void CarcoStream::initStream(TrackFile* trackFile) {
 
 bool CarcoStream::initPlayback() {
     if (!trackFileP) {
+        mods::log::debug("trackFileP is null");
         return false;
     }
 
@@ -54,6 +58,22 @@ bool CarcoStream::initPlayback() {
     config.dataCallback = streamCallback;
     config.pUserData = this;
 
+    mods::log::debug(
+        "Initializing playback: channels={}, sampleRate={}",
+        config.playback.channels,
+        config.sampleRate
+    );
+
+    // ma_result result = ma_device_init(nullptr, &config, &audioDevice);
+    // if (result != MA_SUCCESS) {
+    //     printf(
+    //         "Failed to initialize miniaudio playback: {} ({})",
+    //         ma_result_description(result),
+    //         result
+    //     );
+    //     return false;
+    // }
+
     if (ma_device_init(nullptr, &config, &audioDevice) != MA_SUCCESS) {
         mods::log::debug("Failed to initialize miniaudio playback");
         return false;
@@ -61,6 +81,18 @@ bool CarcoStream::initPlayback() {
 
     audioDeviceInitialized = true;
     playbackEnabled = true;
+
+    // if (result != MA_SUCCESS) {
+    //     printf(
+    //         "Failed to start miniaudio playback device: {} ({})",
+    //         ma_result_description(result),
+    //         result
+    //     );
+
+    //     playbackEnabled = false;
+    //     shutdownPlayback();
+    //     return false;
+    // }
 
     if (ma_device_start(&audioDevice) != MA_SUCCESS) {
         playbackEnabled = false;
@@ -89,6 +121,8 @@ void CarcoStream::shutdownPlayback() {
 void CarcoStream::fadeOutStream(int64_t fadeTimeMs, float targetVolume) {
     if (playing && allowFadeOut) {
         fadeOut = true;
+        fadeElapsedMs = 0;
+        fadeStartVolume = volume;
         fadeOutTime = fadeTimeMs;
         fadeTargetVolume = targetVolume;
     }
@@ -127,23 +161,24 @@ void CarcoStream::streamCallback(ma_device* device, void* output, const void*, m
     }
 
     float volume = stream->volume;
-    static int64_t fadeElapsedMs = 0;
+    // static int64_t fadeElapsedMs = 0;
     if (stream->fadeOut) {
         const int64_t elapsedMs = static_cast<int64_t>(1000.0f * frameCount / device->sampleRate);
-        fadeElapsedMs += elapsedMs;
+        stream->fadeElapsedMs += elapsedMs;
 
-        const float fadeProgress = std::min(1.0f, static_cast<float>(fadeElapsedMs) / static_cast<float>(stream->fadeOutTime));
-        volume += (stream->fadeTargetVolume - volume) * fadeProgress;
+        const float fadeProgress = std::min(1.0f, static_cast<float>(stream->fadeElapsedMs) / static_cast<float>(stream->fadeOutTime));
+        volume = stream->fadeStartVolume + (stream->fadeTargetVolume - stream->fadeStartVolume) * fadeProgress;
+        stream->volume = volume;
 
         if (fadeProgress >= 1.0f) {
             volume = stream->fadeTargetVolume;
-            if (volume == 0.0f) {
+            if (stream->fadeTargetVolume == 0.0f) {
                 stream->fadeComplete = true;
                 stream->fadeOut = false;
             }
         }
     } else {
-        fadeElapsedMs = 0;
+        stream->fadeElapsedMs = 0;
     }
 
     for (ma_uint32 i = 0; i < frameCount * device->playback.channels; ++i) {
@@ -152,7 +187,7 @@ void CarcoStream::streamCallback(ma_device* device, void* output, const void*, m
 }
 
 void CarcoStream::renderAudio(float* output, ma_uint32 frameCount) {
-    if (playbackEnabled || !trackFileP) {
+    if (!playbackEnabled || !trackFileP) {
         const size_t sampleCount = static_cast<size_t>(frameCount) *
             (trackFileP ? trackFileP->decoder.channels() : 2);
 

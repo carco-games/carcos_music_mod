@@ -93,6 +93,7 @@ struct TrackMetadata {
     uint32_t loopStartPosMs = 0;
     uint32_t trackFadeOutMs = 0;
     uint32_t trackFadeInMs = 0; // Fades should be applied last
+    int64_t defaultVolume = 30;
 };
 
 static const TrackMetadata TRACK_METADATA[] = {
@@ -345,9 +346,9 @@ static const TrackMetadata TRACK_METADATA[] = {
         TRACK_Boss, BOSS_MORPHEEL_INTRO_2, "morpheel_phase_2_intro", "Morpheel",
         {
             {Operation::TRIM, 119915, 140087},
-            {Operation::INSERT_SILENCE, 0, 11000},
+            {Operation::INSERT_SILENCE, 0, 11000, 0, 0, 504},
             {Operation::INSERT_SILENCE, 31172, 70000}
-        }, {}, 0, 0, 504
+        }, {}, 0, 0
     },
     { // Morpheel Phase 2
         TRACK_Boss, BOSS_MORPHEEL_PHASE_2, "morpheel_phase_2", "Morpheel",
@@ -358,7 +359,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, 765, 0, 713
     },
     { // Ook
-        TRACK_Boss, BOSS_COUNT, "ook", "Ook",
+        TRACK_Misc, BOSS_COUNT, "ook", "Ook", // Temp set as TRACK_Misc for skipping
         {
             {Operation::TRIM, 13264, 166527},
             {Operation::LOOP_SETUP, 40127, 40595, 331, 0, 0, 3711, 151825},

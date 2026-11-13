@@ -11,7 +11,16 @@ IMPORT_SERVICE(HostService, svc_host);
 namespace fs = std::filesystem;
 
 static fs::path getTrimmedFolder() {
-    return fs::path(svc_host->mod_dir(mod_ctx)) / "trimmed";
+    const char* dataDirPath = nullptr;
+    AudioHandler::check(svc_host->data_dir(mod_ctx, &dataDirPath), "Getting mod data directory");
+    if (dataDirPath == nullptr) {
+        throw std::runtime_error("Mod data directory unavailable");
+    }
+
+    const fs::path trimmedFolder = fs::path(dataDirPath) / "trimmed";
+    fs::create_directories(trimmedFolder);
+
+    return trimmedFolder;
 }
 
 static fs::path getCarcoDefaultsDir() {
@@ -95,7 +104,7 @@ std::vector<fs::path> collectCarcoDefaults() {
 
 bool checkCarcoDefaultsExist() {
     std::vector<fs::path> defaultsPaths = collectCarcoDefaults();
-    return defaultsPaths.empty() ? false : true;
+    return defaultsPaths.empty() ? true : false;
 }
 
 static byteVec createTrimmedWav(TrackFile& track, uint32_t targetDurationMs) {
@@ -230,28 +239,6 @@ static ModResult createTrimmedBaseFiles() {
     return MOD_OK;
 }
 
-byteVec checkFades(const byteVec& sourceBytes, const uint32_t fadeInMs, const uint32_t fadeOutMs) {
-    if (fadeInMs <= 0 && fadeOutMs <= 0) {
-        return sourceBytes;
-    }
-
-    byteVec result = sourceBytes;
-
-    // Fade-in
-    if (fadeInMs > 0) {
-        checkOpDuration(getWavDuration(sourceBytes), fadeInMs, "Fade-In");
-        result = applyFadeIn(result, 0, fadeInMs);
-    }
-
-    // Fade-out
-    if (fadeOutMs > 0) {
-        const uint32_t durationMs = checkOpDuration(getWavDuration(result), fadeOutMs, "Fade-Out");
-        result = applyFadeOut(result, durationMs - fadeOutMs, durationMs);
-    }
-
-    return result;
-}
-
 uint32_t checkOpDuration(uint32_t clipDuration, uint32_t operationMs, std::string type) {
     if (operationMs > clipDuration) {
         mods::log::debug("Operation duration: {}", operationMs);
@@ -265,6 +252,35 @@ uint32_t getWavDuration(const byteVec& sourceBytes) {
     WavLayout source = parseWav(sourceBytes);
     const uint64_t totalFrames = source.dataSize / source.blockAlign;
     return static_cast<uint32_t>(totalFrames * 1000 / source.sampleRate);
+}
+
+byteVec checkFades(const byteVec& sourceBytes, const uint32_t fadeInMs, const uint32_t fadeOutMs) {
+    if (fadeInMs <= 0 && fadeOutMs <= 0) {
+        return sourceBytes;
+    }
+
+    byteVec result = sourceBytes;
+
+    // Fade-in
+    if (fadeInMs > 0) {
+        const WavLayout wav = parseWav(result);
+        // const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
+        const uint64_t fadeFrames = static_cast<uint64_t>(fadeInMs) * wav.sampleRate / 1000;
+        // applyFadeFrames(getWavDuration(sourceBytes), fadeInMs, "Fade-In");
+        result = applyFadeFrames(result, 0, fadeFrames, true);
+    }
+
+    // Fade-out
+    if (fadeOutMs > 0) {
+        const WavLayout wav = parseWav(result);
+        const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
+        const uint64_t fadeFrames = static_cast<uint64_t>(fadeOutMs) * wav.sampleRate / 1000;
+        result = applyFadeFrames(result, totalFrames - fadeFrames, totalFrames, false);
+        // const uint32_t durationMs = checkOpDuration(getWavDuration(result), fadeOutMs, "Fade-Out");
+        // result = applyFadeOut(result, durationMs - fadeOutMs, durationMs);
+    }
+
+    return result;
 }
 
 byteVec clipOp_trimTrack(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
@@ -689,29 +705,15 @@ void setCarcoDefaults(ConfigHandler* config_handler) {
             continue;
         }
 
-        Track* track;
-        switch (trackType) {
-            case TRACK_GeneralArea:
-                track = config_handler->getGeneralAreaTrack(trackID);
-                break;
+        if (trackType == TRACK_Cutscene || trackType == TRACK_Misc) continue; // Temp skip
 
-            case TRACK_Dungeon:
-                track = config_handler->getDungeonTrack(trackID);
-                break;
-
-            case TRACK_Boss:
-                track = config_handler->getBossTrack(trackID);
-                break;
-
-            case TRACK_Cutscene:
-                break;
-
-            case TRACK_Misc:
-                break;
+        Track* track = config_handler->getTrack(trackType, trackID);
+        if (track) {
+            mods::log::debug("Setting track cvars for: {}", std::string(trackMetadata->name));
+            track->setFilepath(filePath.string());
+            track->setLoopStartPosMs(loopStartPosMs);
+            track->setPlayOriginal(false);
+            track->setVolume(trackMetadata->defaultVolume);
         }
-
-        track->setFilepath(filePath.string());
-        track->setLoopStartPosMs(loopStartPosMs);
-        track->setPlayOriginal(false);
     }
 }

@@ -36,10 +36,12 @@ private:
     bool fadeIn;
     int64_t fadeInTime;
     int64_t fadeOutTime;
+    int64_t fadeElapsedMs;
     float fadeTargetVolume;
     bool pauseOnFadeOut;
     bool fadeComplete;
     float volume;
+    float fadeStartVolume;
     int64_t loopStartPosMs;
     ma_device audioDevice;
     bool audioDeviceInitialized;

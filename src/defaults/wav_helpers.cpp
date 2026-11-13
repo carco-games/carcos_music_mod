@@ -143,7 +143,7 @@ void checkFormat(const WavLayout& first, const WavLayout& second) {
 
 void checkClipDuration(uint32_t startMs, uint32_t endMs, std::string type) {
     if (endMs <= startMs) {
-        throw std::runtime_error(type + "end must be greater than " + type + " start");
+        throw std::runtime_error(type + " end must be greater than " + type + " start");
     }
 }
 
@@ -226,6 +226,62 @@ byteVec applyFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, 
         }
     }
 
+    const uint64_t inspectFrames = std::min(
+        totalFrames,
+        static_cast<uint64_t>(wav.sampleRate) * 20 / 1000
+    );
+
+    float peak = 0.0f;
+
+    for (uint64_t frame = totalFrames - inspectFrames; frame < totalFrames; ++frame) {
+        for (uint32_t channel = 0; channel < channels; ++channel) {
+            const uint64_t offset = wav.dataOffset +
+                frame * wav.blockAlign + channel * sizeof(float);
+
+            float sample;
+            std::memcpy(&sample, result.data() + offset, sizeof(float));
+
+            peak = std::max(peak, std::abs(sample));
+        }
+    }
+
+    mods::log::debug("Final 20ms peak amplitude: {}", peak);
+
+    return result;
+}
+
+byteVec applyFadeFrames(const byteVec& sourceBytes, uint64_t startFrame, uint64_t endFrame, bool fadeIn) {
+    const WavLayout wav = parseWav(sourceBytes);
+    checkFormat(wav);
+
+    const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
+
+    if (startFrame >= endFrame || endFrame > totalFrames) {
+        throw std::runtime_error("Fade range outside WAV duration");
+    }
+
+    byteVec result = sourceBytes;
+
+    const uint32_t channels = wav.blockAlign / sizeof(float);
+    const uint64_t fadeFrames = endFrame - startFrame;
+
+    for (uint64_t frame = startFrame; frame < endFrame; ++frame) {
+        const float progress = static_cast<float>(frame - startFrame) /
+            static_cast<float>(fadeFrames - 1);
+        const float volume = fadeIn ? progress : 1.0f - progress;
+
+        for (uint32_t channel = 0; channel < channels; ++channel) {
+            const uint64_t offset = wav.dataOffset + frame * wav.blockAlign + channel * sizeof(float);
+            float sample;
+
+            std::memcpy(&sample, result.data() + offset, sizeof(float));
+
+            sample *= volume;
+
+            std::memcpy(result.data() + offset, &sample, sizeof(float));
+        }
+    }
+
     return result;
 }
 
@@ -273,6 +329,12 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
 
     const uint32_t channels = baseTrack.blockAlign / sizeof(float);
 
+    float peakBase = 0.0f;
+    float peakClip = 0.0f;
+    float peakCombined = 0.0f;
+
+    uint64_t clampedSamples = 0;
+
     for (uint64_t frame = 0; frame < clipFrames; ++frame) {
         for (uint32_t channel = 0; channel < channels; ++channel) {
             const uint64_t destOffset = baseTrack.dataOffset +
@@ -289,6 +351,51 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
             baseTrackSample = std::clamp(baseTrackSample + clipSample, -1.0f, 1.0f);
 
             std::memcpy(result.data() + destOffset, &baseTrackSample, sizeof(float));
+
+            peakBase = std::max(peakBase, std::abs(baseTrackSample));
+            peakClip = std::max(peakClip, std::abs(clipSample));
+
+            const float combined = baseTrackSample + clipSample;
+
+            if (combined > 1.0f || combined < -1.0f) {
+                ++clampedSamples;
+            }
+
+            baseTrackSample = std::clamp(combined, -1.0f, 1.0f);
+
+            peakCombined = std::max(peakCombined, std::abs(baseTrackSample));
+        }
+    }
+
+    // mods::log::debug("Overlay base peak: {}", peakBase);
+    // mods::log::debug("Overlay clip peak: {}", peakClip);
+    // mods::log::debug("Overlay combined peak: {}", peakCombined);
+    // mods::log::debug("Overlay clamped samples: {}", clampedSamples);
+
+    // The AST clip is the base track in this particular overlay.
+    const uint64_t astEndFrame = baseTrackFrames;
+
+    mods::log::debug("---- FIRST AST CLIP END ----");
+
+    for (int64_t offset = -5; offset <= 5; ++offset) {
+        const int64_t frame = static_cast<int64_t>(astEndFrame) + offset;
+
+        if (frame < 0 || static_cast<uint64_t>(frame) >= resultFrames)
+            continue;
+
+        for (uint32_t channel = 0; channel < channels; ++channel) {
+            const uint64_t sampleOffset =
+                baseTrack.dataOffset +
+                static_cast<uint64_t>(frame) * baseTrack.blockAlign +
+                channel * sizeof(float);
+
+            float sample = 0.0f;
+            std::memcpy(&sample, result.data() + sampleOffset, sizeof(float));
+
+            mods::log::debug(
+                "Offset {}, channel {}: {}",
+                offset, channel, sample
+            );
         }
     }
 
@@ -420,11 +527,13 @@ byteVec samplesToWav(const std::vector<float>& samples, uint32_t sampleRate, uin
 byteVec amplifyWav(const byteVec& sourceBytes, int64_t ampAmnt, uint32_t ampStartPosMs, uint32_t ampEndPosMs, bool isRise, bool ampAll) {
     const WavLayout wav = parseWav(sourceBytes);
     checkFormat(wav);
-    checkClipDuration(ampStartPosMs, ampEndPosMs, "amplify");
+    if (!ampAll) {
+        checkClipDuration(ampStartPosMs, ampEndPosMs, "amplify");
+    }
 
     const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
-    const uint64_t startFrame = convertMsToFrame(ampStartPosMs, wav.sampleRate);
-    const uint64_t endFrame = convertMsToFrame(ampEndPosMs, wav.sampleRate);
+    const uint64_t startFrame = ampAll ? 0 : convertMsToFrame(ampStartPosMs, wav.sampleRate);
+    const uint64_t endFrame = ampAll ? totalFrames : convertMsToFrame(ampEndPosMs, wav.sampleRate);
 
     if (startFrame >= endFrame || endFrame > totalFrames) {
         throw std::runtime_error("Amplification range outside WAV duration");
