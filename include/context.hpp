@@ -15,8 +15,9 @@ enum TrackType {
     /* 0x0 */ TRACK_GeneralArea,
     /* 0x1 */ TRACK_Dungeon,
     /* 0x2 */ TRACK_Boss,
-    /* 0x3 */ TRACK_Cutscene,
-    /* 0x4 */ TRACK_Misc,
+    /* 0x3 */ TRACK_Miniboss,
+    /* 0x4 */ TRACK_Cutscene,
+    /* 0x5 */ TRACK_Misc,
 };
 
 enum GeneralAreaTracks {
@@ -108,6 +109,23 @@ enum BossTracks {
     /* 0x30 */ BOSS_GANONDORF_PHASE_1,
     /* 0x31 */ BOSS_GANONDORF_DUEL,
     /* 0x32 */ BOSS_COUNT,
+};
+
+enum MinibossTracks {
+    /* 0x0 */ MB_OOK_INTRO,
+    /* 0x1 */ MB_OOK_BATTLE,
+    /* 0x2 */ MB_OOK_VULN,
+    /* 0x3 */ MB_OOK_END,
+    /* 0x4 */ MB_DANGORO_INTRO,
+    /* 0x5 */ MB_DANGORO_BATTLE,
+    /* 0x6 */ MB_TWILIT_BLOAT_INTRO,
+    /* 0x7 */ MB_TWILIT_BLOAT_BATTLE,
+    /* 0x8 */ MB_DEKU_TOAD_INTRO,
+    /* 0x9 */ MB_DEKU_TOAD_BATTLE,
+    /* 0xA */ MB_DARKNUT_BATTLE,
+    /* 0xB */ MB_PHANTOM_ZANT_INTRO_1,
+    /* 0xC */ MB_PHANTOM_ZANT_INTRO_2,
+    /* 0xD */ MB_PHANTOM_ZANT_BATTLE,
 };
 
 enum CutsceneTracks {

@@ -1,5 +1,5 @@
 #include "context.hpp"
-#include "config/config.hpp"
+#include "config.hpp"
 #include "ui/ui.hpp"
 #include "hooks/hooks.hpp"
 #include "audio/audio_handler.hpp"
@@ -9,7 +9,7 @@ DEFINE_MOD();
 IMPORT_SERVICE(LogService, svc_log);
 
 // Globals
-ConfigHandler g_configHandler;
+Config g_config;
 UiHandler g_uiHandler;
 HooksManager g_hooksManager;
 AudioHandler g_audioHandler;
@@ -19,12 +19,13 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     ModResult result;
     svc_log->info(mod_ctx, "music mod initialized");
 
-    result = g_configHandler.initialize(error);
+    result = g_config.registerCvars(error);
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to initialize config");
     }
+    configMgr = &g_config;
 
-    g_audioHandler.initialize(&g_configHandler);
+    g_audioHandler.initialize();
 
     result = g_uiHandler.initialize(&g_configHandler, &g_audioHandler);
     if (result != MOD_OK) {

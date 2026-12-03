@@ -196,7 +196,6 @@ void CarcoStream::streamCallback(ma_device* device, void* output, const void*, m
     }
 
     float volume = stream->volume;
-    static int64_t fadeElapsedMs = 0;
     if (stream->fadeOut) {
         const int64_t elapsedMs = static_cast<int64_t>(1000.0f * frameCount / device->sampleRate);
         stream->fadeElapsedMs += elapsedMs;

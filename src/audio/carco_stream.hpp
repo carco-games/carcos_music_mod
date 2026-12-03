@@ -24,6 +24,7 @@ public:
 
     // Helpers
     bool isPlaying() { return playing; }
+    bool isPaused() { return paused; }
     TrackFile* getTrackFile() { return trackFileP; }
     void setTrackFile(TrackFile* track) { trackFileP = track; }
     int64_t getVolume() { return volume; } 

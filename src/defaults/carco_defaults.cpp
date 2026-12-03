@@ -12,7 +12,7 @@ namespace fs = std::filesystem;
 
 static fs::path getTrimmedFolder() {
     const char* dataDirPath = nullptr;
-    AudioHandler::check(svc_host->data_dir(mod_ctx, &dataDirPath), "Getting mod data directory");
+    check(svc_host->data_dir(mod_ctx, &dataDirPath), "Getting mod data directory");
     if (dataDirPath == nullptr) {
         throw std::runtime_error("Mod data directory unavailable");
     }
@@ -25,7 +25,7 @@ static fs::path getTrimmedFolder() {
 
 static fs::path getCarcoDefaultsDir() {
     const char* dataDirPath = nullptr;
-    AudioHandler::check(svc_host->data_dir(mod_ctx, &dataDirPath), "Getting mod data directory");
+    check(svc_host->data_dir(mod_ctx, &dataDirPath), "Getting mod data directory");
     if (dataDirPath == nullptr) {
         throw std::runtime_error("Mod data directory unavailable");
     }
@@ -531,7 +531,7 @@ static bool processTrackEditing() {
 
             // Get the raw bytes of the base WAV that the new track will be created from
             FileBuffer baseWavBuffer = FILE_BUFFER_INIT;
-            AudioHandler::check(svc_file->read_all(mod_ctx, filePath.string().c_str(), &baseWavBuffer), "Reading base WAV track");
+            check(svc_file->read_all(mod_ctx, filePath.string().c_str(), &baseWavBuffer), "Reading base WAV track");
             byteVec workingBytes(static_cast<const std::byte*>(baseWavBuffer.data), 
                 static_cast<const std::byte*>(baseWavBuffer.data) + baseWavBuffer.size);
 

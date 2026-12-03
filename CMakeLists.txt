@@ -68,6 +68,10 @@ endif()
 target_include_directories(carcos_music_mod PRIVATE
     vendor
     vendor/vgmstream/src
+    include/
+    include/config
+    include/ui
+    include/Z2DxAudioLib
 )
 
 # For Testing

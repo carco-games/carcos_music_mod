@@ -1,5 +1,5 @@
 #include "audio_handler.hpp"
-#include "../config/config.hpp"
+#include "config.hpp"
 #include "../defaults/carco_defaults.hpp"
 #include <algorithm>
 #include <cctype>
@@ -418,10 +418,10 @@ double secondaryDuration() {
 // }
 
 void AudioHandler::loadTrack(int64_t trackID, int64_t trackType) {
-    Track* track = configHandler->getTrack(trackType, trackID);
+    TrackConfig& trackConfig = Z2DxGetConfig()->getTrackConfig(trackType, trackID);
 
     // Check if custom music should be played at all
-    if (track->getPlayOriginal()) {
+    if (trackConfig.getPlayOriginal().get()) {
         return;
     }
 
@@ -431,7 +431,7 @@ void AudioHandler::loadTrack(int64_t trackID, int64_t trackType) {
     }
 
     // Get filepath of track
-    const std::string filePath = track->getFilepath();
+    const std::string filePath = trackConfig->getFilepath();
 
     check(svc_file->check(mod_ctx, filePath.c_str()), "Accessing Track File");
     FileStreamHandle file{};
@@ -476,10 +476,18 @@ ModResult AudioHandler::update(ModError* error) {
 
 bool AudioHandler::checkDuck() {
     if (primaryStream.isPlaying()) {
+        if (primaryStream.isPaused() && !secondaryStream.isPlaying()) {
+            return false;
+        }
+
         return true;
     }
 
     if (secondaryStream.isPlaying()) {
+        if (secondaryStream.isPaused() && !primaryStream.isPlaying()) {
+            return false;
+        }
+
         return true;
     }
 
