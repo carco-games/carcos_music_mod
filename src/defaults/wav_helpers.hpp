@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../audio/audio_handler.hpp"
+#include "Z2DxStreamMgr.hpp"
 
 using byteVec = std::vector<std::byte>;
 

@@ -11,6 +11,13 @@ extern "C" {
     extern ModContext* mod_ctx;
 }
 
+static void check(ModResult result, const char* operation) {
+    if (result != MOD_OK) {
+        throw std::runtime_error{
+            std::string{operation} + " failed (" + std::to_string(result) + ")."};
+    }
+}
+
 enum TrackType {
     /* 0x0 */ TRACK_GeneralArea,
     /* 0x1 */ TRACK_Dungeon,

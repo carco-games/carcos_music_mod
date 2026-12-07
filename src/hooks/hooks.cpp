@@ -1,5 +1,4 @@
 #include "hooks.hpp"
-#include "../config/config.hpp"
 #include "mods/hook.hpp"
 #include "mods/svc/hook.hpp"
 #include "mods/svc/log.hpp"
@@ -10,11 +9,9 @@
 #include "Z2AudioLib/Z2StatusMgr.h"
 // #include "d/d_com_inf_game.h"
 #include "m_Do/m_Do_audio.h"
+#include "Z2DxStreamMgr.hpp"
 
 IMPORT_SERVICE(HookService, svc_hook);
-
-// Globals
-HooksManager* g_hooks;
 
 DEFINE_HOOK(&Z2SeqMgr::bgmStart, BgmStart);
 DEFINE_HOOK(&Z2SeqMgr::bgmStop, BgmStop);
@@ -24,49 +21,13 @@ DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
 DEFINE_HOOK(&Z2SceneMgr::sceneBgmStart, SceneBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
 
-#define REPLACE_TRACK_PRIMARY(bgmID, areaID, type)                          \
-    case bgmID:                                                             \
-        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
-            if (!g_hooks->getAudioHandler()->getStartPrimaryTrack()) {      \
-                g_hooks->getAudioHandler()->setStartPrimaryTrack(true);     \
-                g_hooks->getAudioHandler()->setPrimaryTrackID(areaID);      \
-                g_hooks->getAudioHandler()->setPrimaryTrackType(            \
-                    TrackType::TRACK_##type);                               \
-            }                                                               \
-        }                                                                   \
-        break;
-
-#define REPLACE_TRACK_SECONDARY(bgmID, areaID, type)                        \
-    case bgmID:                                                             \
-        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
-            if (!g_hooks->getAudioHandler()->getStartSecondaryTrack()) {    \
-                g_hooks->getAudioHandler()->setStartSecondaryTrack(true);   \
-                g_hooks->getAudioHandler()->setSecondaryTrackID(areaID);    \
-                g_hooks->getAudioHandler()->setSecondaryTrackType(          \
-                    TrackType::TRACK_##type);                               \
-            }                                                               \
-        }                                                                   \
-        break;
-
-#define REPLACE_TRACK_AST(bgmID, areaID, type)                              \
-    case bgmID:                                                             \
-        if (!configHandler->get##type##Track(areaID)->getPlayOriginal()) {  \
-            if (!g_hooks->getAudioHandler()->getStartAstTrack()) {          \
-                g_hooks->getAudioHandler()->setStartAstTrack(true);         \
-                g_hooks->getAudioHandler()->setAstTrackID(areaID);          \
-                g_hooks->getAudioHandler()->setAstTrackType(                \
-                    TrackType::TRACK_##type);                               \
-            }                                                               \
-        }                                                                   \
-        break;
-
 void playTrack(int64_t trackID, int64_t trackType) {
-    g_hooks->getAudioHandler()->loadTrack(trackID, trackType);
+    Z2DxGetStreamMgr().loadTrack(trackID, trackType);
 }
 
 HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     // If music player is active, skip track replacement logic
-    if (g_hooks->getAudioHandler()->getMusicPlayerStream()->isPlaying()) {
+    if (Z2DxGetStreamMgr().checkStreamPlaying(StreamType::MUSIC_PLAYER)) {
         return HOOK_CONTINUE;
     }
 
@@ -253,17 +214,16 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     return HOOK_CONTINUE;
 }
 
-void onProcessBgmFramework(ModContext*, void* args, void*, void*) {
-    if (g_hooks->getAudioHandler()->checkDuck()) {
+void onProcessBgmFramework(ModContext*, void*, void*, void*) {
+    if (Z2DxGetStreamMgr().checkDuck()) {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
     } else {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
     }
 }
 
-HookAction onBgmStop(ModContext*, void* args, void*, void*) {
-    // g_hooks->getAudioHandler()->setStopPrimaryTrack(true);
-    g_hooks->getAudioHandler()->stopBgmMusic();
+HookAction onBgmStop(ModContext*, void*, void*, void*) {
+    Z2DxGetStreamMgr().stopBgmMusic();
     return HOOK_CONTINUE;
 }
 
@@ -498,13 +458,9 @@ HookAction onSceneBgmStart(ModContext*, void* args, void*, void*) {
     return HOOK_CONTINUE;
 }
 
-ModResult HooksManager::initialize(ConfigHandler* config_handler, AudioHandler* audio_handler, ModError* error) {
-    configHandler = config_handler;
-    audioHandler = audio_handler;
-    g_hooks = this;
+ModResult HooksManager::initialize(ModError* error) {
     ModResult result;
-    // PRE_HOOK(BgmStart, onBgmStartPre, "Failed to pre-hook bgmStart");
-    PRE_HOOK(BgmStart, onBgmStartPre, "Failed to post-hook bgmStart");
+    PRE_HOOK(BgmStart, onBgmStartPre, "Failed to pre-hook bgmStart");
     PRE_HOOK(BgmStop, onBgmStop, "Failed to hook bgmStop");
     PRE_HOOK(SubBgmStart, onSubBgmStart, "Failed to hook subBgmStart");
     PRE_HOOK(BgmStreamPlay, onBgmStreamPlay, "Failed to hook bgmStreamPlay");

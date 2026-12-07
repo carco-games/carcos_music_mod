@@ -165,7 +165,7 @@ byteVec trimWavBytes(const byteVec& sourceBytes, uint32_t startMs, uint32_t endM
     const uint64_t endFrame = convertMsToFrame(endMs, wav.sampleRate);
 
     const uint64_t outputFrames = endFrame > startFrame ? endFrame - startFrame : 0;
-    const uint64_t availableFrames = startFrame < totalFrames ? std::min(endFrame, totalFrames) - startFrame : 0;
+    const uint64_t availableFrames = startFrame < totalFrames ? (std::min)(endFrame, totalFrames) - startFrame : 0;
     const uint64_t silenceFrames = outputFrames - availableFrames;
     const uint64_t outputDataSize = outputFrames * wav.blockAlign;
     if (outputDataSize > UINT32_MAX) {
@@ -226,7 +226,7 @@ byteVec applyFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, 
         }
     }
 
-    const uint64_t inspectFrames = std::min(
+    const uint64_t inspectFrames = (std::min)(
         totalFrames,
         static_cast<uint64_t>(wav.sampleRate) * 20 / 1000
     );
@@ -241,7 +241,7 @@ byteVec applyFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, 
             float sample;
             std::memcpy(&sample, result.data() + offset, sizeof(float));
 
-            peak = std::max(peak, std::abs(sample));
+            peak = (std::max)(peak, std::abs(sample));
         }
     }
 
@@ -298,7 +298,7 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
         throw std::runtime_error("Clip position exceeds supported range");
     }
 
-    const uint64_t resultFrames = std::max(baseTrackFrames, insertPosFrame + clipFrames);
+    const uint64_t resultFrames = (std::max)(baseTrackFrames, insertPosFrame + clipFrames);
     const uint64_t resultDataSize = resultFrames * baseTrack.blockAlign;
 
     byteVec result = baseBytes;
@@ -352,8 +352,8 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
 
             std::memcpy(result.data() + destOffset, &baseTrackSample, sizeof(float));
 
-            peakBase = std::max(peakBase, std::abs(baseTrackSample));
-            peakClip = std::max(peakClip, std::abs(clipSample));
+            peakBase = (std::max)(peakBase, std::abs(baseTrackSample));
+            peakClip = (std::max)(peakClip, std::abs(clipSample));
 
             const float combined = baseTrackSample + clipSample;
 
@@ -363,7 +363,7 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
 
             baseTrackSample = std::clamp(combined, -1.0f, 1.0f);
 
-            peakCombined = std::max(peakCombined, std::abs(baseTrackSample));
+            peakCombined = (std::max)(peakCombined, std::abs(baseTrackSample));
         }
     }
 

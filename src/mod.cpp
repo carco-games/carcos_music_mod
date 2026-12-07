@@ -2,37 +2,31 @@
 #include "config.hpp"
 #include "ui/ui.hpp"
 #include "hooks/hooks.hpp"
-#include "audio/audio_handler.hpp"
+#include "Z2DxStreamMgr.hpp"
 
 DEFINE_MOD();
 
 IMPORT_SERVICE(LogService, svc_log);
 
 // Globals
-Config g_config;
 UiHandler g_uiHandler;
 HooksManager g_hooksManager;
-AudioHandler g_audioHandler;
 
 extern "C" {
 MOD_EXPORT ModResult mod_initialize(ModError* error) {
-    ModResult result;
     svc_log->info(mod_ctx, "music mod initialized");
 
-    result = g_config.registerCvars(error);
+    ModResult result = Z2DxGetConfig().registerCvars(error);
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to initialize config");
     }
-    configMgr = &g_config;
 
-    g_audioHandler.initialize();
-
-    result = g_uiHandler.initialize(&g_configHandler, &g_audioHandler);
+    result = g_uiHandler.initialize();
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to initialize ui");
     }
 
-    result = g_hooksManager.initialize(&g_configHandler, &g_audioHandler, error);
+    result = g_hooksManager.initialize(error);
     if (result != MOD_OK) {
         return mods::set_error(error, result, "Failed to initialize hooks");
     }
@@ -40,12 +34,12 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
     return result;
 }
 
-MOD_EXPORT ModResult mod_update(ModError* error) {
-    g_audioHandler.update(error);
+MOD_EXPORT ModResult mod_update(ModError*) {
+    Z2DxGetStreamMgr().update();
     return MOD_OK;
 }
 
-MOD_EXPORT ModResult mod_shutdown(ModError* error) {
+MOD_EXPORT ModResult mod_shutdown(ModError*) {
     // while (g_audioHandler.getPrimaryStreamPlaying()) {
     //     if (!g_audioHandler.getPrimaryStreamFadeOut()) {
     //         g_audioHandler.fadeOutPrimary(2000, 0.0f);
@@ -58,7 +52,7 @@ MOD_EXPORT ModResult mod_shutdown(ModError* error) {
     //     }
     // }
 
-    g_audioHandler.resumeOriginalMusic();
+    // g_audioHandler.resumeOriginalMusic();
 
     return MOD_OK;
 }

@@ -1,8 +1,6 @@
 #pragma once
 
-#include "../audio/audio_handler.hpp"
-
-class ConfigHandler;
+#include <Z2DxDecoder.hpp>
 
 struct Entry {
     uint64_t key{};
@@ -19,10 +17,10 @@ bool checkBaseTracksFolder(Folder& defaults_folder);
 
 bool checkBaseTrackExists(std::string name, std::string folderpath);
 
-bool checkCarcoDefaultsExist();
+bool checkCarcoDefaultsExist(ModContext*, void*);
 
 bool createCarcoDefaults(Folder& defaults_folder);
 
-uint32_t findFirstAudibleMs(Decoder& decoder);
+uint32_t findFirstAudibleMs(Z2DxDecoder& decoder);
 
-void setCarcoDefaults(ConfigHandler* config_handler);
+void setCarcoDefaults(ModContext*, void*);

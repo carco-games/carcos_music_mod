@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../context.hpp"
-#include "../audio/audio_handler.hpp"
 
 #define POST_HOOK(entry, function, error_msg)               \
     result = mods::hook::add_post<entry>(function);         \
@@ -23,11 +22,5 @@
 
 class HooksManager {
 public:
-    ModResult initialize(ConfigHandler* config_handler, AudioHandler* audio_handler, ModError* error);
-    ConfigHandler* getConfigHandler() { return configHandler; }
-    AudioHandler* getAudioHandler() { return audioHandler; }
-
-private:
-    ConfigHandler* configHandler;
-    AudioHandler* audioHandler;
+    ModResult initialize(ModError* error);
 };

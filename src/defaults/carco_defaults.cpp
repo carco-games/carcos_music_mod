@@ -1,10 +1,14 @@
+#include "../defaults/track_metadata.hpp"
 #include "carco_defaults.hpp"
-#include "../config/config.hpp"
+#include "config.hpp"
 #include "wav_helpers.hpp"
 #include <mods/svc/host.h>
 #include <fstream>
 #include <dr_wav.h>
 #include "dolphin/dvd.h"
+
+#define MINIAUDIO_IMPLEMENTATION
+#include "miniaudio.h"
 
 IMPORT_SERVICE(HostService, svc_host);
 
@@ -113,12 +117,12 @@ std::vector<fs::path> collectCarcoDefaults() {
     return defaultsPaths;
 }
 
-bool checkCarcoDefaultsExist() {
+bool checkCarcoDefaultsExist(ModContext*, void*) {
     std::vector<fs::path> defaultsPaths = collectCarcoDefaults();
     return defaultsPaths.empty() ? true : false;
 }
 
-static byteVec createTrimmedWav(TrackFile& track, uint32_t targetDurationMs) {
+static byteVec createTrimmedWav(Z2DxTrackFile& track, uint32_t targetDurationMs) {
     auto& decoder = track.decoder;
 
     const uint32_t sampleRate = decoder.sample_rate();
@@ -135,8 +139,8 @@ static byteVec createTrimmedWav(TrackFile& track, uint32_t targetDurationMs) {
     }
 
     const uint64_t targetFrames = static_cast<uint64_t>(targetDurationMs) * sampleRate / 1000;
-    const uint64_t framesToKeep = std::min(targetFrames, totalFrames - startFrame);
-    if (framesToKeep == 0 || framesToKeep > std::numeric_limits<size_t>::max() / channels) {
+    const uint64_t framesToKeep = (std::min)(targetFrames, totalFrames - startFrame);
+    if (framesToKeep == 0 || framesToKeep > (std::numeric_limits<size_t>::max)() / channels) {
         throw std::runtime_error("Invalid trimmed audio length");
     }
 
@@ -209,7 +213,7 @@ static void writeWavFile(const fs::path& outputPath, const byteVec& wavBytes) {
     mods::log::debug("Wrote WAV file: {}", outputPath.string());
 }
 
-static std::vector<TrackFile> baseAudioFiles;
+static std::vector<Z2DxTrackFile> baseAudioFiles;
 
 static ModResult createTrimmedBaseFiles() {
     try {
@@ -441,7 +445,7 @@ byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& cli
     const uint32_t targetChannels = mainLayout.channels;
 
     // Decode AST bytes
-    Decoder decoder;
+    Z2DxDecoder decoder;
     decoder.open(astBytes);
     const uint32_t sampleRate = decoder.sample_rate();
     const uint32_t channels = decoder.channels();
@@ -457,7 +461,7 @@ byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& cli
     }
 
     const uint64_t framesToRead = endFrame - startFrame;
-    if (framesToRead > std::numeric_limits<size_t>::max() / channels) {
+    if (framesToRead > (std::numeric_limits<size_t>::max)() / channels) {
         throw std::runtime_error("AST clip too large");
     }
 
@@ -633,7 +637,7 @@ bool createCarcoDefaults(Folder& defaults_folder) {
     return processTrackEditing();
 }
 
-uint32_t findFirstAudibleMs(Decoder& decoder) {
+uint32_t findFirstAudibleMs(Z2DxDecoder& decoder) {
     constexpr float threshold = 1e-10f; // -200 dBFS
     constexpr uint32_t framesPerRead = 4096;
     const uint32_t sampleRate = decoder.sample_rate();
@@ -669,22 +673,13 @@ uint32_t findFirstAudibleMs(Decoder& decoder) {
     return 0;
 }
 
-struct DefaultTrack {
-    fs::path filePath;
-    std::string name;
-    uint32_t loopStartPosMs;
-    bool found = false;
-};
-
-void setCarcoDefaults(ConfigHandler* config_handler) {
+void setCarcoDefaults(ModContext*, void*) {
     // Collect any files usable for Carco Defaults mode
     std::vector<fs::path> carcoDefaultsPaths = collectCarcoDefaults();
     if (carcoDefaultsPaths.empty()) return;
 
     // Gather filePath, name, and loop start pos for each default
-    std::vector<DefaultTrack> carcoDefaults{};
     for (const std::string& name : carcoDefaultsNames) {
-        DefaultTrack carcoDefault;
         auto iter = std::find_if(
             carcoDefaultsPaths.begin(),
             carcoDefaultsPaths.end(),
@@ -702,7 +697,6 @@ void setCarcoDefaults(ConfigHandler* config_handler) {
         );
 
         fs::path filePath;
-        std::string name;
         int64_t trackType;
         int64_t trackID;
         uint32_t loopStartPosMs;
@@ -718,13 +712,11 @@ void setCarcoDefaults(ConfigHandler* config_handler) {
 
         if (trackType == TRACK_Cutscene || trackType == TRACK_Misc) continue; // Temp skip
 
-        Track* track = config_handler->getTrack(trackType, trackID);
-        if (track) {
-            mods::log::debug("Setting track cvars for: {}", std::string(trackMetadata->name));
-            track->setFilepath(filePath.string());
-            track->setLoopStartPosMs(loopStartPosMs);
-            track->setPlayOriginal(false);
-            track->setVolume(trackMetadata->defaultVolume);
-        }
+        TrackConfig& trackConfig = Z2DxGetTrackConfig(trackType, trackID);
+        mods::log::debug("Setting track cvars for: {}", std::string(trackMetadata->name));
+        trackConfig.getFilepath().set(filePath.string());
+        trackConfig.getLoopStartPosMs().set(loopStartPosMs);
+        trackConfig.getPlayOriginal().set(false);
+        trackConfig.getVolume().set(trackMetadata->defaultVolume);
     }
 }

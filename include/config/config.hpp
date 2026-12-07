@@ -38,7 +38,7 @@ template <typename T>
 class ConfigBase {
 public:
     ConfigVarHandle& getCvar() { return cvar; }
-    T get() { return getOption(cvar, fallback); }
+    T value() { return getOption(cvar, fallback); }
     void set(T value) { setOption(cvar, value); }
 private:
     ConfigVarHandle cvar;
@@ -113,12 +113,37 @@ public:
                 return cutsceneConfigs.getTrack(trackID);
                 
             case TRACK_Misc:
-                return cutsceneConfigs.getTrack(trackID);
+                return miscConfigs.getTrack(trackID);
+        }
+    }
+
+    ConfigGroup& getConfigGroup(int64_t group) {
+        switch (group) {
+            case TRACK_GeneralArea:
+                return generalAreaConfigs;
+
+            case TRACK_Dungeon:
+                return dungeonConfigs;
+
+            case TRACK_Boss:
+                return bossConfigs;
+
+            case TRACK_Miniboss:
+                return minibossConfigs;
+
+            case TRACK_Cutscene:
+                return cutsceneConfigs;
+                
+            case TRACK_Misc:
+                return miscConfigs;
         }
     }
 
     // ModResult initialize(ModError* error);
     ModResult registerCvars(ModError* error);
+
+    std::string getBaseTracksFolderPath() { return getOption<std::string>(baseTracksFolderPath, ""); }
+    void setBaseTracksFolderPath(std::string filePath) { setOption<std::string>(baseTracksFolderPath, filePath); }
 private:
     ConfigGroup generalAreaConfigs{{
         {"Castle Town"}, {"Cave"}, {"Death Mountain"}, {"Faron Woods"},
@@ -233,6 +258,11 @@ private:
     ConfigVarHandle baseTracksFolderPath;
 };
 
-static Config* configMgr;
-
-Config* Z2DxGetConfig() { return configMgr; };
+Config& Z2DxGetConfig();
+TrackConfig& Z2DxGetTrackConfig(int64_t type, int64_t id);
+bool Z2DxGetPlayOriginal(TrackConfig& trackConfig);
+std::string Z2DxGetFilepath(TrackConfig& trackConfig);
+int64_t Z2DxGetVolume(TrackConfig& trackConfig);
+int64_t Z2DxGetLoopStartPosMs(TrackConfig& trackConfig);
+int64_t Z2DxGetFadeInDurationMs(TrackConfig& trackConfig);
+int64_t Z2DxGetFadeOutDurationMs(TrackConfig& trackConfig);

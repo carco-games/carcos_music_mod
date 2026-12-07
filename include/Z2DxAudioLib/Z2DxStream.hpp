@@ -1,0 +1,53 @@
+#include "../context.hpp"
+#include "miniaudio.h"
+
+class Z2DxTrackFile;
+
+class Z2DxStream {
+public:
+    void configureStream(int64_t id, int64_t type);
+    void initPlayback(Z2DxTrackFile* trackFile);
+    bool playback();
+    void renderAudio(float* output, ma_uint32 frameCount);
+    void fadeOutStream(int64_t fadeTimeMs, float targetVolume);
+    void endPlayback();
+
+    bool isPlaying() { return playing; }
+    bool isPaused() { return paused; }
+    bool checkTrackPlaying(int64_t id) { return id == streamID && playing ? true : false; }
+
+    // Volume
+    int64_t getVolume() { return volume; }
+    void setVolume(int64_t value) { volume = value; }
+
+    // Pitch
+    int64_t getPitch() { return pitch; }
+    void setPitch(int64_t value) { pitch = value; }
+
+    // Track File
+    Z2DxTrackFile* getTrackFile() { return trackFile; }
+    void setTrackFile(Z2DxTrackFile* track) { trackFile = track; }
+private:
+    static void streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
+
+    int64_t streamID;
+    int64_t streamType;
+    Z2DxTrackFile* trackFile;
+    int64_t volume;
+    int64_t fadeStartVolume;
+    int64_t fadeTargetVolume;
+    int64_t fadeInTimeMs;
+    int64_t fadeOutTimeMs;
+    int64_t fadeElapsedMs;
+    int64_t loopStartPosMs;
+    uint64_t currentPos;
+    int64_t pitch;
+    ma_device audioDevice;
+    bool audioDeviceInitialized;
+    bool playing;
+    bool playbackEnabled;
+    bool paused;
+    bool allowFadeOut;
+    bool fadeOut;
+    bool fadeComplete;
+};
