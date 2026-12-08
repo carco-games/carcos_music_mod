@@ -6,6 +6,7 @@ class Z2DxTrackFile;
 class Z2DxStream {
 public:
     void configureStream(int64_t id, int64_t type);
+    void configureMPStream(int64_t volume, bool loop, int64_t fadeTimeMs);
     void initPlayback(Z2DxTrackFile* trackFile);
     bool playback();
     void renderAudio(float* output, ma_uint32 frameCount);
@@ -42,6 +43,7 @@ private:
     int64_t loopStartPosMs;
     uint64_t currentPos;
     int64_t pitch;
+    uint64_t currentFrame{0};
     ma_device audioDevice;
     bool audioDeviceInitialized;
     bool playing;
@@ -50,4 +52,5 @@ private:
     bool allowFadeOut;
     bool fadeOut;
     bool fadeComplete;
+    bool shouldLoop;
 };

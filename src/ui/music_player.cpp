@@ -1,6 +1,7 @@
 #include "music_player.hpp"
 #include "Z2DxStreamMgr.hpp"
 #include "../defaults/carco_defaults.hpp"
+#include "Z2AudioLib/Z2AudioMgr.h"
 
 std::vector<Entry> queue, history;
 uint64_t nextKey{1}, libraryRevision{};
@@ -10,10 +11,10 @@ bool advancePending{};
 std::string location, message;
 uint32_t openRetries{};
 int64_t volume{70}, pitch{100}, fadeMs{150}, seekPercent{};
-// eof{}
 bool picking{}, startPending{}, playing{}, paused{}, loop{}, duckBgm{true}, wrapped{};
 double startSeconds{}, positionSeconds{};
 constexpr FileFilter filters[]{{"Music (MP3, Ogg Vorbis, FLAC, WAV)", "mp3;ogg;oga;flac;wav"}};
+std::unique_ptr<TrackFile> musicPlayerTrack;
 
 void getPlayerValue(ModContext*, void* data, UiControlValue* value) {
     switch (static_cast<Control>(reinterpret_cast<uintptr_t>(data))) {
@@ -54,7 +55,7 @@ void setPlayerValue(ModContext*, void* data, const UiControlValue* value) {
             case Control::Volume:
                 volume = std::clamp<int64_t>(value->int_value, 0, 200);
                 mods::log::debug("Setting volume from {} to {}", stream.getVolume(), volume);
-                stream.setVolume(volume);
+                stream.setVolume(static_cast<float>(volume) / 100.0f);
                 break;
 
             case Control::Pitch:
@@ -83,7 +84,7 @@ void setPlayerValue(ModContext*, void* data, const UiControlValue* value) {
                 break;
         }
     } catch (const std::exception& exception) {
-        mods::log::debug("Error in setPlayerValue");
+        printf("%s\n", exception.what());
     }
 }
 
@@ -142,6 +143,7 @@ void stop() {
 }
 
 void loadMusicPlayerTrack(const Entry& entry) {
+    mods::log::debug("Loading track");
     check(svc_file->check(mod_ctx, entry.location.c_str()), "Accessing music");
     FileStreamHandle file{};
     check(svc_file->open(mod_ctx, entry.location.c_str(), FILE_OPEN_READ, &file), "Opening file");
@@ -160,10 +162,12 @@ void loadMusicPlayerTrack(const Entry& entry) {
     next->location = entry.location;
     std::string nextLocation{entry.location};
     stop();
-    Z2DxGetMusicPlayerStream().setTrackFile(next.get());
+    musicPlayerTrack = std::move(next);
+    Z2DxGetMusicPlayerStream().setTrackFile(musicPlayerTrack.get());
     location = std::move(nextLocation);
     seekPercent = 0;
     message.clear();
+    mods::log::debug("Loaded track");
 }
 
 std::string displayName(const char* selected) {
@@ -211,6 +215,7 @@ bool enqueue(Entry entry) {
 enum class Pick { Open, Enqueue, Folder };
 
 void picked(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
+    mods::log::debug("Picked audio file");
     picking = false;
     if (result == MOD_UNAVAILABLE) {
         return;
@@ -259,10 +264,12 @@ void picked(ModContext*, ModResult result, const char* const* locations, uint32_
             ++libraryRevision;
         }
     } catch (const std::exception& exception) {
-        mods::log::debug("Error in picked");
+        printf("%s\n", exception.what());
         libraryMessage = exception.what();
         ++libraryRevision;
     }
+
+    mods::log::debug("Finished picked function");
 }
 
 void choose(Pick mode) {
@@ -282,6 +289,7 @@ void choose(Pick mode) {
 void startAt(double seconds, bool shouldPlay) {
     Z2DxTrackFile* track = Z2DxGetMPTrackFile();
     if (!track) {
+        mods::log::debug("Track is null");
         return;
     }
 
@@ -298,6 +306,7 @@ void startAt(double seconds, bool shouldPlay) {
     paused = !shouldPlay;
     wrapped = false;
     startPending = true;
+    mods::log::debug("startPending set to true");
     openRetries = 0;
     message.clear();
 }
@@ -368,11 +377,13 @@ void musicPlayerPressed(ModContext*, void* data) {
 
             case Control::Play:
                 if (!Z2DxGetMPTrackFile() && !queue.empty()) {
+                    mods::log::debug("Playing queued");
                     playQueued(0);
                     break;
                 }
 
                 if (paused) {
+                    mods::log::debug("Resuming");
                     // stream.resumePlayback();
                     paused = false;
                     playing = true;
@@ -381,6 +392,7 @@ void musicPlayerPressed(ModContext*, void* data) {
                     playing = true;
                     paused = false;
                 } else {
+                    mods::log::debug("Starting at track beginning");
                     startAt(0, true);
                 }
                 break;
@@ -408,8 +420,10 @@ void musicPlayerPressed(ModContext*, void* data) {
                 break;
         }
     } catch (const std::exception& exception) {
-        mods::log::debug("Error in musicPlayerPressed");
+        printf("%s\n", exception.what());
     }
+
+    mods::log::debug("Handled music player press");
 }
 
 ModResult addMusicPlayerControl(UiElementHandle pane, Control id, const char* label, UiControlKind kind = UI_CONTROL_BUTTON,
@@ -525,8 +539,10 @@ ModResult updateMusicPlayerView(ModContext*, void* data, ModError*) {
         return svc_ui->elem_set_text(mod_ctx, element, text.c_str());
     };
 
+
     Z2DxTrackFile* track = Z2DxGetMPTrackFile();
-    set(view.file, track ? track->name : "No music selected");
+    set(view.file, track ? track->name.c_str() : "No music selected");
+        // set(view.file, "Test");
     char info[180]{};
     if (track) {
         std::snprintf(info, sizeof(info), "%s · %u Hz · %s · %.1f MiB", track->decoder.format_name(),
@@ -540,11 +556,11 @@ ModResult updateMusicPlayerView(ModContext*, void* data, ModError*) {
     set(view.error, message);
     svc_ui->elem_set_class(mod_ctx, view.error, "music-hidden", message.empty());
     set(view.time, clock_text(positionSeconds) + " / " + clock_text(duration()));
-    set(view.next, queue.empty() ? "Queue empty" : "Up next: " + queue.front().name + " . " + std::to_string(queue.size()) + " queued");
+    set(view.next, queue.empty() ? "Queue empty" : "Up next: " + queue.front().name + " · " + std::to_string(queue.size()) + " queued");
     return svc_ui->elem_set_progress(mod_ctx, view.progress, duration() ? std::clamp(positionSeconds / duration(), 0.0, 1.0) : 0);
-}
 
-// MusicPlayerView playerView{};
+    return MOD_OK;
+}
 
 ModResult buildPlayer(ModContext* mod_ctx, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* data, ModError* error) {
     try {
@@ -590,7 +606,7 @@ ModResult buildPlayer(ModContext* mod_ctx, UiWindowHandle window, UiElementHandl
         check(addMusicPlayerControl(right, Control::Duck, "Duck game music", UI_CONTROL_TOGGLE), "Building playback control: Duck");
         return updateMusicPlayerView(mod_ctx, data, nullptr);
     } catch (const std::exception& exception) {
-        mods::log::debug("Error in buildPlayer");
+        printf("%s\n", exception.what());
         return MOD_ERROR;
     }
 }
@@ -604,11 +620,24 @@ void updateMusicPlayer() {
 
     Z2DxStream& stream = Z2DxGetMusicPlayerStream();
     if (startPending) {
+        mods::log::debug("Initializing stream");
+        if (Z2DxGetMPTrackFile()) {
+            mods::log::debug("Track exists");
+        }
+        stream.configureMPStream(volume, loop, fadeMs);
         stream.initPlayback(Z2DxGetMPTrackFile());
         startPending = false;
         message.clear();
     }
 
+    if (stream->isPlaying() && duckBgm) {
+        Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
+    }
+
     // Get stream position in seconds and update positionSeconds
     // Get stream wrapped bool value
+}
+
+bool getDuckBgm() {
+    return duckBgm;
 }

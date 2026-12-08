@@ -18,6 +18,13 @@ void Z2DxStream::configureStream(int64_t id, int64_t type) {
     loopStartPosMs = duration > 0 ? duration : 0;
 }
 
+void Z2DxStream::configureMPStream(int64_t volume, bool loop, int64_t fadeTimeMs) {
+    this->volume = static_cast<float>(volume) / 100.0f;
+    fadeStartVolume = volume;
+    fadeElapsedMs = 0;
+    shouldLoop = loop;
+}
+
 void Z2DxStream::initPlayback(Z2DxTrackFile* trackFile) {
     endPlayback();
 

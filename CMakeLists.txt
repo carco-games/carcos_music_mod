@@ -29,6 +29,7 @@ add_mod(carcos_music_mod
             src/Z2DxAudioLib/Z2DxStreamMgr.cpp
             vendor/miniaudio.c
         MOD_JSON mod.json
+        RES_DIR res
 )
 
 if (UNIX AND NOT APPLE)

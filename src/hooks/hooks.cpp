@@ -10,6 +10,7 @@
 // #include "d/d_com_inf_game.h"
 #include "m_Do/m_Do_audio.h"
 #include "Z2DxStreamMgr.hpp"
+#include "../ui/music_player.hpp"
 
 IMPORT_SERVICE(HookService, svc_hook);
 
@@ -215,7 +216,7 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
 }
 
 void onProcessBgmFramework(ModContext*, void*, void*, void*) {
-    if (Z2DxGetStreamMgr().checkDuck()) {
+    if (Z2DxGetStreamMgr().checkDuck() || getDuckBgm()) {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
     } else {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);

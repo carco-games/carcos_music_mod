@@ -3,6 +3,7 @@
 #include "ui/ui.hpp"
 #include "hooks/hooks.hpp"
 #include "Z2DxStreamMgr.hpp"
+#include "ui/music_player.hpp"
 
 DEFINE_MOD();
 
@@ -36,6 +37,7 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
 
 MOD_EXPORT ModResult mod_update(ModError*) {
     Z2DxGetStreamMgr().update();
+    updateMusicPlayer();
     return MOD_OK;
 }
 

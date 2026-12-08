@@ -225,7 +225,7 @@ bool supported_name(const std::string& name) {
            extension == "wav";
 }
 
-void listed(ModContext*, const FileEntry* entry, void* data) {
+void folderListed(ModContext*, const FileEntry* entry, void* data) {
     if (!entry || entry->is_directory || !entry->name || !entry->location ||
         !supported_name(entry->name)) {
         return;
@@ -243,7 +243,7 @@ void listed(ModContext*, const FileEntry* entry, void* data) {
 
 void picked_folder(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
     Folder folder{};
-    check(svc_file->list(mod_ctx, locations[0], listed, &folder), "Reading folder");
+    check(svc_file->list(mod_ctx, locations[0], folderListed, &folder), "Reading folder");
     std::sort(folder.entries.begin(), folder.entries.end(),
         [](const Entry& a, const Entry& b) { return a.name < b.name; });
     folder.folderPath = std::string(locations[0]);
@@ -373,7 +373,7 @@ void openMusicPlayer(ModContext*, void*) {
     try {
         check(svc_ui->window_push(mod_ctx, &desc, &g_musicPlayer), "Opening music player");
     } catch (const std::exception& exception) {
-        mods::log::debug("Error in openMusicPlayer");
+        printf(exception.what());
     }
 }
 
@@ -415,12 +415,12 @@ ModResult buildTrackReplacementGuide(ModContext*, UiWindowHandle, UiElementHandl
     control.label = "Replacing Tracks";
     control.on_pressed = do_nothing;
     control.help_rml =
-        "<b>How To Replace A Track:</b><br/>"
-        "1) Find the track you want to replace in the Main Music Menu<br/>"
-        "2) Set the 'Custom Track Filepath' to the song you want to use<br/>"
-        "3) Set any other customizations you would like to<br/>"
-        "4) Turn 'Play Original' to <b>Off</b>"
-        "5) Your custom track will now play instead of the original!<br/>";
+        "<b>How To Replace A Track:</b><br/><br/>"
+        "<b>1)</b> Find the track you want to replace in the Main Music Menu<br/>"
+        "<b>2)</b> Set the 'Custom Track Filepath' to the song you want to use<br/>"
+        "<b>3)</b> Set any other customizations you would like to<br/>"
+        "<b>4)</b> Turn 'Play Original' to <b>Off</b><br/>"
+        "<b>5)</b> Your custom track will now play instead of the original!<br/>";
     ModResult result = add_control(left, control);
     if (result != MOD_OK) {
         return result;
@@ -432,9 +432,9 @@ ModResult buildTrackReplacementGuide(ModContext*, UiWindowHandle, UiElementHandl
     control.label = "Setting Loops";
     control.on_pressed = do_nothing;
     control.help_rml =
-        "<b>How To Set A Loop</b><br/>"
-        "1) Find the track you want to loop in the Main Music Menu<br/>"
-        "2) Set 'Loop Start Pos (Ms)' to the millisecond position you want "
+        "<b>How To Set A Loop:</b><br/><br/>"
+        "<b>1)</b> Find the track you want to loop in the Main Music Menu<br/>"
+        "<b>2)</b> Set 'Loop Start Pos (Ms)' to the millisecond position you want "
         "the track to return to once it reaches its end<br/>";
     result = add_control(left, control);
     if (result != MOD_OK) {
@@ -447,11 +447,11 @@ ModResult buildTrackReplacementGuide(ModContext*, UiWindowHandle, UiElementHandl
     control.label = "Setting Fades";
     control.on_pressed = do_nothing;
     control.help_rml =
-        "<b>Setting Fade-Ins and Fade-Outs:</b><br/>"
-        "1) Find the track you want to fade in the Main Music Menu<br/>"
-        "2) Set 'Fade-In/Out Duration (Ms)' to the millisecond duration "
+        "<b>Setting Fade-Ins and Fade-Outs:</b><br/><br/>"
+        "<b>1)</b> Find the track you want to fade in the Main Music Menu<br/>"
+        "<b>2)</b> Set 'Fade-In/Out Duration (Ms)' to the millisecond duration "
         "of your desired fade<br/>"
-        "3) Any time your custom song plays, the fade will be applied accordingly!<br/><br/>"
+        "<b>3)</b> Any time your custom song plays, the fade will be applied accordingly!<br/><br/>"
         "<b>Note</b>: If your custom song already has a fade-in or fade-out in the track "
         "itself, setting the fades in the music menu is unnecessary";
     result = add_control(left, control);
@@ -465,18 +465,18 @@ ModResult buildTrackReplacementGuide(ModContext*, UiWindowHandle, UiElementHandl
     control.label = "Advanced Loop Tips";
     control.on_pressed = do_nothing;
     control.help_rml =
-        "The following is my personal process for creating a clean loop<br/>"
-        "1) Open an audio editing software such as Audacity and put the "
+        "The following is my personal process for creating a clean loop:<br/><br/>"
+        "<b>1)</b> Open an audio editing software such as Audacity and put the "
         "song to be edited on the track<br/>"
-        "2) Determine the millisecond starting position of the loop<br/>"
-        "3) Take a portion of the song prior to and ending at the starting loop position. "
+        "<b>2)</b> Determine the millisecond starting position of the loop<br/>"
+        "<b>3)</b> Take a portion of the song prior to and ending at the starting loop position. "
         "Copy the clip to a second track<br/>"
-        "4) Place a fade-in effect on the clip<br/>"
-        "5) Place a fade-out effect at the end of the original track<br/>"
-        "6) Place the clip wherever you see fit around the end of the song<br/>"
-        "7) Export the new song wherever you want to keep your custom songs<br/><br/>"
+        "<b>4)</b> Place a fade-in effect on the clip<br/>"
+        "<b>5)</b> Place a fade-out effect at the end of the original track<br/>"
+        "<b>6)</b> Place the clip wherever you see fit around the end of the song<br/>"
+        "<b>7)</b> Export the new song wherever you want to keep your custom songs<br/><br/>"
         "The end result should essentially be that your song crossfades into the "
-        "starting loop position<br/><b>Don't forget to set the loop start position "
+        "starting loop position<br/><br/><b>Don't forget to set the loop start position "
         "in the Main Music Menu of the mod!</b>";
     return add_control(left, control);
 }
@@ -484,14 +484,14 @@ ModResult buildTrackReplacementGuide(ModContext*, UiWindowHandle, UiElementHandl
 std::string checkBaseTrackAdded(std::string name) {
     std::string folderpath = Z2DxGetConfig().getBaseTracksFolderPath();
     if (folderpath == "") {
-        return "";
+        return name + " ";
     }
 
     if (checkBaseTrackExists(name, folderpath)) {
-        return "✓ " + name + " | ";
+        return "[X] " + name + " | ";
     }
 
-    return "";
+    return name + " ";
 }
 
 UiElementHandle carcoDefaultsStep1Elem = 0;
@@ -500,6 +500,7 @@ UiElementHandle carcoDefaultsStep3Elem = 0;
 UiElementHandle carcoDefaultsChecklistElem = 0;
 
 ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError*) {
+    mods::log::debug("Building Carco Defaults guide");
     // Step 1 - Understanding Carco Defaults Mode
     UiGroupDesc group = UI_GROUP_DESC_INIT;
     group.label = "Step 1 - Understanding Carco Defaults Mode";
@@ -507,13 +508,13 @@ ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle l
         return svc_ui->pane_add_rml(mod_ctx, pane,
             "Carco Defaults Mode is how you can set your game to use replacement tracks "
             "that I have personally curated! However, this mod does so without providing the base "
-            "music asset files. <b>This mod cannot and will not provide any raw audio assets!</b>"
+            "music asset files. <b>This mod cannot and will not provide any raw audio assets!</b><br/>"
             "There are multiple reasons why that is the case, but I still wanted to make a way to "
             "enjoy modern arrangements of this game's music with as little work from the user as possible.<br/>"
             "So I developed an audio editing system that will be able to take specific songs that you provide "
             "to the mod and edit them in all necessary ways for them to fit seamlessly into the game! "
             "This guide will walk you through the entire process of setting up everything the mod "
-            "needs to make Carco Defaults Mode work!<br/>"
+            "needs to make Carco Defaults Mode work!<br/><br/>"
             "<b>This mode is not required for the mod! You are free to replace tracks with whatever "
             "songs you would like!</b>",
             &carcoDefaultsStep1Elem
@@ -530,23 +531,23 @@ ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle l
     group.build = [](ModContext*, UiElementHandle pane, void*, ModError*) -> ModResult {
         return svc_ui->pane_add_rml(mod_ctx, pane,
             "The following steps will guide you in gathering and preparing the base tracks required "
-            "for Carco Defaults Mode.<br/>"
-            "1) Create a folder on your device where you will store the base tracks. The folder can "
+            "for Carco Defaults Mode:<br/><br/>"
+            "<b>1)</b> Create a folder on your device where you will store the base tracks. The folder can "
             "be named whatever you would like.<br/>"
-            "2) At the bottom of this guide is a checklist of songs that Carco Defaults Mode can "
+            "<b>2)</b> At the bottom of this guide is a checklist of songs that Carco Defaults Mode can "
             "edit. <b>There is no minimum requirement.</b> You can prepare as many base tracks as "
             "you would like and Carco Defaults Mode will edit whichever songs you provide.<br/>"
-            "3) You will need to get a clean recording of each song that you would like to use. "
+            "<b>3)</b> You will need to get a clean recording of each song that you would like to use. "
             "My recommendation is to use Audacity. It is free and has plenty of guides on how to record "
             "your device's audio. But you can get the recordings however you would like!<br/>"
-            "4) I recommend recording a couple of seconds of silence before each song, along with "
+            "<b>4)</b> I recommend recording a couple of seconds of silence before each song, along with "
             "padding at the end of the song. The end padding can be silence or whatever other audio occurs "
             "after the song. My editing system will find the first audible millisecond "
             "of the song and trim the track from there to a predefined end position. <b>Not following "
             "this step could result in unexpected audio being used by the mod.</b><br/>"
-            "5) Once you have your recording, save it as an audio file (.wav, .ogg, etc.) in the folder "
-            "from step 1 of this section. <b>The name of the recordings MUST match the checklist EXACTLY!</b></br>"
-            "6) Open the Carco Defaults menu from the mod's initial menu and set the base tracks folder "
+            "<b>5)</b> Once you have your recording, save it as an audio file (.wav, .ogg, etc.) in the folder "
+            "from step 1 of this section. <b>The name of the recordings MUST match the checklist EXACTLY!</b><br/>"
+            "<b>6)</b> Open the Carco Defaults menu from the mod's initial menu and set the base tracks folder "
             "to the folder with your recordings.<br/>",
             &carcoDefaultsStep2Elem
         );
@@ -562,14 +563,14 @@ ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle l
     group.build = [](ModContext*, UiElementHandle pane, void*, ModError*) -> ModResult {
         return svc_ui->pane_add_rml(mod_ctx, pane,
             "Once you have provided the mod with the filepath to you folder of recordings, you are "
-            "ready to use Carco Defaults Mode!<br/>"
-            "1) In the Carco Defaults Menu, click the button that says 'Create Carco Defaults'. This "
+            "ready to use Carco Defaults Mode!<br/><br/>"
+            "<b>1)</b> In the Carco Defaults Menu, click the button that says 'Create Carco Defaults'. This "
             "will do two things. Firstly, it will take your recordings and trim them down to the parts "
             "of each song needed by Carco Defaults Mode. Secondly, it will use those trimmed tracks to "
             "create every track that Carco Defaults Mode can make for use in the game.<br/>"
-            "2) Your game will likely look frozen, but don't panic! The mod is simply performing all the "
+            "<b>2)</b> Your game will likely look frozen, but don't panic! The mod is simply performing all the "
             "track editing operations. You should still be able to hear sound effects from the game.<br/>"
-            "3) Once you see the notification that Carco Defaults editing has been completed, click on the "
+            "<b>3)</b> Once you see the notification that Carco Defaults editing has been completed, click on the "
             "button that says 'Enable Carco Defaults Mode'. This will change the Main Music Menu settings "
             "to use the custom tracks created by Carco Defaults. And that's it! Enjoy!",
             &carcoDefaultsStep3Elem
@@ -586,23 +587,21 @@ ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle l
     group.build = [](ModContext*, UiElementHandle pane, void*, ModError*) -> ModResult {
         return svc_ui->pane_add_rml(mod_ctx, pane, "", &carcoDefaultsChecklistElem);
     };
-    result = svc_ui->pane_add_group(mod_ctx, left, right, &group, nullptr);
-    if (result != MOD_OK) {
-        return result;
-    }
+
+    return svc_ui->pane_add_group(mod_ctx, left, right, &group, nullptr);
 }
 
 ModResult updateCarcoDefaultsChecklist(ModContext*, void*, ModError*) {
     std::string checklist =
         "The checklist below lists out every song that Carco Defaults can edit. The format is:<br/>"
         "'Name you should give your recording' | 'Original song name' | 'Artist'<br/>"
-        "Once you have set the base tracks folder in the Carco Defaults menu, a checkmark will "
+        "Once you have set the base tracks folder in the Carco Defaults menu, '[X]' will "
         "appear beside each song you have already added in the folder!<br/><br/>"
         "- " + checkBaseTrackAdded("Armogohma") + "Twilit Arachnid Armogohma | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Blizzeta") + "Twilit Ice Mass Blizzeta | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Diababa") + "Twilit Parasite Diababa | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Faron_Light_Spirit") + "Light Spirit's Message | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Faron_Woods") + "Faron Woods | ZREO: Second Quest"
+        "- " + checkBaseTrackAdded("Faron_Woods") + "Faron Woods | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Fyrus") + "Twilight Princess: Fyrus Orchestral Arrangement | The Noble Demon<br/>"
         "- " + checkBaseTrackAdded("Ganon") + "Throne of the Demon Thief (Part 2) | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Ganondorf") + "Dark Lord Ganondorf | ZREO: Second Quest<br/>"
@@ -620,6 +619,11 @@ ModResult updateCarcoDefaultsChecklist(ModContext*, void*, ModError*) {
         "- " + checkBaseTrackAdded("Ook") + "Ook and the Boomerang | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Puppet_Zelda") + "Throne of the Demon Thief (Part 1) | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Ralis") + "Ralis, Prince of the Zoras | ZREO: Second Quest";
+
+    if (carcoDefaultsChecklistElem == 0) {
+        return MOD_OK;
+    }
+
     return svc_ui->elem_set_rml(mod_ctx, carcoDefaultsChecklistElem, checklist.c_str());
 }
 
@@ -638,6 +642,7 @@ void openGuides(ModContext*, void*) {
     UiWindowDesc desc = UI_WINDOW_DESC_INIT;
     desc.tabs = tabs;
     desc.tab_count = 2;
+    desc.rcss = "window { max-width: 1200dp; }";
     desc.on_closed = on_guide_close;
 
     if (svc_ui->window_push(mod_ctx, &desc, &g_guide) != MOD_OK) {
