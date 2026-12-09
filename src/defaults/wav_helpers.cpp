@@ -572,3 +572,66 @@ byteVec amplifyWav(const byteVec& sourceBytes, int64_t ampAmnt, uint32_t ampStar
 
     return result;
 }
+
+byteVec applyVolumeEnvelope(const byteVec& sourceBytes, const std::vector<VolumePoint>& points) {
+    const WavLayout wav = parseWav(sourceBytes);
+    checkFormat(wav);
+
+    if (points.empty()) {
+        return sourceBytes;
+    }
+
+    const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
+    const uint32_t channels = wav.channels;
+
+    std::vector<std::pair<uint64_t, float>> framePoints;
+    framePoints.reserve(points.size());
+
+    for (const auto& point : points) {
+        const uint64_t frame = convertMsToFrame(point.positionMs, wav.sampleRate);
+
+        if (frame > totalFrames) {
+            throw std::runtime_error("Volume envelope point exceeds WAV duration");
+        }
+
+        if (!std::isfinite(point.gainDb)) {
+            throw std::runtime_error("Invalid volume envelope gain");
+        }
+
+        framePoints.emplace_back(frame, point.gainDb);
+    }
+
+    byteVec result = sourceBytes;
+    size_t segment = 0;
+
+    for (uint64_t frame = 0; frame < totalFrames; ++frame) {
+        if (frame < framePoints.front().first || frame > framePoints.back().first) {
+            continue;
+        }
+
+        float gainDb;
+
+        while (segment + 1 < framePoints.size() - 1 && frame > framePoints[segment + 1].first) {
+            ++segment;
+        }
+
+        const auto& start = framePoints[segment];
+        const auto& end = framePoints[segment + 1];
+        const float progress = static_cast<float>(frame - start.first) / static_cast<float>(end.first - start.first);
+
+        // Interpolate gain
+        gainDb = start.second + (end.second - start.second) * progress;
+
+        const float multiplier = std::pow(10.0f, gainDb / 20.0f);
+
+        for (uint32_t channel = 0; channel < channels; ++channel) {
+            const uint64_t offset = wav.dataOffset + frame * wav.blockAlign + channel * sizeof(float);
+            float sample;
+            std::memcpy(&sample, result.data() + offset, sizeof(float));
+            sample *= multiplier;
+            std::memcpy(result.data() + offset, &sample, sizeof(float));
+        }
+    }
+
+    return result;
+}

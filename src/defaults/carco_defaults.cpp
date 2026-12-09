@@ -7,7 +7,6 @@
 #include <dr_wav.h>
 #include "dolphin/dvd.h"
 
-#define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
 
 IMPORT_SERVICE(HostService, svc_host);
@@ -319,7 +318,7 @@ byteVec clipOp_insertAndCut(const byteVec& sourceBytes, const ClipMetadata& clip
 
 std::vector<byteVec> splitTrack(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, uint32_t fadeOut, uint32_t fadeIn) {
     byteVec preSegment = trimWavBytes(sourceBytes, 0, startMs);
-    byteVec postSegment = trimWavBytes(sourceBytes, endMs, static_cast<uint32_t>(getWavDuration(sourceBytes)));
+    byteVec postSegment = trimWavBytes(sourceBytes, startMs, static_cast<uint32_t>(getWavDuration(sourceBytes)));
 
     // Check pre-segment fade-out
     if (fadeOut > 0) {
@@ -530,6 +529,14 @@ static bool processTrackEditing() {
     try {
         const fs::path trimmedFolder = getTrimmedFolder();
         for (const TrackMetadata metadata : TRACK_METADATA) {
+            const fs::path outputPath = getCarcoDefaultsDir() / (std::string(metadata.name) + ".wav");
+
+            // Skip if Carco Default has already been created
+            if (fs::is_regular_file(outputPath)) {
+                mods::log::debug("Carco Default already created: {}", outputPath.string());
+                continue;
+            }
+
             fs::path filePath = trimmedFolder / (std::string(metadata.baseTrackName) + ".wav");
             const std::string fileName = filePath.stem().string();
 
@@ -580,11 +587,15 @@ static bool processTrackEditing() {
                 workingBytes = clipOp_amplify(workingBytes, amplification);
             }
 
+            // Handle Volume envelopes
+            for (const auto& envelope : metadata.volumeEnvelopes) {
+                workingBytes = applyVolumeEnvelope(workingBytes, envelope.points);
+            }
+
             // Handle overall fades
             workingBytes = checkFades(workingBytes, metadata.trackFadeInMs, metadata.trackFadeOutMs);
 
             // Write resultant WAV file
-            const fs::path outputPath = getCarcoDefaultsDir() / (std::string(metadata.name) + ".wav");
             writeWavFile(outputPath, workingBytes);
         }
     } catch (const std::exception& e) {
@@ -710,7 +721,7 @@ void setCarcoDefaults(ModContext*, void*) {
             continue;
         }
 
-        if (trackType == TRACK_Cutscene || trackType == TRACK_Misc) continue; // Temp skip
+        if (trackType == TRACK_Misc) continue; // Temp skip
 
         TrackConfig& trackConfig = Z2DxGetTrackConfig(trackType, trackID);
         mods::log::debug("Setting track cvars for: {}", std::string(trackMetadata->name));

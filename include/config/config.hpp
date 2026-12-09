@@ -139,7 +139,6 @@ public:
         }
     }
 
-    // ModResult initialize(ModError* error);
     ModResult registerCvars(ModError* error);
 
     std::string getBaseTracksFolderPath() { return getOption<std::string>(baseTracksFolderPath, ""); }
@@ -163,23 +162,23 @@ private:
     ConfigGroup bossConfigs{{
         {"Diababa - Intro", true}, {"Diababa - Phase 1", true},
         {"Diababa - Phase 2", true}, {"Diababa - Ook Appears", true},
-        {"Diababa - Vulnerable", true}, {"Diababa - Ending", true},
+        {"Diababa - Vulnerable", true}, {"Diababa - Ending", true}, // BossDeath_d01.ast
         {"Fyrus - Intro", true}, {"Fyrus - Phase 1", true},
-        {"Fyrus - Vulnerable", true}, {"Fyrus - Ending", true},
+        {"Fyrus - Vulnerable", true}, {"Fyrus - Ending", true}, // BossDeath_d02.ast
         {"Morpheel - Intro 1", true}, {"Morpheel - Phase 1", true},
         {"Morpheel - Intro 2", true}, {"Morpheel - Phase 2", true},
-        {"Morpheel - Vulnerable", true}, {"Morpheel - Ending", true},
+        {"Morpheel - Vulnerable", true}, {"Morpheel - Ending", true}, // BossDeath_d03.ast
         {"Stallord - Intro 1", true}, {"Stallord - Phase 1", true},
         {"Stallord - Intro 2", true}, {"Stallord - Phase 2", true},
-        {"Stallord - Vulnerable", true}, {"Stallord - Ending", true},
+        {"Stallord - Vulnerable", true}, {"Stallord - Ending", true}, // BossDeath_d04.ast
         {"Blizzeta - Intro", true}, {"Blizzeta - Phase 1", true},
-        {"Blizzeta - Phase 2", true}, {"Blizzeta - Ending", true},
+        {"Blizzeta - Phase 2", true}, {"Blizzeta - Ending", true}, // BossDeath_d05.ast
         {"Armogohma - Intro", true}, {"Armogohma - Phase 1", true},
-        {"Armogohma - Vulnerable", true}, {"Armogohma - Phase 2", true},
-        {"Armogohma - Ending", true},
+        {"Armogohma - Vulnerable", true}, {"Armogohma - Phase 2", true}, // e_goma_d02.ast
+        {"Armogohma - Ending", true}, // BossDeath_d06.ast
         {"Argorok - Intro 1", true}, {"Argorok - Phase 1", true},
         {"Argorok - Intro 2", true}, {"Argorok - Phase 2", true},
-        {"Argorok - Vulnerable", true}, {"Argorok - Ending", true},
+        {"Argorok - Vulnerable", true}, {"Argorok - Ending", true}, // BossDeath_d07.ast
         {"Zant - Intro", true}, {"Zant - Phase 1", true},
         {"Zant - Phase 2", true}, {"Zant - Phase 3", true},
         {"Zant - Phase 4", true},
@@ -191,21 +190,26 @@ private:
     }, 2};
 
     ConfigGroup minibossConfigs{{
-        {"Ook - Intro", true}, {"Ook - Battle", true},
-        {"Ook - Vulnerable", true}, {"Ook - Ending", true},
+        {"Ook - Intro", true}, // BoomBoss_d01.ast
+        {"Ook - Battle", true},
+        {"Ook - Vulnerable", true},
+        {"Ook - Ending", true}, // BoomBoss_d02.ast
         {"Dangoro - Intro", true}, {"Dangoro - Battle", true},
         {"Twilit Bloat - Intro", true}, {"Twilit Bloat - Battle", true},
         {"Deku Toad - Intro", true}, {"Deku Toad - Battle", true},
         // Probably need to account for in-air change in music
+        {"Death Sword - Intro"}, // e_variant_d01.ast 
+        {"Darknut - Intro"}, // e_tn_d01.ast
         {"Darknut - Battle", true},
         {"Phantom Zant - Intro 1", true}, {"Phantom Zant - Intro 2", true},
         {"Phantom Zant - Battle", true},
     }, 3};
 
     ConfigGroup cutsceneConfigs{{
-        {"Title Screen"}, {"Demo 01-01 - Link And Rusl"},
+        {"Demo 01-01 - Link And Rusl"},
         {"Demo 01-02 - Meet Ilia"}, {"Ordon Demo 01 - Ilia Takes Epona"},
         {"Ordon Demo 02 - Ilia's Theme"}, {"Ordon Demo 03 - Into The Twilight"},
+        {"Demo 04B - Link Transforms"},
         {"Demo 06-01A - Meet Midna"}, {"Demo 06-01B - Get Out Of Cell"},
         {"Demo 06-02 - Meet Midna Outside Cell"},
         {"Demo 07-01 - Meet Cloaked Figure"}, {"Demo 07-02A - Hyrule Castle Taken"},
@@ -213,44 +217,59 @@ private:
         {"Demo 07-04 - Zelda Reveals Herself"},
         {"Demo 09-00 - Meet Ordona"}, {"Demo 09-01-02 - Twilight Overtakes Hyrule"},
         {"Demo 09-03 - Light Spirit Ordona"},
-        {"Demo 11-01 - Faron Twilight Cleared"},
-        {"Demo 11-02 - Light Spirit Faron"}, {"Demo 11-03 - Legendary Hero"},
-        {"Demo 13-01 - Children In Twilight"}, {"Demo 13-02 - ???"},
-        {"Demo 14-01 - Eldin Twilight Cleared"}, {"Demo 14-02 - Light Spirit Eldin"},
-        {"Demo 14-03 - Reunited With Children"}, {"Demo 14-04 - The Gorons"},
-        {"Demo 15 - Colin Kidnapped"}, {"King Bulblin Battle - Confrontation"},
-        {"King Bulblin Battle - Victory"}, {"Demo 16 - Colin Saved"},
-        {"Demo 17-01 - Goron Mines Cleared"}, {"Demo 17-02 - Colin Okay"},
-        {"Demo 18-01 - Lanayru Twilight Cleared"}, {"Demo 18-02 - Light Spirit Lanayru"},
-        {"Demo 18-03 - History Of Light And Shadow"},
-        {"Demo 19-01 - Find Ilia (A)"}, {"Demo 19-02 - Find Ilia (B)"},
-        {"Demo 19-03 - Prepare Escort"},
-        {"Demo 20-01 - Meet Zant"}, {"Demo 20-02 - The Shadow Crystal"},
-        {"Demo 20-03 - Zant And Midna"}, {"Demo 20-04 - Midna Sent To Light"},
+        {"Demo 11-00 - Faron Twilight Cleared"},
+        {"Demo 11-01 - Light Spirit Faron"}, {"Demo 11-02 - Legendary Hero"},
+        {"Demo 13-01 - Children In Twilight"}, {"Demo 13-02 - Link Will Save Us"},
+        {"Demo 14-00 - Eldin Twilight Cleared"}, {"Demo 14-01 - Light Spirit Eldin"},
+        {"Demo 14-02A - Reunited With Children"}, {"Demo 14-02B - The Gorons"},
+        {"Demo 36-01 - Epona Appears"}, {"Demo 36-02 - Epona Calmed"},
+        {"Demo 15 - Colin Kidnapped"}, {"Horse Battle Demo 01 - Confrontation"},
+        {"Horse Battle Demo 03 - Victory"}, {"Demo 16 - Colin Saved"},
+        {"Demo 17-01 - Post Goron Mines"}, {"Demo 17-02 - Colin Okay"},
+        {"Demo 18-00 - Lanayru Twilight Cleared"}, {"Demo 18-01 - Light Spirit Lanayru"},
+        {"Demo 18-02 - History Of Light And Shadow"},
+        {"Demo 19-01A - Find Ilia (A)"}, {"Demo 19-01B - Find Ilia (B)"},
+        {"Demo 19-02 - Prepare Escort"}, {"Demo 35 - Prince Ralis"},
+        {"Demo 20-01 - Zant Appears"}, {"Demo 20-02 - Zant Takes The Fused Shadows"},
+        {"Demo 20-03 - Zant Tempts Midna"}, {"Demo 20-04 - Midna Sent To Light"},
         {"Demo 21-01 - Meet Zelda Again"}, {"Demo 21-02 - Zelda Saves Midna"},
-        {"Demo 21-03 - ???"}, {"Demo 22-01 - Pull The Master Sword"},
-        {"Demo 22-02 - Hold The Master Sword"}, {"Demo 22-03 - Find Mirror Of Twilight"},
-        {"Demo 23-01 - Midna And The Twilight"}, {"Demo 23-02 - Zant Usurps The Throne"},
-        {"Demo 24-01 - Palace Of Twilight"}, {"Demo 24-02 - The Twilight Princess"},
-        {"Demo 24-03 - Zant Defeats Midna"}, {"Demo 24-04 - Midna Finds Link"},
-        {"Demo 24-05 - Ready To Face Zant"},
+        {"Demo 21-03 - Hyrule Castle Barrier"}, {"Demo 22-01A - Pull The Master Sword"},
+        {"Demo 22-01B - Hold The Master Sword"}, {"Demo 22-02 - Find Mirror Of Twilight"},
+        {"Demo 23-02 - Midna And The Twilight"}, {"Demo 23-04 - Zant Usurps The Throne"},
+        {"Demo 32-390 - Mirror Of Twilight Broken"}, {"Demo 32-1060 Loop - The Sages"},
+        {"Demo 32A-120 - Ganondorf"}, {"Demo 37-01 - Ilia Remembers"},
+        {"Demo 24-01A - Midna Talks About The Twilight Realm"}, {"Demo 24-01B - The Twilight Princess"},
+        {"Demo 24-02 - Zant Curses Midna"}, {"Demo 24-03 - Midna Finds Link"}, {"Demo 24-04 - Midna's Resolve"},
+        {"Demo 33-01 - Zant Confronted"}, {"Demo 33-02 - Zant Crashes Out"},
+        {"Demo 33-03 - Zant's Despair"}, {"Demo 33-04-05 - Ganondorf Appears To Zant"},
         {"Demo 25-01 - Fused Shadows Returned"}, {"Demo 25-02 - Zant's Death"},
-        {"Demo 25-03 - Midna Kills Zant"},
-        {"Demo 26 - ???"},
-        {"Demo 27-01 - Ganondorf Revealed"}, // Figure out all Demo 27 stuff
-        {"Demo 28-01 - Midna And Zelda"}, {"Demo 28-02 - Midna Transforms"},
-        {"Demo 28-03 - Ganondorf Alive"}, {"Demo 28-04 - Midna's Helmet Destroyed"},
-        {"Demo 28-05 - The Light Arrows"}, {"Demo 28-06 - Zelda And Link"},
-        {"Demo 29 - Ganondorf's Death"},
-        {"Demo 30-01 - Midna Alive"}, {"Demo 30-02 - Midna Purified"},
-        {"Demo 32 - ???"},
-        {"Demo 33 - ???"},
-        {"Demo 35 - ???"},
-        {"Staff Credits (A)"}, {"Staff Credits (B)"},
-        {"Midna Destorys Mirror Of Twilight"}
+        {"Demo 25-03 - Zant Defeated"},
+        {"Demo 26 - Midna Destroys The Barrier"},
+        {"Demo 27-1094 Loop - Ganondorf Revealed"}, {"Demo 27-313 - Zelda Captive"},
+        {"Demo 27-4628 - Zelda Possessed"}, {"Demo 27-5750 Loop - Puppet Zelda Approaches"},
+        {"Demo 27-02 - Zelda Purified"}, {"Ganon Demo 01 - Dark Beast Ganon"},
+        {"Demo 28-01A - Zelda Revived"}, {"Demo 28-01B - Midna Fights Ganondorf"},
+        {"Demo 28-02A - Ganondorf Alive"}, {"Demo 28-02B"},
+        {"Demo 28-03A - Light Arrows"}, {"Demo 28-03B - Zelda And Link"},
+        {"Demo 29-01 - Ganondorf's Death"},
+        {"Demo 30-01A - Light Spirits Revive Midna"}, {"Demo 30-01B - Link Runs To Midna"},
+        {"Staff Roll 01"},
+        {"Demo 30-02 - Midna Destroys Mirror Of Twilight"},
+        {"Staff Roll 02"}
     }, 4};
 
-    ConfigGroup miscConfigs{{}, 5};
+    ConfigGroup miscConfigs{{
+        {"Title Screen"}, {"Demo Movie Song"},
+        {"Flight By Fowl"}, {"Fyer Fixing Cannon"},
+        {"Get Hidden Skill"}, // ouigi_get.ast
+        {"Great Fairy Music"},
+        {"Midna's Lament"},
+        {"Menu Music"}, // menu_select.ast
+        {"Plumm Fruit Game"}, {"Talking To Impaz"}, // hiding_village_d02.ast
+        {"Resistance Helps Link at Hyrule Castle"},
+        {"Yeto And Yeta Embrace"}, {"Post Yeto And Yeta Embrace"},
+        {""}
+    }, 5};
 
     std::vector<ConfigGroup*> configGroups =
         {&generalAreaConfigs, &dungeonConfigs, &bossConfigs,

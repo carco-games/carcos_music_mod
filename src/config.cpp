@@ -45,23 +45,27 @@ std::string constructCvarName(const std::string& name, std::string suffix) {
 }
 
 ModResult Config::registerCvars(ModError* error) {
-    mods::log::debug("Registering cvars");
+    // mods::log::debug("Registering cvars");
     ModResult result;
     for (auto& group : configGroups) {
         for (auto& trackConfig : group->getTrackConfigs()) {
             std::string name = trackConfig.getName();
+
+            // Clean cvar name
             name.erase(std::remove(name.begin(), name.end(), '\''), name.end());
             name.erase(std::remove(name.begin(), name.end(), '?'), name.end());
             name.erase(std::remove(name.begin(), name.end(), '('), name.end());
             name.erase(std::remove(name.begin(), name.end(), ')'), name.end());
-            mods::log::debug("Track config name: {}", name);
+            name.erase(std::remove(name.begin(), name.end(), '&'), name.end());
+
+            // mods::log::debug("Track config name: {}", name);
             std::string cvarName = constructCvarName(name, "PlayOriginal");
-            mods::log::debug("Cvar name: {}", cvarName);
+            // mods::log::debug("Cvar name: {}", cvarName);
             result = register_cvar<bool>(cvarName.c_str(), true, trackConfig.getPlayOriginal().getCvar(), error);
             if (result != MOD_OK) {
                 return mods::set_error(error, result, "Failed to register PlayOriginal");
             }
-            mods::log::debug("Registered play original cvar");
+            // mods::log::debug("Registered play original cvar");
 
             cvarName = constructCvarName(name, "Filepath");
             result = register_cvar<std::string>(cvarName.c_str(), "", trackConfig.getFilepath().getCvar(), error);

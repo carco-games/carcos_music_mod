@@ -14,6 +14,33 @@ endif ()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchDusklight.cmake")
 add_subdirectory("${DUSKLIGHT_DIR}/sdk" dusklight-sdk EXCLUDE_FROM_ALL)
 
+# Build vgmstream
+set(BUILD_CLI OFF CACHE BOOL "" FORCE)
+
+if (WIN32)
+    set(BUILD_WINAMP OFF CACHE BOOL "" FORCE)
+    set(BUILD_XMPLAY OFF CACHE BOOL "" FORCE)
+    set(BUILD_FB2K OFF CACHE BOOL "" FORCE)
+else()
+    set(BUILD_V123 OFF CACHE BOOL "" FORCE)
+    set(BUILD_AUDACIOUS OFF CACHE BOOL "" FORCE)
+endif()
+
+# Disable optional external codec dependencies for the initial build.
+set(USE_MPEG OFF CACHE BOOL "" FORCE)
+set(USE_VORBIS OFF CACHE BOOL "" FORCE)
+set(USE_FFMPEG OFF CACHE BOOL "" FORCE)
+set(USE_SPEEX OFF CACHE BOOL "" FORCE)
+set(USE_CELT OFF CACHE BOOL "" FORCE)
+
+# Disable standalone applications and plugins.
+set(BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(BUILD_WINAMP OFF CACHE BOOL "" FORCE)
+set(BUILD_XMPLAY OFF CACHE BOOL "" FORCE)
+set(BUILD_FB2K OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(vendor/vgmstream EXCLUDE_FROM_ALL)
+
 add_mod(carcos_music_mod
         FEATURES game fmt          # add webgpu for GfxService
         SOURCES 
@@ -32,6 +59,8 @@ add_mod(carcos_music_mod
         RES_DIR res
 )
 
+target_link_libraries(carcos_music_mod PRIVATE libvgmstream)
+
 if (UNIX AND NOT APPLE)
     target_link_libraries(carcos_music_mod PRIVATE
         pthread
@@ -45,6 +74,7 @@ endif()
 
 target_include_directories(carcos_music_mod PRIVATE
     vendor
+    vendor/vgmstream/src
     include/
     include/config
     include/ui

@@ -10,8 +10,9 @@ class Z2DxTrackFile;
 
 class Z2DxStreamMgr {
 public:
-    void loadTrack(int64_t trackID, int64_t trackType);
+    void loadTrack(int64_t trackID, int64_t trackType, uint32_t demoID = 0);
     void stopBgmMusic();
+    void stopDemoMusic(uint32_t demoID);
     bool checkStreamPlaying(StreamType type);
     bool checkDuck();
     void update();
@@ -34,3 +35,4 @@ bool Z2DxGetMPWrapped();
 void Z2DxSetMPWrapped(bool value);
 bool Z2DxGetMPShouldLoop();
 void Z2DxSetMPShouldLoop(bool value);
+// bool Z2DxGetFadeComplete();

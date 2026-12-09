@@ -12,13 +12,110 @@
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "stb_vorbis.c"
+extern "C" {
+#include "libvgmstream.h"
+#include "libvgmstream_streamfile.h"
+}
+
+namespace AstHelpers {
+
+struct MemoryStream {
+    const std::byte* data;
+    size_t size;
+    std::string filename;
+};
+
+int memoryRead(void* userData, uint8_t* dst, int64_t offset, int length) {
+    auto* stream = static_cast<MemoryStream*>(userData);
+
+    if (!stream || !dst || offset < 0 || length <= 0) {
+        return 0;
+    }
+
+    const auto start = static_cast<uint64_t>(offset);
+    if (start >= stream->size) {
+        return 0;
+    }
+
+    const size_t available = stream->size - static_cast<size_t>(start);
+    const size_t count = std::min(available, static_cast<size_t>(length));
+
+    std::memcpy(dst, stream->data + start, count);
+    return static_cast<int>(count);
+}
+
+int64_t memoryGetSize(void* userData) {
+    const auto* stream = static_cast<MemoryStream*>(userData);
+    return stream ? stream->size : 0;
+}
+
+const char* memoryGetName(void* userData) {
+    const auto* stream = static_cast<MemoryStream*>(userData);
+    return stream ? stream->filename.c_str() : "";
+}
+
+libstreamfile_t* memoryOpen(void* userData, const char* filename) {
+    const auto* original = static_cast<MemoryStream*>(userData);
+
+    if (!original || !filename || original->filename != filename) {
+        return nullptr;
+    }
+
+    auto stream = std::make_unique<MemoryStream>(*original);
+    auto file = std::make_unique<libstreamfile_t>();
+
+    file->user_data = stream.get();
+    file->read = memoryRead;
+    file->get_size = memoryGetSize;
+    file->get_name = memoryGetName;
+    file->open = memoryOpen;
+    file->close = [](libstreamfile_t* sf) {
+        if (!sf) {
+            return;
+        }
+
+        delete static_cast<MemoryStream*>(sf->user_data);
+        delete sf;
+    };
+
+    stream.release();
+    return file.release();
+}
+
+libstreamfile_t* createMemoryStreamFile(std::span<const std::byte> bytes) {
+    auto stream = std::make_unique<MemoryStream>();
+    stream->data = bytes.data();
+    stream->size = static_cast<int64_t>(bytes.size());
+    stream->filename = "audio.ast";
+
+    auto file = std::make_unique<libstreamfile_t>();
+    file->user_data = stream.get();
+    file->read = memoryRead;
+    file->get_size = memoryGetSize;
+    file->get_name = memoryGetName;
+    file->open = memoryOpen;
+    file->close = [](libstreamfile_t* sf) {
+        if (!sf) {
+            return;
+        }
+
+        delete static_cast<MemoryStream*>(sf->user_data);
+        delete sf;
+    };
+
+    stream.release();
+    return file.release();
+}
+
+}; // AstHelpers
 
 struct Z2DxDecoder::Impl {
-    enum class Kind { None, Mp3, Flac, Wav, Vorbis } kind{};
+    enum class Kind { None, Mp3, Flac, Wav, Vorbis, Ast } kind{};
     drmp3 mp3{};
     drwav wav{};
     drflac* flac{};
     stb_vorbis* vorbis{};
+    libvgmstream_t* vgmstream{};
 
     uint32_t rate{}, channels{};
     uint64_t length{};
@@ -41,6 +138,10 @@ struct Z2DxDecoder::Impl {
 
         if (vorbis) {
             stb_vorbis_close(vorbis);
+        }
+
+        if (vgmstream) {
+            libvgmstream_free(vgmstream);
         }
     }
 };
@@ -95,6 +196,39 @@ void Z2DxDecoder::open(std::span<const std::byte> bytes) {
         if (!drmp3_seek_to_pcm_frame(&next->mp3, 0)) {
             throw std::runtime_error("Cannot rewind this MP3 file.");
         }
+    } else {
+        // AST decoder
+        next->vgmstream = libvgmstream_init();
+
+        if (!next->vgmstream) {
+            throw std::runtime_error{"Could not initialize vgmstream decoder"};
+        }
+
+        libvgmstream_config_t config{};
+        config.ignore_loop = true;
+        config.force_sfmt = LIBVGMSTREAM_SFMT_FLOAT;
+
+        libvgmstream_setup(next->vgmstream, &config);
+
+        auto* streamFile = AstHelpers::createMemoryStreamFile(bytes);
+        const int result = libvgmstream_open_stream(next->vgmstream, streamFile, 0);
+        streamFile->close(streamFile);
+        // libstreamfile_close(streamFile);
+
+        if (result < 0 || !next->vgmstream->format) {
+            throw std::runtime_error{
+                "Unsupported or damaged audio file. Choose MP3, "
+                "Ogg Vorbis, FLAC, WAV, or a supported AST file."
+            };
+        }
+
+        const auto* format = next->vgmstream->format;
+
+        next->kind = Impl::Kind::Ast;
+        next->rate = static_cast<uint32_t>(format->sample_rate);
+        next->channels = static_cast<uint32_t>(format->channels);
+        next->length = format->play_samples > 0 ?
+            static_cast<uint64_t>(format->play_samples) : 0;
     }
 
     if (next->channels < 1 || next->channels > 2 || next->rate < 8000 || next->rate > 192000) {
@@ -124,6 +258,50 @@ uint32_t Z2DxDecoder::read(std::span<float> interleaved) {
         case Impl::Kind::Vorbis:
             return stb_vorbis_get_samples_float_interleaved(impl->vorbis, impl->channels,
                 interleaved.data(), static_cast<int>(frames * impl->channels));
+        case Impl::Kind::Ast: {
+                // AST reader
+                size_t framesWritten = 0;
+                const size_t capacityFrames = interleaved.size() / impl->channels;
+
+                while (framesWritten < capacityFrames) {
+                    if (impl->bufferOffset < impl->bufferedFrames) {
+                        const size_t available = impl->bufferedFrames - impl->bufferOffset;
+                        const size_t framesToCopy = std::min(available, capacityFrames - framesWritten);
+                        const auto* samples = static_cast<const float*>(impl->vgmstream->decoder->buf);
+                        const size_t sourceOffset = impl->bufferOffset * impl->channels;
+                        const size_t destinationOffset = framesWritten * impl->channels;
+                        const size_t sampleCount = framesToCopy * impl->channels;
+
+                        std::copy_n(samples + sourceOffset, sampleCount, interleaved.data() + destinationOffset);
+
+                        impl->bufferOffset += framesToCopy;
+                        framesWritten += framesToCopy;
+                        continue;
+                    }
+
+                    const auto* state = impl->vgmstream->decoder;
+                    if (state && state->done) {
+                        break;
+                    }
+
+                    if (libvgmstream_render(impl->vgmstream) < 0) {
+                        throw std::runtime_error{"vgmstream failed while decoding ast"};
+                    }
+
+                    const auto* decoded = impl->vgmstream->decoder;
+                    impl->bufferedFrames = static_cast<size_t>(std::max(decoded->buf_samples, 0));
+                    impl->bufferOffset = 0;
+
+                    if (impl->bufferedFrames == 0) {
+                        if (decoded->done) {
+                            break;
+                        }
+                        break;
+                    }
+                }
+
+                return static_cast<uint32_t>(framesWritten);
+        }
         default:
             return 0;
     }
@@ -144,6 +322,11 @@ bool Z2DxDecoder::seek(uint64_t frame) {
         case Impl::Kind::Vorbis:
             return frame <= std::numeric_limits<unsigned int>::max() &&
                 stb_vorbis_seek(impl->vorbis, frame);
+        case Impl::Kind::Ast:
+            libvgmstream_seek(impl->vgmstream, static_cast<int64_t>(frame));
+            impl->bufferedFrames = 0;
+            impl->bufferOffset = 0;
+            return true;
         default:
             return false;
     }
@@ -167,6 +350,8 @@ const char* Z2DxDecoder::format_name() const {
             return "WAV";
         case Impl::Kind::Vorbis:
             return "Ogg Vorbis";
+        case Impl::Kind::Ast:
+            return impl->vgmstream->format->meta_name;
         default:
             return "None";
     }

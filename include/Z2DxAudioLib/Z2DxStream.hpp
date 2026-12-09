@@ -5,7 +5,7 @@ class Z2DxTrackFile;
 
 class Z2DxStream {
 public:
-    void configureStream(int64_t id, int64_t type);
+    void configureStream(int64_t id, int64_t type, uint32_t demoID = 0);
     void configureMPStream(int64_t volume, bool loop, int64_t fadeTimeMs);
     void initPlayback(Z2DxTrackFile* trackFile);
     bool playback();
@@ -13,12 +13,19 @@ public:
     void fadeOutStream(int64_t fadeTimeMs, float targetVolume);
     void endPlayback();
 
+    // Playing
     bool isPlaying() { return playing; }
+    void setPlaying(bool value) { playing = value; }
+
     bool isPaused() { return paused; }
     bool checkTrackPlaying(int64_t id) { return id == streamID && playing ? true : false; }
 
     // Stream ID
     int64_t getStreamID() { return streamID; }
+
+    // Demo ID
+    uint32_t getDemoID() { return demoID; }
+    void setDemoID(uint32_t id) { demoID = id; }
 
     // Stream Type
     int64_t getStreamType() { return streamType; }
@@ -50,11 +57,16 @@ public:
     // Wrapped
     bool getWrapped() { return wrapped; }
     void setWrapped(bool value) { wrapped = value; }
+
+    // Fade Complete
+    bool getFadeComplete() { return fadeComplete; };
+    void setFadeComplete(bool value) { fadeComplete = value; }
 private:
     static void streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
 
     int64_t streamID;
     int64_t streamType;
+    int64_t demoID;
     Z2DxTrackFile* trackFile;
     int64_t baseVolume;
     float volume;

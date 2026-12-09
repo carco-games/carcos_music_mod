@@ -2,9 +2,10 @@
 #include "Z2DxStream.hpp"
 #include "Z2DxDecoder.hpp"
 
-void Z2DxStream::configureStream(int64_t id, int64_t type) {
+void Z2DxStream::configureStream(int64_t id, int64_t type, uint32_t demoID) {
     streamID = id;
     streamType = type;
+    this->demoID = demoID;
 
     TrackConfig& trackConfig = Z2DxGetTrackConfig(type, id);
     baseVolume = Z2DxGetVolume(trackConfig);
@@ -83,10 +84,10 @@ bool Z2DxStream::playback() {
 }
 
 void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
-    mods::log::debug("Playback enabled: {}", playbackEnabled);
-    mods::log::debug("Volume: {}", volume);
-    mods::log::debug("Channels: {}", trackFile->decoder.channels());
-    mods::log::debug("Sample rate: {}", trackFile->decoder.sample_rate());
+    // mods::log::debug("Playback enabled: {}", playbackEnabled);
+    // mods::log::debug("Volume: {}", volume);
+    // mods::log::debug("Channels: {}", trackFile->decoder.channels());
+    // mods::log::debug("Sample rate: {}", trackFile->decoder.sample_rate());
     if (!playbackEnabled || !trackFile) {
         const size_t sampleCount = static_cast<size_t>(frameCount) *
             (trackFile ? trackFile->decoder.channels() : 2);

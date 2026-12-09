@@ -11,7 +11,7 @@
 #include "m_Do/m_Do_audio.h"
 #include "Z2DxStreamMgr.hpp"
 #include "../ui/music_player.hpp"
-#include "JSystem/JAudio2/JAIStreamMgr.h"
+#include "JSystem/JAudio2/JAIStream.h"
 
 IMPORT_SERVICE(HookService, svc_hook);
 
@@ -23,15 +23,55 @@ DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
 DEFINE_HOOK(&Z2SceneMgr::sceneBgmStart, SceneBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
 DEFINE_HOOK_SYMBOL("JAIStreamMgr::startSound", bool(JAIStreamMgr*, JAISoundID, JAISoundHandle*, const JGeometry::TVec3<f32>*, std::shared_ptr<dusk::mods::svc::audio_res::bst::StreamReplacementSlot>), StartSound);
+// #ifdef _MSVC_LANG
+// DEFINE_HOOK_SYMBOL("?stop@JAIStreamMgr@@QEAAXI@Z", void(JAIStreamMgr*, u32), Stop);
+// DEFINE_HOOK_SYMBOL("?stop@JAIStreamMgr@@QEAAXXZ", void(JAIStreamMgr*), Stop2);
+// #else
+// #endif
+DEFINE_HOOK_SYMBOL("JAIStream::die_JAIStream_", void(JAIStream*), Stop);
+
+void playTrack(int64_t trackID, int64_t trackType, uint32_t demoID = 0) {
+    Z2DxGetStreamMgr().loadTrack(trackID, trackType, demoID);
+}
 
 HookAction onStartSound(ModContext*, void* args, void*, void*) {
     JAISoundID id = mods::arg<JAISoundID>(args, 1);
     mods::log::debug("ID: {}", static_cast<u32>(id.id_.composite_));
+    u32 demoID = static_cast<u32>(id.id_.composite_);
+
+    switch (demoID) {
+        case 33554507:
+            playTrack(DEMO_01_01, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case 33554508:
+            playTrack(DEMO_01_02, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case 33554449:
+            playTrack(DEMO_ORDON_01, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case 33554450:
+            playTrack(DEMO_ORDON_02, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case 33554451:
+            playTrack(DEMO_ORDON_03, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case 33554455:
+            playTrack(DEMO_04B, TrackType::TRACK_Cutscene, demoID);
+            break;
+    }
+
     return HOOK_CONTINUE;
 }
 
-void playTrack(int64_t trackID, int64_t trackType) {
-    Z2DxGetStreamMgr().loadTrack(trackID, trackType);
+HookAction onStop(ModContext*, void* args, void*, void*) {
+    JAIStream* stream = mods::arg<JAIStream*>(args, 0);
+    Z2DxGetStreamMgr().stopDemoMusic(stream->getID());
+    return HOOK_CONTINUE;
 }
 
 HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
@@ -226,8 +266,10 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
 void onProcessBgmFramework(ModContext*, void*, void*, void*) {
     if (Z2DxGetStreamMgr().checkDuck() || getDuckBgm()) {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
+        Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
     } else {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
+        Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
     }
 }
 
@@ -303,8 +345,11 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
             // playTrack(MISC_FILE_SELECT, TrackType::TRACK_Misc);
             break;
 
-        case 0x200000A: // ???
+        case 0x2000004: // ???
             break;
+
+        // case 0x200000A: // ???
+        //     break;
 
         case 0x200000D:
             // playTrack(BOSS_OOK_INTRO, TrackType::TRACK_Boss);
@@ -397,14 +442,14 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
         case 0x200005E: // ???
             break;
 
-        case 0x200005F: // ???
+        case 0x200005F: // ??? - spirit.ast
             break;
 
         case 0x2000062:
             // playTrack(DEMO_GANON_PHASE_1_INTRO, TrackType::TRACK_Cutscene);
             break;
 
-        case 0x200007C: // ???
+        case 0x200007C: // ??? - church_d01.ast
             break;
     }
 
@@ -478,5 +523,7 @@ ModResult HooksManager::initialize(ModError* error) {
     POST_HOOK(ProcessBgmFramework, onProcessBgmFramework, "Failed to hook processBgmFramework");
     // POST_HOOK(SetSceneName, onSetSceneNamePost, "Failed to hook setSceneName");
     PRE_HOOK(StartSound, onStartSound, "Failed to hook startSound");
+    PRE_HOOK(Stop, onStop, "Failed to hook stop");
+    // PRE_HOOK(Stop2, onStop, "Failed to hook stop");
     return result;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Z2DxStreamMgr.hpp"
+#include "track_metadata.hpp"
 
 using byteVec = std::vector<std::byte>;
 
@@ -110,3 +111,4 @@ byteVec insertSilence(const byteVec& firstBytes, const byteVec& secondBytes, uin
 byteVec samplesToWav(const std::vector<float>& samples, uint32_t sampleRate, uint32_t channels);
 
 byteVec amplifyWav(const byteVec& sourceBytes, int64_t ampAmnt, uint32_t ampStartPosMs, uint32_t ampEndPosMs, bool isRise, bool ampAll);
+byteVec applyVolumeEnvelope(const byteVec& sourceBytes, const std::vector<VolumePoint>& points);
