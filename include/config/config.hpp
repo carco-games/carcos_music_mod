@@ -51,18 +51,18 @@ public:
         this->name = name;
         this->isBossTrack = isBossTrack;
     }
-    std::string getName() { return name; }
+    std::string& getName() { return name; }
     int64_t getTrackType() { return trackType; }
     void setTrackType(int64_t value) { trackType = value; }
     int64_t getTrackID() { return trackID; }
     void setTrackID(int64_t value) { trackID = value; }
     bool getIsBossTrack() { return isBossTrack; }
-    ConfigBase<bool> getPlayOriginal() { return playOriginal; }
-    ConfigBase<std::string> getFilepath() { return filepath; }
-    ConfigBase<int64_t> getVolume() { return volume; }
-    ConfigBase<int64_t> getLoopStartPosMs() { return loopStartPosMs; }
-    ConfigBase<int64_t> getFadeInDurationMs() { return fadeInDurationMs; }
-    ConfigBase<int64_t> getFadeOutDurationMs() { return fadeOutDurationMs; }
+    ConfigBase<bool>& getPlayOriginal() { return playOriginal; }
+    ConfigBase<std::string>& getFilepath() { return filepath; }
+    ConfigBase<int64_t>& getVolume() { return volume; }
+    ConfigBase<int64_t>& getLoopStartPosMs() { return loopStartPosMs; }
+    ConfigBase<int64_t>& getFadeInDurationMs() { return fadeInDurationMs; }
+    ConfigBase<int64_t>& getFadeOutDurationMs() { return fadeOutDurationMs; }
 private:
     std::string name;
     int64_t trackType;
@@ -203,15 +203,15 @@ private:
     }, 3};
 
     ConfigGroup cutsceneConfigs{{
-        {"Title Screen"}, {"Demo 01 - Link And Rusl"},
-        {"Demo 02 - Meet Ilia"}, {"Demo 03 - Ilia Takes Epona"},
-        {"Ilia's Theme"}, {"Demo 04 - Into The Twilight"},
-        {"Demo 06-01 - Meet Midna"}, {"Midna's Theme"},
+        {"Title Screen"}, {"Demo 01-01 - Link And Rusl"},
+        {"Demo 01-02 - Meet Ilia"}, {"Ordon Demo 01 - Ilia Takes Epona"},
+        {"Ordon Demo 02 - Ilia's Theme"}, {"Ordon Demo 03 - Into The Twilight"},
+        {"Demo 06-01A - Meet Midna"}, {"Demo 06-01B - Get Out Of Cell"},
         {"Demo 06-02 - Meet Midna Outside Cell"},
-        {"Demo 07-01 - Meet Zelda"}, {"Demo 07-02 - ???"},
-        {"Demo 07-03 - ???"}, {"Demo 07-04 - ???"},
-        {"Demo 07-05 - ???"},
-        {"Demo 09-01 - Meet Ordona"}, {"Demo 09-02 - Twilight Overtakes Hyrule"},
+        {"Demo 07-01 - Meet Cloaked Figure"}, {"Demo 07-02A - Hyrule Castle Taken"},
+        {"Demo 07-02B - Zant's Ultimatum"}, {"Demo 07-02C-03 - Zelda's Decision & Twilight"},
+        {"Demo 07-04 - Zelda Reveals Herself"},
+        {"Demo 09-00 - Meet Ordona"}, {"Demo 09-01-02 - Twilight Overtakes Hyrule"},
         {"Demo 09-03 - Light Spirit Ordona"},
         {"Demo 11-01 - Faron Twilight Cleared"},
         {"Demo 11-02 - Light Spirit Faron"}, {"Demo 11-03 - Legendary Hero"},

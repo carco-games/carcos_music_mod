@@ -11,6 +11,7 @@
 #include "m_Do/m_Do_audio.h"
 #include "Z2DxStreamMgr.hpp"
 #include "../ui/music_player.hpp"
+#include "JSystem/JAudio2/JAIStreamMgr.h"
 
 IMPORT_SERVICE(HookService, svc_hook);
 
@@ -21,6 +22,13 @@ DEFINE_HOOK(&Z2SeqMgr::bgmStreamPlay, BgmStreamPlay);
 DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
 DEFINE_HOOK(&Z2SceneMgr::sceneBgmStart, SceneBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
+DEFINE_HOOK_SYMBOL("JAIStreamMgr::startSound", bool(JAIStreamMgr*, JAISoundID, JAISoundHandle*, const JGeometry::TVec3<f32>*, std::shared_ptr<dusk::mods::svc::audio_res::bst::StreamReplacementSlot>), StartSound);
+
+HookAction onStartSound(ModContext*, void* args, void*, void*) {
+    JAISoundID id = mods::arg<JAISoundID>(args, 1);
+    mods::log::debug("ID: {}", static_cast<u32>(id.id_.composite_));
+    return HOOK_CONTINUE;
+}
 
 void playTrack(int64_t trackID, int64_t trackType) {
     Z2DxGetStreamMgr().loadTrack(trackID, trackType);
@@ -469,5 +477,6 @@ ModResult HooksManager::initialize(ModError* error) {
     // PRE_HOOK(SceneBgmStart, onSceneBgmStart, "Failed to hook sceneBgmStart");
     POST_HOOK(ProcessBgmFramework, onProcessBgmFramework, "Failed to hook processBgmFramework");
     // POST_HOOK(SetSceneName, onSetSceneNamePost, "Failed to hook setSceneName");
+    PRE_HOOK(StartSound, onStartSound, "Failed to hook startSound");
     return result;
 }

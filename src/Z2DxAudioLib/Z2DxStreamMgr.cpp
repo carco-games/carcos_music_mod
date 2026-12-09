@@ -46,7 +46,7 @@ void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType) {
         mods::log::debug("Initializing primary stream");
         primaryTrack = std::move(next);
         primaryStream.configureStream(trackID, trackType);
-        primaryStream.initPlayback(next.get());
+        primaryStream.initPlayback(primaryTrack.get());
     } else if (!secondaryStream.isPlaying()) {
         mods::log::debug("Initializing secondary stream");
         secondaryTrack = std::move(next);
@@ -97,7 +97,10 @@ bool Z2DxStreamMgr::checkDuck() {
 }
 
 void Z2DxStreamMgr::update() {
-
+    TrackConfig& config = Z2DxGetConfig().getTrackConfig(primaryStream.getStreamType(), primaryStream.getStreamID());
+    if (config.getVolume().value() != Z2DxGetStreamMgr().getPrimaryStream().getBaseVolume()) {
+        Z2DxGetStreamMgr().getPrimaryStream().updateVolume(config.getVolume().value());
+    }
 }
 
 Z2DxStreamMgr& Z2DxGetStreamMgr() {
@@ -110,4 +113,24 @@ Z2DxStream& Z2DxGetMusicPlayerStream() {
 
 Z2DxTrackFile* Z2DxGetMPTrackFile() {
     return g_streamMgr.getMusicPlayerStream().getTrackFile();
+}
+
+uint64_t Z2DxGetMPCurrentFrame() {
+    return g_streamMgr.getMusicPlayerStream().getCurrentFrame();
+}
+
+bool Z2DxGetMPWrapped() {
+    return g_streamMgr.getMusicPlayerStream().getWrapped();
+}
+
+void Z2DxSetMPWrapped(bool value) {
+    g_streamMgr.getMusicPlayerStream().setWrapped(value);
+}
+
+bool Z2DxGetMPShouldLoop() {
+    return g_streamMgr.getMusicPlayerStream().getShouldLoop();
+}
+
+void Z2DxSetMPShouldLoop(bool value) {
+    g_streamMgr.getMusicPlayerStream().setShouldLoop(value);
 }

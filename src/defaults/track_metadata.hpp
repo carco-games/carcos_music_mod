@@ -234,7 +234,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         TRACK_GeneralArea, GA_FARON_WOODS, "faron_woods", "Faron_Woods",
         {
             {Operation::LOOP_SETUP, 22679, 24795, 2116, 0, 0, 0, 165311}
-        }, {}, 24795
+        }, {}, 24795, 0, 0, 7
     },
     { // Fyrus Intro
         TRACK_Boss, BOSS_FYRUS_INTRO, "fyrus_intro", "Fyrus",

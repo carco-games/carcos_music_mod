@@ -96,17 +96,13 @@ ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle c
     return add_control(pane, control);
 }
 
-struct TrackUserData {
-    int64_t trackId;
-    int64_t trackType;
-};
-
 ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, ModError* error) {
     mods::log::debug("building group");
     TrackConfig* trackConfig = static_cast<TrackConfig*>(user_data);
 
     ModResult result = add_setting(pane, "Play Original", trackConfig->getPlayOriginal().getCvar(),
                          "Toggles track to play", UI_CONTROL_TOGGLE);
+    mods::log::debug("Added play original setting");
     if (result == MOD_OK) {
         result = add_setting(pane, "Custom Track Filepath", trackConfig->getFilepath().getCvar(),
                              "Filepath to custom song file", UI_CONTROL_FILE_PICKER);
@@ -194,6 +190,7 @@ ModResult buildDungeonsTab(ModContext*, UiWindowHandle window, UiElementHandle l
 ModResult buildBossesTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
     ModResult result;
 
+    g_sectionBossNamesAdded.clear();
     const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(TRACK_Boss).getTrackConfigs().size();
     for (size_t i = 0; i < numOfTracks; i++) {
         result = add_track_options(left, right, Z2DxGetConfig().getTrackConfig(TRACK_Boss, i), error);
@@ -203,8 +200,14 @@ ModResult buildBossesTab(ModContext*, UiWindowHandle window, UiElementHandle lef
 }
 
 ModResult buildCutscenesTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+    ModResult result;
 
-    return MOD_OK;
+    const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(TRACK_Cutscene).getTrackConfigs().size();
+    for (size_t i = 0; i < numOfTracks; i++) {
+        result = add_track_options(left, right, Z2DxGetConfig().getTrackConfig(TRACK_Cutscene, i), error);
+    }
+
+    return result;
 }
 
 ModResult buildMiscTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
@@ -242,6 +245,12 @@ void folderListed(ModContext*, const FileEntry* entry, void* data) {
 }
 
 void picked_folder(ModContext*, ModResult result, const char* const* locations, uint32_t count, const char* error, void* data) {
+    g_picking = false;
+
+    if (result == MOD_UNAVAILABLE) {
+        return;
+    }
+
     Folder folder{};
     check(svc_file->list(mod_ctx, locations[0], folderListed, &folder), "Reading folder");
     std::sort(folder.entries.begin(), folder.entries.end(),
@@ -256,8 +265,6 @@ void picked_folder(ModContext*, ModResult result, const char* const* locations, 
         mods::log::debug("Missing Defaults");
         // Send toast warning that not all needed audio tracks for Carco defaults are present
     }
-
-    g_picking = false;
 }
 
 void choose_folder(ModContext*, void*) {
@@ -400,8 +407,19 @@ void openCarcoDefaults(ModContext*, void*) {
     }
 }
 
+UiElementHandle carcoDefaultsStep1Elem = 0;
+UiElementHandle carcoDefaultsStep2Elem = 0;
+UiElementHandle carcoDefaultsStep3Elem = 0;
+UiElementHandle carcoDefaultsChecklistElem = 0;
+bool g_defaultsChecklistBuilt = false;
+
 void on_guide_close(ModContext*, UiWindowHandle, void*) {
     g_guide = 0;
+    carcoDefaultsStep1Elem = 0;
+    carcoDefaultsStep2Elem = 0;
+    carcoDefaultsStep3Elem = 0;
+    carcoDefaultsChecklistElem = 0;
+    g_defaultsChecklistBuilt = false;
 }
 
 void do_nothing(ModContext*, void*) {
@@ -494,13 +512,42 @@ std::string checkBaseTrackAdded(std::string name) {
     return name + " ";
 }
 
-UiElementHandle carcoDefaultsStep1Elem = 0;
-UiElementHandle carcoDefaultsStep2Elem = 0;
-UiElementHandle carcoDefaultsStep3Elem = 0;
-UiElementHandle carcoDefaultsChecklistElem = 0;
+std::string buildChecklist() {
+    return
+        "The checklist below lists out every song that Carco Defaults can edit. The format is:<br/>"
+        "'Name you should give your recording' | 'Original song name' | 'Artist'<br/>"
+        "Once you have set the base tracks folder in the Carco Defaults menu, '[X]' will "
+        "appear beside each song you have already added in the folder!<br/><br/>"
+        "- " + checkBaseTrackAdded("Armogohma") + "Twilit Arachnid Armogohma | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Blizzeta") + "Twilit Ice Mass Blizzeta | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Diababa") + "Twilit Parasite Diababa | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Faron_Light_Spirit") + "Light Spirit's Message | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Faron_Woods") + "Faron Woods | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Fyrus") + "Twilight Princess: Fyrus Orchestral Arrangement | The Noble Demon<br/>"
+        "- " + checkBaseTrackAdded("Ganon") + "Throne of the Demon Thief (Part 2) | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Ganondorf") + "Dark Lord Ganondorf | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Gerudo_Desert") + "Gerudo Desert | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Hidden_Village") + "Hidden Village | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("History_Of_Light_And_Shadow") + "History of Light and Shadow | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Hyrule_Castle") + "Hyrule Castle | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Ilia") + "Ilia | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Into_The_Twilight") + "Into the Twilight | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Kakariko_Village") + "Kakariko Village | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Lake_Hylia") + "Lake Hylia | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Midna") + "Midna | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Midnas_Lament") + "Midna's Lament | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Morpheel") + "Twilit Dragon Argorok | ZREO: Second Quest (Both bosses use essentially the same song)<br/>"
+        "- " + checkBaseTrackAdded("Ook") + "Ook and the Boomerang | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Puppet_Zelda") + "Throne of the Demon Thief (Part 1) | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Ralis") + "Ralis, Prince of the Zoras | ZREO: Second Quest";
+}
 
 ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError*) {
     mods::log::debug("Building Carco Defaults guide");
+    carcoDefaultsStep1Elem = 0;
+    carcoDefaultsStep2Elem = 0;
+    carcoDefaultsStep3Elem = 0;
+    carcoDefaultsChecklistElem = 0;
     // Step 1 - Understanding Carco Defaults Mode
     UiGroupDesc group = UI_GROUP_DESC_INIT;
     group.label = "Step 1 - Understanding Carco Defaults Mode";
@@ -562,7 +609,7 @@ ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle l
     group.label = "Step 3 - Using Carco Defaults Mode";
     group.build = [](ModContext*, UiElementHandle pane, void*, ModError*) -> ModResult {
         return svc_ui->pane_add_rml(mod_ctx, pane,
-            "Once you have provided the mod with the filepath to you folder of recordings, you are "
+            "Once you have provided the mod with the filepath to your folder of recordings, you are "
             "ready to use Carco Defaults Mode!<br/><br/>"
             "<b>1)</b> In the Carco Defaults Menu, click the button that says 'Create Carco Defaults'. This "
             "will do two things. Firstly, it will take your recordings and trim them down to the parts "
@@ -585,46 +632,24 @@ ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle l
     group = UI_GROUP_DESC_INIT;
     group.label = "Carco Defaults Checklist";
     group.build = [](ModContext*, UiElementHandle pane, void*, ModError*) -> ModResult {
-        return svc_ui->pane_add_rml(mod_ctx, pane, "", &carcoDefaultsChecklistElem);
+        return svc_ui->pane_add_rml(mod_ctx, pane, buildChecklist().c_str(), &carcoDefaultsChecklistElem);
     };
+    g_defaultsChecklistBuilt = true;
 
     return svc_ui->pane_add_group(mod_ctx, left, right, &group, nullptr);
 }
 
 ModResult updateCarcoDefaultsChecklist(ModContext*, void*, ModError*) {
-    std::string checklist =
-        "The checklist below lists out every song that Carco Defaults can edit. The format is:<br/>"
-        "'Name you should give your recording' | 'Original song name' | 'Artist'<br/>"
-        "Once you have set the base tracks folder in the Carco Defaults menu, '[X]' will "
-        "appear beside each song you have already added in the folder!<br/><br/>"
-        "- " + checkBaseTrackAdded("Armogohma") + "Twilit Arachnid Armogohma | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Blizzeta") + "Twilit Ice Mass Blizzeta | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Diababa") + "Twilit Parasite Diababa | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Faron_Light_Spirit") + "Light Spirit's Message | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Faron_Woods") + "Faron Woods | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Fyrus") + "Twilight Princess: Fyrus Orchestral Arrangement | The Noble Demon<br/>"
-        "- " + checkBaseTrackAdded("Ganon") + "Throne of the Demon Thief (Part 2) | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Ganondorf") + "Dark Lord Ganondorf | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Gerudo_Desert") + "Gerudo Desert | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Hidden_Village") + "Hidden Village | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("History_Of_Light_And_Shadow") + "History of Light and Shadow | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Hyrule_Castle") + "Hyrule Castle | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Ilia") + "Ilia | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Into_The_Twilight") + "Into the Twilight | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Kakariko_Village") + "Kakariko Village | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Lake_Hylia") + "Lake Hylia | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Midna") + "Midna | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Midnas_Lament") + "Midna's Lament | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Morpheel") + "Twilit Dragon Argorok | ZREO: Second Quest (Both bosses use essentially the same song)<br/>"
-        "- " + checkBaseTrackAdded("Ook") + "Ook and the Boomerang | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Puppet_Zelda") + "Throne of the Demon Thief (Part 1) | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Ralis") + "Ralis, Prince of the Zoras | ZREO: Second Quest";
+    if (g_defaultsChecklistBuilt) {
+        std::string checklist = buildChecklist();
 
-    if (carcoDefaultsChecklistElem == 0) {
-        return MOD_OK;
+        if (carcoDefaultsChecklistElem == 0) {
+            return MOD_OK;
+        }
+
+        svc_ui->elem_set_rml(mod_ctx, carcoDefaultsChecklistElem, checklist.c_str());
     }
-
-    return svc_ui->elem_set_rml(mod_ctx, carcoDefaultsChecklistElem, checklist.c_str());
+    return MOD_OK;
 }
 
 void openGuides(ModContext*, void*) {

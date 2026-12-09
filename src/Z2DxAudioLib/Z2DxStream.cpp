@@ -7,7 +7,9 @@ void Z2DxStream::configureStream(int64_t id, int64_t type) {
     streamType = type;
 
     TrackConfig& trackConfig = Z2DxGetTrackConfig(type, id);
-    volume = Z2DxGetVolume(trackConfig) / 100;
+    baseVolume = Z2DxGetVolume(trackConfig);
+    volume = static_cast<float>(baseVolume) / 100.0f;
+    mods::log::debug("Volume: {}", volume);
     fadeStartVolume = volume;
 
     int64_t duration = Z2DxGetFadeInDurationMs(trackConfig);
@@ -19,17 +21,24 @@ void Z2DxStream::configureStream(int64_t id, int64_t type) {
 }
 
 void Z2DxStream::configureMPStream(int64_t volume, bool loop, int64_t fadeTimeMs) {
-    this->volume = static_cast<float>(volume) / 100.0f;
-    fadeStartVolume = volume;
+    mods::log::debug("Input volume: {}", volume);
+    this->volume = volume / 100.0f;
+    fadeStartVolume = this->volume;
     fadeElapsedMs = 0;
     shouldLoop = loop;
+    wrapped = false;
+    mods::log::debug("Configured MP Stream. Volume: {}", this->volume);
 }
 
 void Z2DxStream::initPlayback(Z2DxTrackFile* trackFile) {
+    mods::log::debug("Initializing playback");
     endPlayback();
 
     playing = true;
     this->trackFile = trackFile;
+    currentFrame = 0;
+    playbackEnabled = false;
+    paused = false;
 
     if (!playback()) {
         playing = false;
@@ -47,6 +56,7 @@ bool Z2DxStream::playback() {
         endPlayback();
     }
 
+    mods::log::debug("Setting miniaudio device config");
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
     config.playback.format = ma_format_f32;
     config.playback.channels = trackFile->decoder.channels();
@@ -73,6 +83,10 @@ bool Z2DxStream::playback() {
 }
 
 void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
+    mods::log::debug("Playback enabled: {}", playbackEnabled);
+    mods::log::debug("Volume: {}", volume);
+    mods::log::debug("Channels: {}", trackFile->decoder.channels());
+    mods::log::debug("Sample rate: {}", trackFile->decoder.sample_rate());
     if (!playbackEnabled || !trackFile) {
         const size_t sampleCount = static_cast<size_t>(frameCount) *
             (trackFile ? trackFile->decoder.channels() : 2);
@@ -97,14 +111,27 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
             const uint32_t framesRead = trackFile->decoder.read(
                 std::span<float>{output + outputOffset, framesRemaining * channels}
             );
+            // mods::log::debug("Frames read: {}", framesRead);
 
             if (framesRead == 0) {
-                trackFile->decoder.seek(loopStartFrame);
+                if (!shouldLoop) {
+                    playbackEnabled = false;
+                    break;
+                }
+
+                if (!trackFile->decoder.seek(loopStartFrame)) {
+                    playbackEnabled = false;
+                    break;
+                }
+
+                wrapped = true;
+                currentFrame = loopStartFrame;
                 continue;
             }
 
             framesRemaining -= framesRead;
             outputOffset += static_cast<size_t>(framesRead) * channels;
+            currentFrame += framesRead;
         }
     } catch (...) {
         // std::fill_n(output, sampleCount, 0.0f);
@@ -123,7 +150,14 @@ void Z2DxStream::fadeOutStream(int64_t fadeTimeMs, float targetVolume) {
 }
 
 void Z2DxStream::endPlayback() {
+    playbackEnabled = false;
+    playing = false;
 
+    if (audioDeviceInitialized) {
+        ma_device_stop(&audioDevice);
+        ma_device_uninit(&audioDevice);
+        audioDeviceInitialized = false;
+    }
 }
 
 void Z2DxStream::streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount) {
@@ -131,6 +165,10 @@ void Z2DxStream::streamCallback(ma_device* device, void* output, const void* inp
     auto* out = static_cast<float*>(output);
 
     size_t sampleCount = static_cast<size_t>(frameCount) * device->playback.channels;
+
+    if (!stream) {
+        return;
+    }
     
     if (stream->paused) {
         std::fill_n(out, sampleCount, 0.0f);

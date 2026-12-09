@@ -16,6 +16,7 @@ public:
     bool checkDuck();
     void update();
 
+    Z2DxStream& getPrimaryStream() { return primaryStream; }
     Z2DxStream& getMusicPlayerStream() { return musicPlayerStream; }
 private:
     Z2DxStream primaryStream;
@@ -25,4 +26,11 @@ private:
 
 Z2DxStreamMgr& Z2DxGetStreamMgr();
 Z2DxStream& Z2DxGetMusicPlayerStream();
+
+// Music Player Functions
 Z2DxTrackFile* Z2DxGetMPTrackFile();
+uint64_t Z2DxGetMPCurrentFrame();
+bool Z2DxGetMPWrapped();
+void Z2DxSetMPWrapped(bool value);
+bool Z2DxGetMPShouldLoop();
+void Z2DxSetMPShouldLoop(bool value);

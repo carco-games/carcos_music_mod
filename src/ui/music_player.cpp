@@ -11,10 +11,10 @@ bool advancePending{};
 std::string location, message;
 uint32_t openRetries{};
 int64_t volume{70}, pitch{100}, fadeMs{150}, seekPercent{};
-bool picking{}, startPending{}, playing{}, paused{}, loop{}, duckBgm{true}, wrapped{};
+bool picking{}, startPending{}, playing{}, paused{}, duckBgm{true};
 double startSeconds{}, positionSeconds{};
 constexpr FileFilter filters[]{{"Music (MP3, Ogg Vorbis, FLAC, WAV)", "mp3;ogg;oga;flac;wav"}};
-std::unique_ptr<TrackFile> musicPlayerTrack;
+std::unique_ptr<Z2DxTrackFile> musicPlayerTrack;
 
 void getPlayerValue(ModContext*, void* data, UiControlValue* value) {
     switch (static_cast<Control>(reinterpret_cast<uintptr_t>(data))) {
@@ -35,7 +35,7 @@ void getPlayerValue(ModContext*, void* data, UiControlValue* value) {
             break;
 
         case Control::Loop:
-            value->bool_value = loop;
+            value->bool_value = Z2DxGetMPShouldLoop();
             break;
 
         case Control::Duck:
@@ -73,7 +73,7 @@ void setPlayerValue(ModContext*, void* data, const UiControlValue* value) {
                 break;
 
             case Control::Loop:
-                loop = value->bool_value;
+                Z2DxSetMPShouldLoop(value->bool_value);
                 break;
 
             case Control::Duck:
@@ -127,10 +127,7 @@ UiElementHandle addRow(UiElementHandle parent, const char* style = nullptr, UiRo
 }
 
 void close_stream() {
-    // CarcoStream* stream = getAudio()->getMusicPlayerStream();
-    // if (stream) {
-    //     stream->close();
-    // }
+    Z2DxGetMusicPlayerStream().endPlayback();
     startPending = false;
 }
 
@@ -304,7 +301,7 @@ void startAt(double seconds, bool shouldPlay) {
     positionSeconds = startSeconds = double(frame) / track->decoder.sample_rate();
     playing = shouldPlay;
     paused = !shouldPlay;
-    wrapped = false;
+    Z2DxSetMPWrapped(false);
     startPending = true;
     mods::log::debug("startPending set to true");
     openRetries = 0;
@@ -619,23 +616,31 @@ void updateMusicPlayer() {
     }
 
     Z2DxStream& stream = Z2DxGetMusicPlayerStream();
-    if (startPending) {
+    if (startPending && !paused) {
         mods::log::debug("Initializing stream");
         if (Z2DxGetMPTrackFile()) {
             mods::log::debug("Track exists");
         }
-        stream.configureMPStream(volume, loop, fadeMs);
+        stream.configureMPStream(volume, Z2DxGetMPShouldLoop(), fadeMs);
         stream.initPlayback(Z2DxGetMPTrackFile());
         startPending = false;
         message.clear();
     }
 
-    if (stream->isPlaying() && duckBgm) {
+    if (stream.isPlaying() && duckBgm) {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
     }
 
-    // Get stream position in seconds and update positionSeconds
-    // Get stream wrapped bool value
+    if (stream.isPlaying()) {
+        positionSeconds = startSeconds + Z2DxGetMPCurrentFrame() / static_cast<double>(Z2DxGetMPTrackFile()->decoder.sample_rate());
+
+        if (Z2DxGetMPWrapped()) {
+            startSeconds = 0.0;
+            positionSeconds = std::fmod(positionSeconds, duration());
+        } else {
+            positionSeconds = (std::min)(positionSeconds, duration());
+        }
+    }
 }
 
 bool getDuckBgm() {

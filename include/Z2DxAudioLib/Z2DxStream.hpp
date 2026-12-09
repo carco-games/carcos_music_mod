@@ -17,9 +17,20 @@ public:
     bool isPaused() { return paused; }
     bool checkTrackPlaying(int64_t id) { return id == streamID && playing ? true : false; }
 
+    // Stream ID
+    int64_t getStreamID() { return streamID; }
+
+    // Stream Type
+    int64_t getStreamType() { return streamType; }
+
     // Volume
-    int64_t getVolume() { return volume; }
-    void setVolume(int64_t value) { volume = value; }
+    int64_t getBaseVolume() { return baseVolume; }
+    float getVolume() { return volume; }
+    void setVolume(float value) { volume = value; }
+    void updateVolume(int64_t newBaseVolume) {
+        baseVolume = newBaseVolume;
+        volume = static_cast<float>(baseVolume) / 100.0f;
+    }
 
     // Pitch
     int64_t getPitch() { return pitch; }
@@ -28,13 +39,25 @@ public:
     // Track File
     Z2DxTrackFile* getTrackFile() { return trackFile; }
     void setTrackFile(Z2DxTrackFile* track) { trackFile = track; }
+
+    // Current Frame
+    uint64_t getCurrentFrame() { return currentFrame; }
+
+    // Should Loop
+    bool getShouldLoop() { return shouldLoop; }
+    void setShouldLoop(bool value) { shouldLoop = value; }
+
+    // Wrapped
+    bool getWrapped() { return wrapped; }
+    void setWrapped(bool value) { wrapped = value; }
 private:
     static void streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
 
     int64_t streamID;
     int64_t streamType;
     Z2DxTrackFile* trackFile;
-    int64_t volume;
+    int64_t baseVolume;
+    float volume;
     int64_t fadeStartVolume;
     int64_t fadeTargetVolume;
     int64_t fadeInTimeMs;
@@ -53,4 +76,5 @@ private:
     bool fadeOut;
     bool fadeComplete;
     bool shouldLoop;
+    bool wrapped{false};
 };

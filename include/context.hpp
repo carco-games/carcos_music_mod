@@ -137,6 +137,7 @@ enum MinibossTracks {
 
 enum CutsceneTracks {
     /* 0x00 */ DEMO_PLACEHOLDER,
+    /* 0x01 */ DEMO_01
 };
 
 enum MiscTracks {
