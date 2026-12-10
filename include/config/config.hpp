@@ -1,5 +1,3 @@
-// #pragma once
-
 #include "../context.hpp"
 #include <mods/svc/config.h>
 
@@ -60,6 +58,7 @@ public:
     ConfigBase<bool>& getPlayOriginal() { return playOriginal; }
     ConfigBase<std::string>& getFilepath() { return filepath; }
     ConfigBase<int64_t>& getVolume() { return volume; }
+    ConfigBase<bool>& getShouldLoop() { return shouldLoop; }
     ConfigBase<int64_t>& getLoopStartPosMs() { return loopStartPosMs; }
     ConfigBase<int64_t>& getFadeInDurationMs() { return fadeInDurationMs; }
     ConfigBase<int64_t>& getFadeOutDurationMs() { return fadeOutDurationMs; }
@@ -71,6 +70,7 @@ private:
     ConfigBase<bool> playOriginal;
     ConfigBase<std::string> filepath;
     ConfigBase<int64_t> volume;
+    ConfigBase<bool> shouldLoop;
     ConfigBase<int64_t> loopStartPosMs;
     ConfigBase<int64_t> fadeInDurationMs;
     ConfigBase<int64_t> fadeOutDurationMs;
@@ -282,6 +282,7 @@ TrackConfig& Z2DxGetTrackConfig(int64_t type, int64_t id);
 bool Z2DxGetPlayOriginal(TrackConfig& trackConfig);
 std::string Z2DxGetFilepath(TrackConfig& trackConfig);
 int64_t Z2DxGetVolume(TrackConfig& trackConfig);
+bool Z2DxGetShouldLoop(TrackConfig& trackConfig);
 int64_t Z2DxGetLoopStartPosMs(TrackConfig& trackConfig);
 int64_t Z2DxGetFadeInDurationMs(TrackConfig& trackConfig);
 int64_t Z2DxGetFadeOutDurationMs(TrackConfig& trackConfig);

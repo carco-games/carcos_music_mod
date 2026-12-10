@@ -1,9 +1,8 @@
-#include "context.hpp"
 #include "config.hpp"
-#include "ui/ui.hpp"
 #include "hooks/hooks.hpp"
 #include "Z2DxStreamMgr.hpp"
 #include "ui/music_player.hpp"
+#include "defaults/carco_defaults.hpp"
 
 DEFINE_MOD();
 
@@ -38,6 +37,10 @@ MOD_EXPORT ModResult mod_initialize(ModError* error) {
 MOD_EXPORT ModResult mod_update(ModError*) {
     Z2DxGetStreamMgr().update();
     updateMusicPlayer();
+
+    // Handle Carco Defaults
+    Z2DxCarcoDefaultsCallback();
+
     return MOD_OK;
 }
 

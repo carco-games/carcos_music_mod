@@ -8,21 +8,26 @@ void Z2DxStream::configureStream(int64_t id, int64_t type, uint32_t demoID) {
     this->demoID = demoID;
 
     TrackConfig& trackConfig = Z2DxGetTrackConfig(type, id);
+
+    // Configre Volume
     baseVolume = Z2DxGetVolume(trackConfig);
     volume = static_cast<float>(baseVolume) / 100.0f;
     mods::log::debug("Volume: {}", volume);
-    fadeStartVolume = volume;
 
+    // Configure Fade
+    fadeStartVolume = volume;
     int64_t duration = Z2DxGetFadeInDurationMs(trackConfig);
     fadeInTimeMs = duration > 0 ? duration : 0;
     duration = Z2DxGetFadeOutDurationMs(trackConfig);
     fadeOutTimeMs = duration > 0 ? duration : 0;
-    duration = Z2DxGetLoopStartPosMs(trackConfig);
-    loopStartPosMs = duration > 0 ? duration : 0;
+
+    // Configure loop
+    shouldLoop = Z2DxGetShouldLoop(trackConfig);
+    int64_t pos = Z2DxGetLoopStartPosMs(trackConfig);
+    loopStartPosMs = pos > 0 ? pos : 0;
 }
 
 void Z2DxStream::configureMPStream(int64_t volume, bool loop, int64_t fadeTimeMs) {
-    mods::log::debug("Input volume: {}", volume);
     this->volume = volume / 100.0f;
     fadeStartVolume = this->volume;
     fadeElapsedMs = 0;
@@ -112,7 +117,6 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
             const uint32_t framesRead = trackFile->decoder.read(
                 std::span<float>{output + outputOffset, framesRemaining * channels}
             );
-            // mods::log::debug("Frames read: {}", framesRead);
 
             if (framesRead == 0) {
                 if (!shouldLoop) {

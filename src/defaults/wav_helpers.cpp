@@ -329,12 +329,6 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
 
     const uint32_t channels = baseTrack.blockAlign / sizeof(float);
 
-    float peakBase = 0.0f;
-    float peakClip = 0.0f;
-    float peakCombined = 0.0f;
-
-    uint64_t clampedSamples = 0;
-
     for (uint64_t frame = 0; frame < clipFrames; ++frame) {
         for (uint32_t channel = 0; channel < channels; ++channel) {
             const uint64_t destOffset = baseTrack.dataOffset +
@@ -352,33 +346,17 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
 
             std::memcpy(result.data() + destOffset, &baseTrackSample, sizeof(float));
 
-            peakBase = (std::max)(peakBase, std::abs(baseTrackSample));
-            peakClip = (std::max)(peakClip, std::abs(clipSample));
-
             const float combined = baseTrackSample + clipSample;
 
-            if (combined > 1.0f || combined < -1.0f) {
-                ++clampedSamples;
-            }
-
             baseTrackSample = std::clamp(combined, -1.0f, 1.0f);
-
-            peakCombined = (std::max)(peakCombined, std::abs(baseTrackSample));
         }
     }
 
-    // mods::log::debug("Overlay base peak: {}", peakBase);
-    // mods::log::debug("Overlay clip peak: {}", peakClip);
-    // mods::log::debug("Overlay combined peak: {}", peakCombined);
-    // mods::log::debug("Overlay clamped samples: {}", clampedSamples);
-
     // The AST clip is the base track in this particular overlay.
-    const uint64_t astEndFrame = baseTrackFrames;
-
-    mods::log::debug("---- FIRST AST CLIP END ----");
+    const uint64_t baseTrackEndFrame = baseTrackFrames;
 
     for (int64_t offset = -5; offset <= 5; ++offset) {
-        const int64_t frame = static_cast<int64_t>(astEndFrame) + offset;
+        const int64_t frame = static_cast<int64_t>(baseTrackEndFrame) + offset;
 
         if (frame < 0 || static_cast<uint64_t>(frame) >= resultFrames)
             continue;
@@ -392,10 +370,10 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
             float sample = 0.0f;
             std::memcpy(&sample, result.data() + sampleOffset, sizeof(float));
 
-            mods::log::debug(
-                "Offset {}, channel {}: {}",
-                offset, channel, sample
-            );
+            // mods::log::debug(
+            //     "Offset {}, channel {}: {}",
+            //     offset, channel, sample
+            // );
         }
     }
 

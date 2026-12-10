@@ -1,4 +1,3 @@
-#include "../defaults/track_metadata.hpp"
 #include "carco_defaults.hpp"
 #include "config.hpp"
 #include "wav_helpers.hpp"
@@ -6,8 +5,13 @@
 #include <fstream>
 #include <dr_wav.h>
 #include "dolphin/dvd.h"
-
+#include <thread>
 #include "miniaudio.h"
+
+static std::thread carcoDefaultsThread;
+std::atomic<CarcoDefaultsStatus> g_carcoDefaultsStatus{STANDBY};
+Folder g_defaultsFolder;
+std::string failedMsg;
 
 IMPORT_SERVICE(HostService, svc_host);
 
@@ -38,6 +42,7 @@ static fs::path getCarcoDefaultsDir() {
 
     return carcoDefaultsDir;
 }
+
 const char* g_dataDir = nullptr;
 
 static std::string requiredFileNames[] = {
@@ -214,9 +219,8 @@ static void writeWavFile(const fs::path& outputPath, const byteVec& wavBytes) {
 
 static std::vector<Z2DxTrackFile> baseAudioFiles;
 
-static ModResult createTrimmedBaseFiles() {
-    try {
-        const fs::path trimmedFolder = getTrimmedFolder();
+static void createTrimmedBaseFiles(const fs::path& trimmedFolder) {
+    try {        
         fs::create_directories(trimmedFolder);
 
         for (auto& track : baseAudioFiles) {
@@ -245,12 +249,13 @@ static ModResult createTrimmedBaseFiles() {
             writeWavFile(outputPath, wavBytes);
         }
     } catch (const std::exception& e) {
-        svc_host->fail(mod_ctx, MOD_ERROR, e.what());
-        return MOD_ERROR;
+        failedMsg = "Error in createTrimmedBaseFiles: " + std::string(e.what());
+        g_carcoDefaultsStatus.store(FAILED);
+        return;
     }
 
     mods::log::debug("Created all base tracks");
-    return MOD_OK;
+    g_carcoDefaultsStatus.store(BEGIN_PROCESSING_EDITS);
 }
 
 uint32_t checkOpDuration(uint32_t clipDuration, uint32_t operationMs, std::string type) {
@@ -356,44 +361,39 @@ byteVec clipOp_insertSilence(const byteVec& sourceBytes, const ClipMetadata& cli
     return insertSilence(split[0], split[1], silenceDurationMs);
 }
 
+std::string requestedAstPath;
+DVDFileInfo astFileInfo{};
+byteVec requestedAstBytes;
+
 byteVec loadAstFile(const std::string& baseTrackName) {
-    const std::string path = "/Audiores/Stream/" + baseTrackName + ".ast";
-    DVDFileInfo fileInfo{};
+    requestedAstPath = "/Audiores/Stream/" + baseTrackName + ".ast";
 
-    if (!DVDOpen(path.c_str(), &fileInfo)) {
-        throw std::runtime_error("Failed to open AST file: " + path);
+    g_carcoDefaultsStatus.store(REQUEST_AST_OPEN);
+    while (g_carcoDefaultsStatus.load() == REQUEST_AST_OPEN) {
+        std::this_thread::yield();
     }
 
-    byteVec result;
-
-    try {
-        if (fileInfo.length <= 0) {
-            throw std::runtime_error("AST file is empty: " + path);
-        }
-
-        const size_t fileSize = static_cast<size_t>(fileInfo.length);
-        const size_t alignedLen = (fileSize + 31) & ~size_t(31);
-        byteVec buffer(alignedLen + 31);
-        const uintptr_t address = reinterpret_cast<uintptr_t>(buffer.data());
-        const uintptr_t alignedAddress = (address + 31) & ~uintptr_t(31);
-        const s32 bytesRead = DVDReadPrio(&fileInfo, reinterpret_cast<void*>(alignedAddress),
-            static_cast<s32>(alignedLen), 0, 2);
-
-        if (bytesRead < 0 || static_cast<size_t>(bytesRead) < fileSize) {
-            throw std::runtime_error("Failed to read AST file: " + path);
-        }
-
-        const auto* data = reinterpret_cast<const std::byte*>(alignedAddress);
-        result.assign(data, data + fileSize);
-    } catch (...) {
-        DVDClose(&fileInfo);
-        throw;
+    if (g_carcoDefaultsStatus.load() == FAILED) {
+        g_carcoDefaultsStatus.store(STANDBY);
+        return;
     }
 
-    DVDClose(&fileInfo);
+    if (astFileInfo.length <= 0) {
+        throw std::runtime_error("AST file is empty: " + requestedAstPath);
+    }
+
+    g_carcoDefaultsStatus.store(REQUEST_AST_READ);
+    while (g_carcoDefaultsStatus.load() == REQUEST_AST_READ) {
+        std::this_thread::yield();
+    }
+
+    if (g_carcoDefaultsStatus.load() == FAILED) {
+        g_carcoDefaultsStatus.store(STANDBY);
+        return;
+    }
 
     mods::log::debug("Successfully read AST file");
-    return result;
+    return requestedAstBytes;
 }
 
 static std::vector<float> resampleAudio(const std::vector<float>& input, uint32_t inputSampleRate, uint32_t inputChannels,
@@ -423,7 +423,7 @@ static std::vector<float> resampleAudio(const std::vector<float>& input, uint32_
     
     ma_uint64 framesIn = inputFrames;
     ma_uint64 framesOut = outputCapacityFrames;
-    const ma_result result = ma_data_converter_process_pcm_frames(&converter, input.data(), &framesIn, output.data(), &framesOut);
+    ma_data_converter_process_pcm_frames(&converter, input.data(), &framesIn, output.data(), &framesOut);
     output.resize(static_cast<size_t>(framesOut) * outputChannels);
     const size_t expectedSamples = static_cast<size_t>(outputFrames) * outputChannels;
 
@@ -437,6 +437,7 @@ static std::vector<float> resampleAudio(const std::vector<float>& input, uint32_
 byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& clip_metadata, std::string_view ast_name) {
     byteVec mainTrack = sourceBytes;
     byteVec astBytes = loadAstFile(std::string(ast_name));
+    g_carcoDefaultsStatus.store(AST_LOAD_SUCCESS);
 
     // Get main track format
     const WavLayout mainLayout = parseWav(mainTrack);
@@ -469,7 +470,6 @@ byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& cli
 
     while (framesRead < framesToRead) {
         const size_t sampleOffset = static_cast<size_t>(framesRead) * channels;
-        const size_t remainingSamples = samples.size() - sampleOffset;
         const uint32_t count = decoder.read(std::span<float>{samples}.subspan(sampleOffset));
         if (count == 0) {
             throw std::runtime_error("AST decoder ended before clip was fully read");
@@ -524,12 +524,16 @@ byteVec clipOp_amplify(const byteVec& sourceBytes, const Amplifications& amp_met
     return result;
 }
 
-static bool processTrackEditing() {
+std::string requestFilePath;
+FileBuffer requestBuffer;
+
+static bool processTrackEditing(const fs::path& trimmedFolder, const fs::path& defaultsFolder) {
     mods::log::debug("Processing track edits");
     try {
-        const fs::path trimmedFolder = getTrimmedFolder();
         for (const TrackMetadata metadata : TRACK_METADATA) {
-            const fs::path outputPath = getCarcoDefaultsDir() / (std::string(metadata.name) + ".wav");
+            requestFilePath = "";
+            requestBuffer = FILE_BUFFER_INIT;
+            const fs::path outputPath = defaultsFolder / (std::string(metadata.name) + ".wav");
 
             // Skip if Carco Default has already been created
             if (fs::is_regular_file(outputPath)) {
@@ -538,13 +542,24 @@ static bool processTrackEditing() {
             }
 
             fs::path filePath = trimmedFolder / (std::string(metadata.baseTrackName) + ".wav");
-            const std::string fileName = filePath.stem().string();
+            // const std::string fileName = filePath.stem().string();
 
-            // Get the raw bytes of the base WAV that the new track will be created from
-            FileBuffer baseWavBuffer = FILE_BUFFER_INIT;
-            check(svc_file->read_all(mod_ctx, filePath.string().c_str(), &baseWavBuffer), "Reading base WAV track");
-            byteVec workingBytes(static_cast<const std::byte*>(baseWavBuffer.data), 
-                static_cast<const std::byte*>(baseWavBuffer.data) + baseWavBuffer.size);
+            requestFilePath = filePath.string();
+            g_carcoDefaultsStatus.store(REQUEST_READ);
+            while (g_carcoDefaultsStatus.load() == REQUEST_READ) {
+                // Wait on main thread to finish file read
+                std::this_thread::yield();
+            }
+
+            if (g_carcoDefaultsStatus.load() == FAILED) {
+                g_carcoDefaultsStatus.store(STANDBY);
+                return;
+            }
+
+            byteVec workingBytes(static_cast<const std::byte*>(requestBuffer.data), 
+                static_cast<const std::byte*>(requestBuffer.data) + requestBuffer.size);
+            g_carcoDefaultsStatus.store(REQUEST_FULFILLED);
+            requestBuffer = FILE_BUFFER_INIT;
 
             // For each clip operation, edit on a raw byte level. 'workingBytes' should be edited during each
             // operation, and then the output WAV file should be created only once all operations have finished.
@@ -599,33 +614,46 @@ static bool processTrackEditing() {
             writeWavFile(outputPath, workingBytes);
         }
     } catch (const std::exception& e) {
-        mods::log::debug("Failed to process track edits: {}", e.what());
+        failedMsg = "Failed to process track edits: " + std::string(e.what());
+        g_carcoDefaultsStatus.store(FAILED);
         return false;
     }
 
     mods::log::debug("Successfully created Carco Defaults");
+    g_carcoDefaultsStatus.store(FINISHED);
     return true;
 }
 
-bool createCarcoDefaults(Folder& defaults_folder) {
-    mods::log::debug("Creating default tracks");
-    if (svc_host->data_dir(mod_ctx, &g_dataDir) != MOD_OK) {
-        return false;
-    }
-
-    ModResult result{};
-    FileStreamHandle file{};
-
+void collectBases() {
     // Collect all base audio files
-    for (const auto& track : defaults_folder.entries) {
-        result = svc_file->open(mod_ctx, track.location.c_str(), FILE_OPEN_READ, &file);
-        if (result != MOD_OK) {
-            return false;
+    for (const auto& track : g_defaultsFolder.entries) {
+        requestFilePath = track.location;
+        g_carcoDefaultsStatus.store(REQUEST_OPEN);
+        while (g_carcoDefaultsStatus.load() == REQUEST_OPEN) {
+            std::this_thread::yield();
+        }
+
+        if (g_carcoDefaultsStatus.load() == FAILED) {
+            g_carcoDefaultsStatus.store(STANDBY);
+            return;
         }
 
         baseAudioFiles.emplace_back();
         auto& trackData = baseAudioFiles.back();
-        result = svc_file->read_all(mod_ctx, track.location.c_str(), &trackData.bytes);
+        g_carcoDefaultsStatus.store(REQUEST_READ);
+        while (g_carcoDefaultsStatus.load() == REQUEST_READ) {
+            std::this_thread::yield();
+        }
+
+        if (g_carcoDefaultsStatus.load() == FAILED) {
+            g_carcoDefaultsStatus.store(STANDBY);
+            return;
+        }
+
+        trackData.bytes = requestBuffer;
+        requestBuffer = FILE_BUFFER_INIT;
+        g_carcoDefaultsStatus.store(REQUEST_FULFILLED);
+
         trackData.name = track.name;
         trackData.location = track.location;
         trackData.decoder.open({
@@ -638,14 +666,18 @@ bool createCarcoDefaults(Folder& defaults_folder) {
         trackData.decoder.seek(0);
     }
 
-    // Create trimmed base WAV files
-    result = createTrimmedBaseFiles();
-    if (result != MOD_OK) {
-        return false;
+    g_carcoDefaultsStatus.store(BEGIN_BASES_TRIM);
+}
+
+void prepareCarcoDefaults(Folder& defaults_folder) {
+    if (svc_host->data_dir(mod_ctx, &g_dataDir) != MOD_OK) {
+        throw std::runtime_error("Could not get data directory");
     }
 
-    // Perform clip operations and create resultant files
-    return processTrackEditing();
+    baseAudioFiles.clear();
+
+    g_carcoDefaultsStatus.store(COLLECT_BASES);
+    g_defaultsFolder = defaults_folder;
 }
 
 uint32_t findFirstAudibleMs(Z2DxDecoder& decoder) {
@@ -729,5 +761,149 @@ void setCarcoDefaults(ModContext*, void*) {
         trackConfig.getLoopStartPosMs().set(loopStartPosMs);
         trackConfig.getPlayOriginal().set(false);
         trackConfig.getVolume().set(trackMetadata->defaultVolume);
+    }
+}
+
+void startCollectBaseFilesThread() {
+    carcoDefaultsThread = std::thread([]() {
+        collectBases();
+    });
+}
+
+void startTrimBasesThread() {
+    const fs::path trimmedFolder = getTrimmedFolder();
+    carcoDefaultsThread = std::thread([trimmedFolder]() {
+        createTrimmedBaseFiles(trimmedFolder);
+    });
+}
+
+void startEditProcessingThread() {
+    const fs::path trimmedFolder = getTrimmedFolder();
+    const fs::path defaultsFolder = getCarcoDefaultsDir();
+    carcoDefaultsThread = std::thread([trimmedFolder, defaultsFolder]() {
+        processTrackEditing(trimmedFolder, defaultsFolder);
+    });
+}
+
+void Z2DxCarcoDefaultsCallback() {
+    switch (g_carcoDefaultsStatus.load()) {
+        case COLLECT_BASES:
+            if (carcoDefaultsThread.joinable()) {
+                carcoDefaultsThread.join();
+            }
+
+            g_carcoDefaultsStatus.store(COLLECTING_BASES);
+            startCollectBaseFilesThread();
+            break;
+
+        case BEGIN_BASES_TRIM:
+            if (carcoDefaultsThread.joinable()) {
+                carcoDefaultsThread.join();
+            }
+
+            g_carcoDefaultsStatus.store(TRIMMING_BASES);
+            startTrimBasesThread();
+            break;
+
+        case BEGIN_PROCESSING_EDITS:
+            if (carcoDefaultsThread.joinable()) {
+                carcoDefaultsThread.join();
+            }
+
+            g_carcoDefaultsStatus.store(WORK_THREAD);
+            startEditProcessingThread();
+            break;
+
+        case REQUEST_OPEN:
+            FileStreamHandle file{};
+            if (svc_file->open(mod_ctx, requestFilePath.c_str(), FILE_OPEN_READ, &file) != MOD_OK) {
+                mods::log::debug("Could not open file: {}", requestFilePath);
+                g_carcoDefaultsStatus.store(FAILED);
+                break;
+            }
+
+            g_carcoDefaultsStatus.store(COLLECTING_BASES);
+            break;
+
+        /*
+            This status means the edits thread neads svc_file to read bytes into a buffer.
+            svc_file needs to be in the main thread only, so send bytes into a
+            variable accessible by both threads
+        */
+        case REQUEST_READ:
+            if (requestBuffer.data != nullptr) {
+                svc_file->free(mod_ctx, &requestBuffer);
+            }
+
+            check(svc_file->read_all(mod_ctx, requestFilePath.c_str(), &requestBuffer), "Reading requested file");
+            g_carcoDefaultsStatus.store(WORK_THREAD);
+            break;
+
+        case REQUEST_FULFILLED:
+            svc_file->free(mod_ctx, &requestBuffer);
+            requestFilePath = "";
+            g_carcoDefaultsStatus.store(WORK_THREAD);
+            break;
+
+        // Edits thread can request an ast file to be opened using DVDOpen
+        case REQUEST_AST_OPEN:
+            DVDClose(&astFileInfo);
+
+            if (!DVDOpen(requestedAstPath.c_str(), &astFileInfo)) {
+                g_carcoDefaultsStatus.store(FAILED);
+                throw std::runtime_error("Failed to open AST file: " + requestedAstPath);
+            }
+
+            g_carcoDefaultsStatus.store(WORK_THREAD);
+            break;
+
+        // Edits thread can request AST file to be read into byteVec variable
+        case REQUEST_AST_READ: {
+            const size_t fileSize = static_cast<size_t>(astFileInfo.length);
+            const size_t alignedLen = (fileSize + 31) & ~size_t(31);
+            byteVec buffer(alignedLen + 31);
+            const uintptr_t address = reinterpret_cast<uintptr_t>(buffer.data());
+            const uintptr_t alignedAddress = (address + 31) & ~uintptr_t(31);
+            const s32 bytesRead = DVDReadPrio(&astFileInfo, reinterpret_cast<void*>(alignedAddress),
+                static_cast<s32>(alignedLen), 0, 2);
+            if (bytesRead < 0 || static_cast<size_t>(bytesRead) < fileSize) {
+                g_carcoDefaultsStatus.store(FAILED);
+                throw std::runtime_error("Main thread failed to read requested AST file: " + requestedAstPath);
+            }
+
+            const auto* data = reinterpret_cast<const std::byte*>(alignedAddress);
+            requestedAstBytes.assign(data, data + fileSize);
+
+            DVDClose(&astFileInfo);
+
+            g_carcoDefaultsStatus.store(WORK_THREAD);
+            break;
+        }
+
+        case AST_LOAD_SUCCESS:
+            requestedAstPath = "";
+            requestedAstBytes.clear();
+            g_carcoDefaultsStatus.store(WORK_THREAD);
+            break;
+
+        case FINISHED:
+            if (carcoDefaultsThread.joinable()) {
+                carcoDefaultsThread.join();
+            }
+
+            g_carcoDefaultsStatus.store(STANDBY);
+            break;
+
+        case STANDBY:
+        case COLLECTING_BASES:
+        case TRIMMING_BASES:
+        case WORK_THREAD:
+        default:
+            break;
+
+        case FAILED:
+            mods::log::debug(failedMsg);
+            failedMsg = "";
+            break;
     }
 }

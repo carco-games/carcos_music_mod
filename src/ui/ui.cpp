@@ -7,14 +7,12 @@
 IMPORT_SERVICE(UiService, svc_ui);
 
 // Globals
-UiHandler* g_ui;
 UiWindowHandle g_mainMusicMenu;
 UiWindowHandle g_musicPlayer;
 UiWindowHandle g_carcoDefaults;
 UiWindowHandle g_guide;
 Folder g_baseTracksFolder;
 bool g_carcoDefaultCreationReady = false;
-bool g_canSetCarcoDefaults = false;
 bool g_picking = false;
 constexpr size_t queueLimit{256};
 std::string last_file_location;
@@ -97,12 +95,11 @@ ModResult add_setting(UiElementHandle pane, const char* label, ConfigVarHandle c
 }
 
 ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, ModError* error) {
-    mods::log::debug("building group");
+    mods::log::debug("Building group");
     TrackConfig* trackConfig = static_cast<TrackConfig*>(user_data);
 
     ModResult result = add_setting(pane, "Play Original", trackConfig->getPlayOriginal().getCvar(),
                          "Toggles track to play", UI_CONTROL_TOGGLE);
-    mods::log::debug("Added play original setting");
     if (result == MOD_OK) {
         result = add_setting(pane, "Custom Track Filepath", trackConfig->getFilepath().getCvar(),
                              "Filepath to custom song file", UI_CONTROL_FILE_PICKER);
@@ -110,6 +107,10 @@ ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, 
     if (result == MOD_OK) {
         result = add_setting(pane, "Volume", trackConfig->getVolume().getCvar(),
                              "Song volume", UI_CONTROL_NUMBER, 0, 100);
+    }
+    if (result == MOD_OK) {
+        result = add_setting(pane, "Loop", trackConfig->getShouldLoop().getCvar(),
+                             "Loop track", UI_CONTROL_TOGGLE);
     }
     if (result == MOD_OK) {
         result = add_setting(pane, "Loop Start Pos (Ms)", trackConfig->getLoopStartPosMs().getCvar(),
@@ -165,7 +166,7 @@ ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_
     return svc_ui->pane_add_group(mod_ctx, group_pane, options_pane, &group, nullptr);
 }
 
-ModResult buildAreasTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+ModResult buildAreasTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
     ModResult result;
 
     const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(TRACK_GeneralArea).getTrackConfigs().size();
@@ -176,7 +177,7 @@ ModResult buildAreasTab(ModContext*, UiWindowHandle window, UiElementHandle left
     return result;
 }
 
-ModResult buildDungeonsTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+ModResult buildDungeonsTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
     ModResult result;
 
     const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(TRACK_Dungeon).getTrackConfigs().size();
@@ -187,7 +188,7 @@ ModResult buildDungeonsTab(ModContext*, UiWindowHandle window, UiElementHandle l
     return result;
 }
 
-ModResult buildBossesTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+ModResult buildBossesTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
     ModResult result;
 
     g_sectionBossNamesAdded.clear();
@@ -199,7 +200,7 @@ ModResult buildBossesTab(ModContext*, UiWindowHandle window, UiElementHandle lef
     return result;
 }
 
-ModResult buildCutscenesTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+ModResult buildCutscenesTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
     ModResult result;
 
     const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(TRACK_Cutscene).getTrackConfigs().size();
@@ -210,9 +211,15 @@ ModResult buildCutscenesTab(ModContext*, UiWindowHandle window, UiElementHandle 
     return result;
 }
 
-ModResult buildMiscTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+ModResult buildMiscTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
+    ModResult result;
 
-    return MOD_OK;
+    const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(TRACK_Misc).getTrackConfigs().size();
+    for (size_t i = 0; i < numOfTracks; i++) {
+        result = add_track_options(left, right, Z2DxGetConfig().getTrackConfig(TRACK_Misc, i), error);
+    }
+
+    return result;
 }
 
 bool supported_name(const std::string& name) {
@@ -275,15 +282,15 @@ void choose_folder(ModContext*, void*) {
     g_picking = true;
 }
 
-void callCreateCarcoDefaults(ModContext*, void* data) {
-    g_canSetCarcoDefaults = createCarcoDefaults(g_baseTracksFolder);
+void callCreateCarcoDefaults(ModContext*, void*) {
+    prepareCarcoDefaults(g_baseTracksFolder);
 }
 
-bool checkCarcoDefaultCreationReady(ModContext*, void* data) {
+bool checkCarcoDefaultCreationReady(ModContext*, void*) {
     return g_carcoDefaultCreationReady;
 }
 
-ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error) {
+ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle, void*, ModError*) {
     // Check if Carco Defaults folder has necessary base tracks
     Folder folder{};
     folder.folderPath = Z2DxGetConfig().getBaseTracksFolderPath();
@@ -716,8 +723,6 @@ ModResult updateModPanel(ModContext*, void*, ModError*) {
 }
 
 ModResult UiHandler::initialize() {
-    g_ui = this;
-
     // Register styles
     UiStyleHandle style{};
     const auto styleResult = svc_ui->register_styles_file(mod_ctx, UI_SCOPE_WINDOW, "player.rcss", &style);

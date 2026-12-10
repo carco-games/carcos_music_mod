@@ -1,4 +1,4 @@
-#include "../include/config/config.hpp"
+#include "config.hpp"
 #include "mods/svc/log.hpp"
 #include <cstdint>
 #include <type_traits>
@@ -45,7 +45,6 @@ std::string constructCvarName(const std::string& name, std::string suffix) {
 }
 
 ModResult Config::registerCvars(ModError* error) {
-    // mods::log::debug("Registering cvars");
     ModResult result;
     for (auto& group : configGroups) {
         for (auto& trackConfig : group->getTrackConfigs()) {
@@ -58,14 +57,11 @@ ModResult Config::registerCvars(ModError* error) {
             name.erase(std::remove(name.begin(), name.end(), ')'), name.end());
             name.erase(std::remove(name.begin(), name.end(), '&'), name.end());
 
-            // mods::log::debug("Track config name: {}", name);
             std::string cvarName = constructCvarName(name, "PlayOriginal");
-            // mods::log::debug("Cvar name: {}", cvarName);
             result = register_cvar<bool>(cvarName.c_str(), true, trackConfig.getPlayOriginal().getCvar(), error);
             if (result != MOD_OK) {
                 return mods::set_error(error, result, "Failed to register PlayOriginal");
             }
-            // mods::log::debug("Registered play original cvar");
 
             cvarName = constructCvarName(name, "Filepath");
             result = register_cvar<std::string>(cvarName.c_str(), "", trackConfig.getFilepath().getCvar(), error);
@@ -77,6 +73,12 @@ ModResult Config::registerCvars(ModError* error) {
             result = register_cvar<int64_t>(cvarName.c_str(), 70, trackConfig.getVolume().getCvar(), error);
             if (result != MOD_OK) {
                 return mods::set_error(error, result, "Failed to register Volume");
+            }
+
+            cvarName = constructCvarName(name, "ShouldLoop");
+            result = register_cvar<bool>(cvarName.c_str(), false, trackConfig.getShouldLoop().getCvar(), error);
+            if (result != MOD_OK) {
+                return mods::set_error(error, result, "Failed to register ShouldLoop");
             }
 
             cvarName = constructCvarName(name, "LoopStartPosMs");
@@ -123,6 +125,10 @@ std::string Z2DxGetFilepath(TrackConfig& trackConfig) {
 
 int64_t Z2DxGetVolume(TrackConfig& trackConfig) {
     return trackConfig.getVolume().value();
+}
+
+bool Z2DxGetShouldLoop(TrackConfig& trackConfig) {
+    return trackConfig.getShouldLoop().value();
 }
 
 int64_t Z2DxGetLoopStartPosMs(TrackConfig& trackConfig) {
