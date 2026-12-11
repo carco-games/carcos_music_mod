@@ -643,6 +643,6 @@ void updateMusicPlayer() {
     }
 }
 
-bool getDuckBgm() {
+bool checkMpDuck() {
     return duckBgm;
 }

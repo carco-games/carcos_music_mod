@@ -1,15 +1,13 @@
-#include "../../include/config/config.hpp"
+#include "config.hpp"
 #include "Z2DxStream.hpp"
 #include "Z2DxDecoder.hpp"
 
 void Z2DxStream::configureStream(int64_t id, int64_t type, uint32_t demoID) {
-    streamID = id;
-    streamType = type;
-    this->demoID = demoID;
+    setStreamInfo(id, type, demoID);
 
-    TrackConfig& trackConfig = Z2DxGetTrackConfig(type, id);
+    TrackConfig& trackConfig = Z2DxGetTrackConfig(*this);
 
-    // Configre Volume
+    // Configure Volume
     baseVolume = Z2DxGetVolume(trackConfig);
     volume = static_cast<float>(baseVolume) / 100.0f;
     mods::log::debug("Volume: {}", volume);

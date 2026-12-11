@@ -1,4 +1,4 @@
-#include "../../include/config/config.hpp"
+#include "config.hpp"
 #include <mods/svc/file.h>
 #include "Z2DxStreamMgr.hpp"
 #include "Z2DxDecoder.hpp"
@@ -94,6 +94,11 @@ bool Z2DxStreamMgr::checkStreamPlaying(StreamType type) {
 
 bool Z2DxStreamMgr::checkDuck() {
     if (primaryStream.isPlaying()) {
+        // Check track config 'duckOriginal' for current track playing in primary stream 
+        if (Z2DxGetDuckOriginal(Z2DxGetTrackConfig(primaryStream))) {
+            return true;
+        }
+
         if (primaryStream.isPaused() && !secondaryStream.isPlaying()) {
             return false;
         }
@@ -113,9 +118,9 @@ bool Z2DxStreamMgr::checkDuck() {
 }
 
 void Z2DxStreamMgr::update() {
-    TrackConfig& config = Z2DxGetConfig().getTrackConfig(primaryStream.getStreamType(), primaryStream.getStreamID());
-    if (config.getVolume().value() != primaryStream.getBaseVolume() && !primaryStream.getFadeOut()) {
-        primaryStream.updateVolume(config.getVolume().value());
+    TrackConfig& config = Z2DxGetTrackConfig(primaryStream);
+    if (Z2DxGetVolume(config) != primaryStream.getBaseVolume() && !primaryStream.getFadeOut()) {
+        primaryStream.updateVolume(Z2DxGetVolume(config));
     }
 
     if (primaryStream.getFadeComplete()) {
@@ -124,8 +129,9 @@ void Z2DxStreamMgr::update() {
         primaryStream.setPlaying(false);
     }
 
-    if (config.getVolume().value() != secondaryStream.getBaseVolume() && !secondaryStream.getFadeOut()) {
-        secondaryStream.updateVolume(config.getVolume().value());
+    config = Z2DxGetTrackConfig(secondaryStream);
+    if (Z2DxGetVolume(config) != secondaryStream.getBaseVolume() && !secondaryStream.getFadeOut()) {
+        secondaryStream.updateVolume(Z2DxGetVolume(config));
     }
 
     if (secondaryStream.getFadeComplete()) {
@@ -141,6 +147,10 @@ void Z2DxStreamMgr::update() {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
     }
+}
+
+void Z2DxStreamMgr::shutdown() {
+
 }
 
 Z2DxStreamMgr& Z2DxGetStreamMgr() {

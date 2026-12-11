@@ -1,6 +1,8 @@
 #include "../context.hpp"
 #include <mods/svc/config.h>
 
+class StreamHeader;
+
 template <typename T>
 static T getOption(ConfigVarHandle handle, T fallback) {
     T value = fallback;
@@ -56,6 +58,7 @@ public:
     void setTrackID(int64_t value) { trackID = value; }
     bool getIsBossTrack() { return isBossTrack; }
     ConfigBase<bool>& getPlayOriginal() { return playOriginal; }
+    ConfigBase<bool>& getDuckOriginal() { return duckOriginal; }
     ConfigBase<std::string>& getFilepath() { return filepath; }
     ConfigBase<int64_t>& getVolume() { return volume; }
     ConfigBase<bool>& getShouldLoop() { return shouldLoop; }
@@ -68,6 +71,7 @@ private:
     int64_t trackID;
     bool isBossTrack;
     ConfigBase<bool> playOriginal;
+    ConfigBase<bool> duckOriginal;
     ConfigBase<std::string> filepath;
     ConfigBase<int64_t> volume;
     ConfigBase<bool> shouldLoop;
@@ -117,6 +121,8 @@ public:
         }
     }
 
+    TrackConfig& getTrackConfig(const StreamHeader& header);
+    
     ConfigGroup& getConfigGroup(int64_t group) {
         switch (group) {
             case TRACK_GeneralArea:
@@ -279,7 +285,9 @@ private:
 
 Config& Z2DxGetConfig();
 TrackConfig& Z2DxGetTrackConfig(int64_t type, int64_t id);
+TrackConfig& Z2DxGetTrackConfig(const StreamHeader& header);
 bool Z2DxGetPlayOriginal(TrackConfig& trackConfig);
+bool Z2DxGetDuckOriginal(TrackConfig& trackConfig);
 std::string Z2DxGetFilepath(TrackConfig& trackConfig);
 int64_t Z2DxGetVolume(TrackConfig& trackConfig);
 bool Z2DxGetShouldLoop(TrackConfig& trackConfig);

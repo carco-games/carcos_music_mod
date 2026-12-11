@@ -16,6 +16,7 @@ public:
     bool checkStreamPlaying(StreamType type);
     bool checkDuck();
     void update();
+    void shutdown();
 
     Z2DxStream& getPrimaryStream() { return primaryStream; }
     Z2DxStream& getMusicPlayerStream() { return musicPlayerStream; }
@@ -35,4 +36,3 @@ bool Z2DxGetMPWrapped();
 void Z2DxSetMPWrapped(bool value);
 bool Z2DxGetMPShouldLoop();
 void Z2DxSetMPShouldLoop(bool value);
-// bool Z2DxGetFadeComplete();

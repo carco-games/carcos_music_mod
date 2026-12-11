@@ -78,9 +78,9 @@ bool waitForOokMusic = false;
 
 HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     // If music player is active, skip track replacement logic
-    if (Z2DxGetStreamMgr().checkStreamPlaying(StreamType::MUSIC_PLAYER)) {
-        return HOOK_CONTINUE;
-    }
+    // if (Z2DxGetStreamMgr().checkStreamPlaying(StreamType::MUSIC_PLAYER)) {
+    //     return HOOK_CONTINUE;
+    // }
 
     if (waitForOokMusic) {
         return HOOK_CONTINUE;
@@ -270,7 +270,30 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
 }
 
 void onProcessBgmFramework(ModContext*, void*, void*, void*) {
-    if (Z2DxGetStreamMgr().checkDuck() || getDuckBgm()) {
+    bool duckBgm = false;
+    bool duckReplacementStreams = false;
+
+    // If music player is active and its 'duck' option is true, mute both regular
+    // background music AND track replacement streams. Don't stop the streams, as
+    // if the music player is stopped or 'duck' option is false, replacement/original audio should play.
+    if (Z2DxGetStreamMgr().checkStreamPlaying(StreamType::MUSIC_PLAYER) && !checkMpDuck()) {
+        duckBgm = true;
+        duckReplacementStreams = true;
+    }
+
+    if ()
+
+    if (duckBgm) {
+        mods::log::debug("Ducking original audio");
+        Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
+        Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
+    }
+
+    if (duckReplacementStreams) {
+
+    }
+
+    if (Z2DxGetStreamMgr().checkDuck() || checkMpDuck()) {
         mods::log::debug("Ducking original audio");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);

@@ -2,6 +2,7 @@
 #include "mods/svc/log.hpp"
 #include <cstdint>
 #include <type_traits>
+#include "Z2DxStream.hpp"
 
 IMPORT_SERVICE(ConfigService, svc_config);
 
@@ -109,14 +110,45 @@ ModResult Config::registerCvars(ModError* error) {
     return result;
 }
 
+TrackConfig& Config::getTrackConfig(const StreamHeader& header) {
+    const int64_t& id = header.getStreamID();
+    switch (header.getStreamType()) {
+        case TRACK_GeneralArea:
+            return generalAreaConfigs.getTrack(id);
+
+        case TRACK_Dungeon:
+            return dungeonConfigs.getTrack(id);
+
+        case TRACK_Boss:
+            return bossConfigs.getTrack(id);
+
+        case TRACK_Miniboss:
+            return minibossConfigs.getTrack(id);
+
+        case TRACK_Cutscene:
+            return cutsceneConfigs.getTrack(id);
+            
+        case TRACK_Misc:
+            return miscConfigs.getTrack(id);
+    }
+}
+
 Config& Z2DxGetConfig() { return g_config; }
 
 TrackConfig& Z2DxGetTrackConfig(int64_t type, int64_t id) {
     return Z2DxGetConfig().getTrackConfig(type, id);
 }
 
+TrackConfig& Z2DxGetTrackConfig(const StreamHeader& header) {
+    return Z2DxGetConfig().getTrackConfig(header);
+}
+
 bool Z2DxGetPlayOriginal(TrackConfig& trackConfig) {
     return trackConfig.getPlayOriginal().value();
+}
+
+bool Z2DxGetDuckOriginal(TrackConfig& trackConfig) {
+    return trackConfig.getDuckOriginal().value();
 }
 
 std::string Z2DxGetFilepath(TrackConfig& trackConfig) {

@@ -30,4 +30,4 @@ enum class Control {
 ModResult buildPlayer(ModContext* mod_ctx, UiWindowHandle window, UiElementHandle left, UiElementHandle right, void* user_data, ModError* error);
 ModResult updateMusicPlayerView(ModContext*, void* data, ModError*);
 void updateMusicPlayer();
-bool getDuckBgm();
+bool checkMpDuck();
