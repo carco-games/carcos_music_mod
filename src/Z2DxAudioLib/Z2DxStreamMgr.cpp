@@ -123,10 +123,8 @@ void Z2DxStreamMgr::update() {
         primaryStream.updateVolume(Z2DxGetVolume(config));
     }
 
-    if (primaryStream.getFadeComplete()) {
-        primaryStream.setFadeComplete(false);
-        primaryStream.endPlayback();
-        primaryStream.setPlaying(false);
+    if (primaryStream.getResetPending()) {
+        primaryStream.reset();
     }
 
     config = Z2DxGetTrackConfig(secondaryStream);
@@ -135,9 +133,7 @@ void Z2DxStreamMgr::update() {
     }
 
     if (secondaryStream.getFadeComplete()) {
-        secondaryStream.setFadeComplete(false);
-        secondaryStream.endPlayback();
-        secondaryStream.setPlaying(false);
+        secondaryStream.reset();
     }
 
     if (!checkDuck()) {

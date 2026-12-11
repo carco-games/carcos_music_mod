@@ -18,6 +18,12 @@ void Z2DxStream::configureStream(int64_t id, int64_t type, uint32_t demoID) {
     fadeInTimeMs = duration > 0 ? duration : 0;
     duration = Z2DxGetFadeOutDurationMs(trackConfig);
     fadeOutTimeMs = duration > 0 ? duration : 0;
+    if (fadeOutTimeMs != 0) { // Calculate audio frame to begin fade out
+        const uint32_t sampleRate = trackFile->decoder.sample_rate();
+        const uint64_t durationFrames = trackFile->decoder.length_frames();
+        const uint64_t fadeDurationFrames = static_cast<uint64_t>(fadeOutTimeMs) * sampleRate / 1000;
+        beginFadeOutFrame = durationFrames - fadeDurationFrames;
+    }
 
     // Configure loop
     shouldLoop = Z2DxGetShouldLoop(trackConfig);
@@ -27,10 +33,25 @@ void Z2DxStream::configureStream(int64_t id, int64_t type, uint32_t demoID) {
     loopStartPosMs = pos > 0 ? pos : 0;
 }
 
-void Z2DxStream::configureMPStream(int64_t volume, bool loop, int64_t fadeTimeMs) {
+void Z2DxStream::configureMPStream(int64_t volume, bool loop, int64_t fadeInTimeMs, int64_t fadeOutTimeMs) {
+    if (!trackFile) {
+        return;
+    }
+
     this->volume = volume / 100.0f;
     fadeStartVolume = this->volume;
     fadeElapsedMs = 0;
+    this->fadeInTimeMs = fadeInTimeMs;
+    fadeIn = fadeInTimeMs != 0;
+    
+    this->fadeOutTimeMs = fadeOutTimeMs;
+    if (fadeOutTimeMs != 0) { // Calculate audio frame to begin fade out
+        const uint32_t sampleRate = trackFile->decoder.sample_rate();
+        const uint64_t durationFrames = trackFile->decoder.length_frames();
+        const uint64_t fadeDurationFrames = static_cast<uint64_t>(fadeOutTimeMs) * sampleRate / 1000;
+        beginFadeOutFrame = durationFrames - fadeDurationFrames;
+    }
+
     shouldLoop = loop;
     wrapped = false;
     mods::log::debug("Configured MP Stream. Volume: {}", this->volume);
@@ -142,6 +163,11 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
             framesRemaining -= framesRead;
             outputOffset += static_cast<size_t>(framesRead) * channels;
             currentFrame += framesRead;
+
+            // Check if fade out needs to begin
+            if(!fadeOut && beginFadeOutFrame != 0 && currentFrame >= beginFadeOutFrame) {
+                fadeOut = true;
+            }
         }
     } catch (...) {
         // std::fill_n(output, sampleCount, 0.0f);
@@ -164,6 +190,7 @@ void Z2DxStream::fadeOutStream(int64_t fadeTimeMs, float targetVolume) {
 void Z2DxStream::endPlayback() {
     playbackEnabled = false;
     playing = false;
+    fadeComplete = false;
 
     if (audioDeviceInitialized) {
         ma_device_stop(&audioDevice);
@@ -172,7 +199,39 @@ void Z2DxStream::endPlayback() {
     }
 }
 
-void Z2DxStream::streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount) {
+void Z2DxStream::reset() {
+    endPlayback();
+
+    resetStreamInfo();
+
+    trackFile = nullptr;
+
+    pitch = 0;
+    
+    // Reset volume
+    baseVolume = 0;
+    volume = 0.0f;
+    fadeTargetVolume = fadeStartVolume = 0.0f;
+
+    // Reset fade
+    fadeElapsedMs = 0.0f;
+    fadeOutTimeMs = fadeInTimeMs = 0;
+    beginFadeOutFrame = 0;
+    fadeIn = pauseOnFadeOut = fadeOut = allowFadeOut = false;
+
+    // Reset loop
+    loopStartPosMs = 0;
+    wrapped = shouldLoop = false;
+
+    // Reset position
+    currentFrame = currentPos = 0;
+
+    paused = false;
+
+    resetPending = false;
+}
+
+void Z2DxStream::streamCallback(ma_device* device, void* output, const void*, ma_uint32 frameCount) {
     auto* stream = static_cast<Z2DxStream*>(device->pUserData);
     auto* out = static_cast<float*>(output);
 
@@ -203,9 +262,17 @@ void Z2DxStream::streamCallback(ma_device* device, void* output, const void* inp
 
         if (fadeProgress >= 1.0f) {
             volume = stream->fadeTargetVolume;
+
+            // When fading out to silence, check if stream needs to be paused or reset
             if (stream->fadeTargetVolume == 0.0f) {
                 stream->fadeComplete = true;
                 stream->fadeOut = false;
+
+                if (stream->pauseOnFadeOut) {
+                    stream->paused = true;
+                } else {
+                    stream->resetPending = true;
+                }
             }
         }
     } else {
