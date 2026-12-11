@@ -129,10 +129,12 @@ enum MinibossTracks {
     /* 0x7 */ MB_TWILIT_BLOAT_BATTLE,
     /* 0x8 */ MB_DEKU_TOAD_INTRO,
     /* 0x9 */ MB_DEKU_TOAD_BATTLE,
-    /* 0xA */ MB_DARKNUT_BATTLE,
-    /* 0xB */ MB_PHANTOM_ZANT_INTRO_1,
-    /* 0xC */ MB_PHANTOM_ZANT_INTRO_2,
-    /* 0xD */ MB_PHANTOM_ZANT_BATTLE,
+    /* 0xA */ MB_DEATH_SWORD_INTRO,
+    /* 0xB */ MB_DARKNUT_INTRO,
+    /* 0xC */ MB_DARKNUT_BATTLE,
+    /* 0xD */ MB_PHANTOM_ZANT_INTRO_1,
+    /* 0xE */ MB_PHANTOM_ZANT_INTRO_2,
+    /* 0xF */ MB_PHANTOM_ZANT_BATTLE,
 };
 
 enum CutsceneTracks {

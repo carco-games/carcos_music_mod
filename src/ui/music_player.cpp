@@ -11,7 +11,7 @@ bool advancePending{};
 std::string location, message;
 uint32_t openRetries{};
 int64_t volume{70}, pitch{100}, fadeMs{150}, seekPercent{};
-bool picking{}, startPending{}, playing{}, paused{}, duckBgm{true};
+bool picking{}, startPending{}, playing{}, paused{}, duckBgm{false};
 double startSeconds{}, positionSeconds{};
 constexpr FileFilter filters[]{{"Music (MP3, Ogg Vorbis, FLAC, WAV)", "mp3;ogg;oga;flac;wav"}};
 std::unique_ptr<Z2DxTrackFile> musicPlayerTrack;

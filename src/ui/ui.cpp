@@ -211,6 +211,17 @@ ModResult buildCutscenesTab(ModContext*, UiWindowHandle, UiElementHandle left, U
     return result;
 }
 
+ModResult buildMinibossesTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
+    ModResult result;
+
+    const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(TRACK_Miniboss).getTrackConfigs().size();
+    for (size_t i = 0; i < numOfTracks; i++) {
+        result = add_track_options(left, right, Z2DxGetConfig().getTrackConfig(TRACK_Miniboss, i), error);
+    }
+
+    return result;
+}
+
 ModResult buildMiscTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError* error) {
     ModResult result;
 
@@ -337,19 +348,21 @@ void openMainMenu(ModContext*, void*) {
 
     UiTabDesc tabs[5] = {UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT};
     tabs[0].title = "Areas";
-    tabs[0].build = &buildAreasTab;
+    tabs[0].build = buildAreasTab;
     tabs[1].title = "Dungeons";
-    tabs[1].build = &buildDungeonsTab;
+    tabs[1].build = buildDungeonsTab;
     tabs[2].title = "Bosses";
-    tabs[2].build = &buildBossesTab;
+    tabs[2].build = buildBossesTab;
     tabs[3].title = "Cutscenes";
-    tabs[3].build = &buildCutscenesTab;
-    tabs[4].title = "Misc";
-    tabs[4].build = &buildMiscTab;
+    tabs[3].build = buildCutscenesTab;
+    tabs[4].title = "Minibosses";
+    tabs[4].build = buildMinibossesTab;
+    tabs[5].title = "Misc";
+    tabs[5].build = buildMiscTab;
 
     UiWindowDesc desc = UI_WINDOW_DESC_INIT;
     desc.tabs = tabs;
-    desc.tab_count = 5;
+    desc.tab_count = 6;
     desc.on_closed = on_main_menu_close;
 
     mods::log::debug("pushing window");

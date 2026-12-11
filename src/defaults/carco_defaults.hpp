@@ -2,6 +2,7 @@
 
 #include <Z2DxDecoder.hpp>
 #include <atomic>
+#include <thread>
 
 struct Entry {
     uint64_t key{};

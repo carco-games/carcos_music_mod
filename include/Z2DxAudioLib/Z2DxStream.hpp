@@ -58,6 +58,9 @@ public:
     bool getWrapped() { return wrapped; }
     void setWrapped(bool value) { wrapped = value; }
 
+    // Fade
+    bool getFadeOut() { return fadeOut; }
+
     // Fade Complete
     bool getFadeComplete() { return fadeComplete; };
     void setFadeComplete(bool value) { fadeComplete = value; }
@@ -70,11 +73,11 @@ private:
     Z2DxTrackFile* trackFile;
     int64_t baseVolume;
     float volume;
-    int64_t fadeStartVolume;
-    int64_t fadeTargetVolume;
+    float fadeStartVolume;
+    float fadeTargetVolume;
     int64_t fadeInTimeMs;
     int64_t fadeOutTimeMs;
-    int64_t fadeElapsedMs;
+    float fadeElapsedMs;
     int64_t loopStartPosMs;
     uint64_t currentPos;
     int64_t pitch;

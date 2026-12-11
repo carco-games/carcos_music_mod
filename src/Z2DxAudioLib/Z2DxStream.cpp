@@ -23,7 +23,9 @@ void Z2DxStream::configureStream(int64_t id, int64_t type, uint32_t demoID) {
 
     // Configure loop
     shouldLoop = Z2DxGetShouldLoop(trackConfig);
+    mods::log::debug("Should Loop: {}", shouldLoop);
     int64_t pos = Z2DxGetLoopStartPosMs(trackConfig);
+    mods::log::debug("Loop start pos: {}", pos);
     loopStartPosMs = pos > 0 ? pos : 0;
 }
 
@@ -94,6 +96,7 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
     // mods::log::debug("Channels: {}", trackFile->decoder.channels());
     // mods::log::debug("Sample rate: {}", trackFile->decoder.sample_rate());
     if (!playbackEnabled || !trackFile) {
+        mods::log::debug("Filling samples with silence");
         const size_t sampleCount = static_cast<size_t>(frameCount) *
             (trackFile ? trackFile->decoder.channels() : 2);
 
@@ -120,12 +123,16 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
 
             if (framesRead == 0) {
                 if (!shouldLoop) {
-                    playbackEnabled = false;
+                    if (!fadeOut) {
+                        playbackEnabled = false;
+                    }
                     break;
                 }
 
                 if (!trackFile->decoder.seek(loopStartFrame)) {
-                    playbackEnabled = false;
+                    if (!fadeOut) {
+                        playbackEnabled = false;
+                    }
                     break;
                 }
 
@@ -151,6 +158,8 @@ void Z2DxStream::fadeOutStream(int64_t fadeTimeMs, float targetVolume) {
         fadeStartVolume = volume;
         fadeOutTimeMs = fadeTimeMs;
         fadeTargetVolume = targetVolume;
+
+        mods::log::debug("Fade Initialized: Start: {:.4f}, Target: {:.4f}, Duration: {}", fadeStartVolume, fadeTargetVolume, fadeOutTimeMs);
     }
 }
 
@@ -186,7 +195,8 @@ void Z2DxStream::streamCallback(ma_device* device, void* output, const void* inp
 
     float volume = stream->volume;
     if (stream->fadeOut) {
-        const int64_t elapsedMs = static_cast<int64_t>(1000.0f * frameCount / device->sampleRate);
+        mods::log::debug("Fading out");
+        const float elapsedMs = 1000.0f * static_cast<float>(frameCount) / device->sampleRate;
         stream->fadeElapsedMs += elapsedMs;
 
         const float fadeProgress = (std::min)(1.0f, static_cast<float>(stream->fadeElapsedMs) / static_cast<float>(stream->fadeOutTimeMs));

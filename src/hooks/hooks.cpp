@@ -74,9 +74,15 @@ HookAction onStop(ModContext*, void* args, void*, void*) {
     return HOOK_CONTINUE;
 }
 
+bool waitForOokMusic = false;
+
 HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
     // If music player is active, skip track replacement logic
     if (Z2DxGetStreamMgr().checkStreamPlaying(StreamType::MUSIC_PLAYER)) {
+        return HOOK_CONTINUE;
+    }
+
+    if (waitForOokMusic) {
         return HOOK_CONTINUE;
     }
 
@@ -265,11 +271,16 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
 
 void onProcessBgmFramework(ModContext*, void*, void*, void*) {
     if (Z2DxGetStreamMgr().checkDuck() || getDuckBgm()) {
+        mods::log::debug("Ducking original audio");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
     } else {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
+    }
+
+    if (waitForOokMusic) {
+        Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
     }
 }
 
@@ -325,6 +336,13 @@ HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
         case Z2BGM_BOSS_SNOWWOMAN_D1:
             playTrack(BOSS_BLIZZETA_INTRO, TrackType::TRACK_Boss);
             break;
+
+        // Minibosses
+        case Z2BGM_BOOMERAMG_MONKEY:
+            waitForOokMusic = false;
+            mods::log::debug("Beginning Ook battle music");
+            playTrack(MB_OOK_BATTLE, TrackType::TRACK_Miniboss);
+            break;
     }
 
     return HOOK_CONTINUE;
@@ -335,9 +353,13 @@ HookAction onSubBgmStop(ModContext*, void* args, void*, void*) {
 }
 
 HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
-    Z2SeqMgr& seqMgr = mods::arg_ref<Z2SeqMgr>(args, 0);
+    mods::log::debug("Beginning stream");
+    Z2SeqMgr* seqMgr = mods::arg<Z2SeqMgr*>(args, 0);
+    if (!seqMgr) {
+        return HOOK_CONTINUE;
+    }
 
-    switch (seqMgr.getStreamBgmID()) {
+    switch (seqMgr->getStreamBgmID()) {
         case 0x02000003: // ???
             break;
 
@@ -352,7 +374,9 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
         //     break;
 
         case 0x200000D:
-            // playTrack(BOSS_OOK_INTRO, TrackType::TRACK_Boss);
+            mods::log::debug("Playing Ook Intro");
+            waitForOokMusic = true;
+            playTrack(MB_OOK_INTRO, TrackType::TRACK_Miniboss);
             break;
 
         case 0x200000E:

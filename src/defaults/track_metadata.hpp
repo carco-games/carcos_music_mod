@@ -103,7 +103,8 @@ struct TrackMetadata {
     uint32_t loopStartPosMs = 0;
     uint32_t trackFadeOutMs = 0;
     uint32_t trackFadeInMs = 0; // Fades should be applied last
-    int64_t defaultVolume = 20;
+    int64_t defaultVolume = 10;
+    bool shouldLoop = true;
 };
 
 static const TrackMetadata TRACK_METADATA[] = {
@@ -369,7 +370,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, {}, 765, 0, 713
     },
     { // Ook
-        TRACK_Misc, BOSS_COUNT, "ook", "Ook", // Temp set as TRACK_Misc for skipping
+        TRACK_Miniboss, MB_OOK_BATTLE, "ook", "Ook", // Temp set as TRACK_Misc for skipping
         {
             {Operation::TRIM, 13264, 166527},
             {Operation::LOOP_SETUP, 40127, 40595, 331, 0, 0, 3711, 151825},
@@ -390,11 +391,12 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{1, true}}, {}, 2098, 0, 329
     },
     { // Toal Village Demo 2
+        // To-do: Make loop setup
         TRACK_Cutscene, DEMO_ORDON_02, "ToalVillage_d02", "Ilia",
         {
             {Operation::TRIM, 35111, 81341},
             {Operation::INSERT_SILENCE, 0, 6961, 0, 0, 39}
-        }, {{4, true}}, {}, 6961, 4103
+        }, {{4, true}}, {}, 6961, 4103, 0, 12
     },
     { // Toal Village Demo 3
         TRACK_Cutscene, DEMO_ORDON_03, "ToalVillage_d03", "Into_The_Twilight",
@@ -404,13 +406,8 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::INSERT_AND_CUT, 31845, 162226, 0, 0, 0, 791, 29630, 0, 30256},
             {Operation::TRIM, 0, 100696},
             {Operation::INSERT_SILENCE, 0, 2696},
-            {Operation::INSERT_SILENCE, 46381, 50999},
-            // {Operation::INSERT_SILENCE, 68620, 68770, 0, 0, 1700, 1820}
-        }, {{5, true}}, {
-            // {
-            //     {{68632, 25.0f}, {91591, 0.0f}}
-            // }
-        }, 0, 1980
+            {Operation::INSERT_SILENCE, 46381, 49400},
+        }, {{5, true}}, {}, 0, 1980, 0, 10, false
     },
     { // Vulnerable Theme
         TRACK_Boss, BOSS_FYRUS_VULN, "vulnerable", "Fyrus",

@@ -5,7 +5,6 @@
 #include <fstream>
 #include <dr_wav.h>
 #include "dolphin/dvd.h"
-#include <thread>
 #include "miniaudio.h"
 
 static std::thread carcoDefaultsThread;
@@ -249,7 +248,7 @@ static void createTrimmedBaseFiles(const fs::path& trimmedFolder) {
             writeWavFile(outputPath, wavBytes);
         }
     } catch (const std::exception& e) {
-        failedMsg = "Error in createTrimmedBaseFiles: " + std::string(e.what());
+        // failedMsg = std::string(e.what());
         g_carcoDefaultsStatus.store(FAILED);
         return;
     }
@@ -375,7 +374,7 @@ byteVec loadAstFile(const std::string& baseTrackName) {
 
     if (g_carcoDefaultsStatus.load() == FAILED) {
         g_carcoDefaultsStatus.store(STANDBY);
-        return;
+        return requestedAstBytes;
     }
 
     if (astFileInfo.length <= 0) {
@@ -389,7 +388,7 @@ byteVec loadAstFile(const std::string& baseTrackName) {
 
     if (g_carcoDefaultsStatus.load() == FAILED) {
         g_carcoDefaultsStatus.store(STANDBY);
-        return;
+        return requestedAstBytes;
     }
 
     mods::log::debug("Successfully read AST file");
@@ -553,7 +552,7 @@ static bool processTrackEditing(const fs::path& trimmedFolder, const fs::path& d
 
             if (g_carcoDefaultsStatus.load() == FAILED) {
                 g_carcoDefaultsStatus.store(STANDBY);
-                return;
+                return false;
             }
 
             byteVec workingBytes(static_cast<const std::byte*>(requestBuffer.data), 
@@ -614,7 +613,7 @@ static bool processTrackEditing(const fs::path& trimmedFolder, const fs::path& d
             writeWavFile(outputPath, workingBytes);
         }
     } catch (const std::exception& e) {
-        failedMsg = "Failed to process track edits: " + std::string(e.what());
+        // failedMsg = std::string(e.what());
         g_carcoDefaultsStatus.store(FAILED);
         return false;
     }
@@ -814,7 +813,7 @@ void Z2DxCarcoDefaultsCallback() {
             startEditProcessingThread();
             break;
 
-        case REQUEST_OPEN:
+        case REQUEST_OPEN: {
             FileStreamHandle file{};
             if (svc_file->open(mod_ctx, requestFilePath.c_str(), FILE_OPEN_READ, &file) != MOD_OK) {
                 mods::log::debug("Could not open file: {}", requestFilePath);
@@ -824,6 +823,7 @@ void Z2DxCarcoDefaultsCallback() {
 
             g_carcoDefaultsStatus.store(COLLECTING_BASES);
             break;
+        }
 
         /*
             This status means the edits thread neads svc_file to read bytes into a buffer.
@@ -902,8 +902,8 @@ void Z2DxCarcoDefaultsCallback() {
             break;
 
         case FAILED:
-            mods::log::debug(failedMsg);
-            failedMsg = "";
+            // printf(failedMsg.c_str());
+            // failedMsg = "";
             break;
     }
 }

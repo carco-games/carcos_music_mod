@@ -16,6 +16,7 @@ void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType, uint32_t demoI
 
     // Check if custom music should be played at all
     if (Z2DxGetPlayOriginal(trackConfig)) {
+        mods::log::debug("Abort track load. PlayOriginal is true");
         return;
     }
 
@@ -64,13 +65,13 @@ void Z2DxStreamMgr::stopBgmMusic() {
 void Z2DxStreamMgr::stopDemoMusic(uint32_t demoID) {
     if (primaryStream.getDemoID() == demoID) {
         mods::log::debug("Stopping cutscene music");
-        primaryStream.fadeOutStream(1000, 0.0f);
+        primaryStream.fadeOutStream(3000, 0.0f);
         primaryStream.setDemoID(0);
     }
 
     if (secondaryStream.getDemoID() == demoID) {
         mods::log::debug("Stopping cutscene music");
-        secondaryStream.fadeOutStream(1000, 0.0f);
+        secondaryStream.fadeOutStream(3000, 0.0f);
         secondaryStream.setDemoID(0);
     }
 }
@@ -113,7 +114,7 @@ bool Z2DxStreamMgr::checkDuck() {
 
 void Z2DxStreamMgr::update() {
     TrackConfig& config = Z2DxGetConfig().getTrackConfig(primaryStream.getStreamType(), primaryStream.getStreamID());
-    if (config.getVolume().value() != primaryStream.getBaseVolume()) {
+    if (config.getVolume().value() != primaryStream.getBaseVolume() && !primaryStream.getFadeOut()) {
         primaryStream.updateVolume(config.getVolume().value());
     }
 
@@ -121,6 +122,16 @@ void Z2DxStreamMgr::update() {
         primaryStream.setFadeComplete(false);
         primaryStream.endPlayback();
         primaryStream.setPlaying(false);
+    }
+
+    if (config.getVolume().value() != secondaryStream.getBaseVolume() && !secondaryStream.getFadeOut()) {
+        secondaryStream.updateVolume(config.getVolume().value());
+    }
+
+    if (secondaryStream.getFadeComplete()) {
+        secondaryStream.setFadeComplete(false);
+        secondaryStream.endPlayback();
+        secondaryStream.setPlaying(false);
     }
 
     if (!checkDuck()) {
