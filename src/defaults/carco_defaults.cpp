@@ -47,16 +47,16 @@ const char* g_dataDir = nullptr;
 static std::string requiredFileNames[] = {
     "Armogohma", "Blizzeta", "Diababa", "Faron_Light_Spirit", "Faron_Woods",
     "Fyrus", "Ganon", "Ganondorf", "Gerudo_Desert", "Hidden_Village",
-    "History_Of_Light_And_Shadow", "Hyrule_Castle", "Ilia",
+    "History_Of_Light_And_Shadow", "Hyrule_Castle", "Hyrule_Castle_Overtaken", "Ilia",
     "Into_The_Twilight", "Kakariko_Village", "Lake_Hylia", "Midna",
-    "Midnas_Lament", "Morpheel", "Ook", "Puppet_Zelda", "Ralis",
+    "Midnas_Lament", "Morpheel", "Ook", "Princess_Zelda", "Puppet_Zelda", "Ralis",
 };
 
-bool checkBaseTracksFolder(Folder& defaults_folder) {
+bool checkBaseTracksFolder(Folder& baseTracksFolder) {
     for (const auto& requiredFileName : requiredFileNames) {
         bool fileFound = std::any_of(
-            defaults_folder.entries.begin(),
-            defaults_folder.entries.end(),
+            baseTracksFolder.entries.begin(),
+            baseTracksFolder.entries.end(),
             [&requiredFileName](const auto& file) {
                 return std::filesystem::path(file.name).stem().string() == requiredFileName;
             }
@@ -84,7 +84,8 @@ bool checkBaseTrackExists(std::string name, std::string folderpath) {
 
 static std::string carcoDefaultsNames[] = {
     "blizzeta_a", "blizzeta_b", "blizzeta_c", "d_lv09_01",
-    "demo04_B", "demo06_01_A", "demo11_01", "demo11_02",
+    "demo04_B", "demo06_01_A", "demo07_01", "demo07_04",
+    "demo07_02A", "demo07_02c_03", "demo09_00", "demo11_01", "demo11_02",
     "demo18_02", "demo27-4628", "demo27-5750loop",
     "demo35", "diababa_phase_2", "e_ganon_d01",
     "faron_woods", "fyrus_intro", "fyrus_main",
@@ -219,10 +220,12 @@ static void writeWavFile(const fs::path& outputPath, const byteVec& wavBytes) {
 static std::vector<Z2DxTrackFile> baseAudioFiles;
 
 static void createTrimmedBaseFiles(const fs::path& trimmedFolder) {
+    mods::log::debug("Beginning base trimming logic");
     try {        
-        fs::create_directories(trimmedFolder);
+        // fs::create_directories(trimmedFolder);
 
         for (auto& track : baseAudioFiles) {
+            mods::log::debug("Trimming base: {}", track.name);
             const auto metadata = std::find_if(
                 std::begin(BASE_TRACK_METADATA),
                 std::end(BASE_TRACK_METADATA),
@@ -232,13 +235,15 @@ static void createTrimmedBaseFiles(const fs::path& trimmedFolder) {
             );
 
             if (metadata == std::end(BASE_TRACK_METADATA)) {
+                mods::log::debug("No metadata for {}", track.name);
                 continue;
             }
 
+
             // Skip files that have already been created
-            // This doesn't currently work for some reason
-            const fs::path checkPath = trimmedFolder / (track.name + ".wav");
-            if (fs::exists(checkPath)) {
+            const fs::path checkPath = trimmedFolder / track.name;
+            mods::log::debug("Checking if {} already exists", checkPath.string());
+            if (fs::is_regular_file(checkPath)) {
                 mods::log::debug("Skipping file: {}", checkPath.string());
                 continue;
             }
@@ -248,7 +253,7 @@ static void createTrimmedBaseFiles(const fs::path& trimmedFolder) {
             writeWavFile(outputPath, wavBytes);
         }
     } catch (const std::exception& e) {
-        // failedMsg = std::string(e.what());
+        mods::log::debug("{}", e.what());
         g_carcoDefaultsStatus.store(FAILED);
         return;
     }
@@ -340,10 +345,11 @@ std::vector<byteVec> splitTrack(const byteVec& sourceBytes, uint32_t startMs, ui
 }
 
 byteVec clipOp_cut(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
-    std::vector<byteVec> split = splitTrack(sourceBytes, clip_metadata.clipStartPosMs,
-        clip_metadata.clipEndPosMs, clip_metadata.mainTrackFadeOut, clip_metadata.mainTrackFadeIn);
-
-    return concatenateWavBytes(split[0], split[1]);
+    byteVec preCutSegment = trimWavBytes(sourceBytes, 0, clip_metadata.clipStartPosMs);
+    byteVec postCutSegment = trimWavBytes(sourceBytes, clip_metadata.clipEndPosMs, getWavDuration(sourceBytes));
+    preCutSegment = checkFades(preCutSegment, 0, clip_metadata.mainTrackFadeOut);
+    postCutSegment = checkFades(postCutSegment, clip_metadata.mainTrackFadeIn, 0);
+    return concatenateWavBytes(preCutSegment, postCutSegment);
 }
 
 byteVec clipOp_insertSilence(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
@@ -510,17 +516,19 @@ byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& cli
 }
 
 byteVec clipOp_amplify(const byteVec& sourceBytes, const Amplifications& amp_metadata) {
-    byteVec result = sourceBytes;
-    
-    if (amp_metadata.amplifyAmnt > 0) {
-        result = amplifyWav(sourceBytes, amp_metadata.amplifyAmnt, amp_metadata.amplifyStartPosMs,
-            amp_metadata.amplifyEndPosMs, false, amp_metadata.amplifyAll);
-    } else if (amp_metadata.rise > 0) {
-        result = amplifyWav(sourceBytes, 0, amp_metadata.amplifyStartPosMs,
+    // byteVec result = sourceBytes;
+
+    if (amp_metadata.rise > 0) {
+        return amplifyWav(sourceBytes, 0, amp_metadata.amplifyStartPosMs,
             amp_metadata.riseEndPosMs, true, false);
     }
+    
+    // if (amp_metadata.amplifyAmnt > 0) {
+        return amplifyWav(sourceBytes, amp_metadata.amplifyAmnt, amp_metadata.amplifyStartPosMs,
+            amp_metadata.amplifyEndPosMs, false, amp_metadata.amplifyAll);
+    // }
 
-    return result;
+    // return result;
 }
 
 std::string requestFilePath;
@@ -625,34 +633,54 @@ static bool processTrackEditing(const fs::path& trimmedFolder, const fs::path& d
 
 void collectBases() {
     // Collect all base audio files
-    for (const auto& track : g_defaultsFolder.entries) {
+    FileStreamHandle file{};
+    for (const auto& track : Z2DxGetBaseTracksFolder().entries) {
         requestFilePath = track.location;
-        g_carcoDefaultsStatus.store(REQUEST_OPEN);
-        while (g_carcoDefaultsStatus.load() == REQUEST_OPEN) {
-            std::this_thread::yield();
-        }
+        // g_carcoDefaultsStatus.store(REQUEST_OPEN);
+        // while (g_carcoDefaultsStatus.load() == REQUEST_OPEN) {
+        //     std::this_thread::yield();
+        // }
 
-        if (g_carcoDefaultsStatus.load() == FAILED) {
-            g_carcoDefaultsStatus.store(STANDBY);
+        // if (g_carcoDefaultsStatus.load() == FAILED) {
+        //     g_carcoDefaultsStatus.store(STANDBY);
+        //     return;
+        // }
+
+        // mods::log::debug("Adding base audio file to vector");
+        // baseAudioFiles.emplace_back();
+        // auto& trackData = baseAudioFiles.back();
+        // g_carcoDefaultsStatus.store(REQUEST_READ);
+        // while (g_carcoDefaultsStatus.load() == REQUEST_READ) {
+        //     std::this_thread::yield();
+        // }
+
+        // if (g_carcoDefaultsStatus.load() == FAILED) {
+        //     g_carcoDefaultsStatus.store(STANDBY);
+        //     return;
+        // }
+
+        // trackData.bytes = requestBuffer;
+        // requestBuffer = FILE_BUFFER_INIT;
+        // g_carcoDefaultsStatus.store(REQUEST_FULFILLED);
+
+        // trackData.name = track.name;
+        // trackData.location = track.location;
+        // trackData.decoder.open({
+        //     static_cast<const std::byte*>(trackData.bytes.data),
+        //     trackData.bytes.size
+        // });
+
+        // // Find first audible ms pos
+        // trackData.firstAudibleMs = findFirstAudibleMs(trackData.decoder);
+        // trackData.decoder.seek(0);
+
+        if (svc_file->open(mod_ctx, track.location.c_str(), FILE_OPEN_READ, &file) != MOD_OK) {
             return;
         }
 
         baseAudioFiles.emplace_back();
         auto& trackData = baseAudioFiles.back();
-        g_carcoDefaultsStatus.store(REQUEST_READ);
-        while (g_carcoDefaultsStatus.load() == REQUEST_READ) {
-            std::this_thread::yield();
-        }
-
-        if (g_carcoDefaultsStatus.load() == FAILED) {
-            g_carcoDefaultsStatus.store(STANDBY);
-            return;
-        }
-
-        trackData.bytes = requestBuffer;
-        requestBuffer = FILE_BUFFER_INIT;
-        g_carcoDefaultsStatus.store(REQUEST_FULFILLED);
-
+        svc_file->read_all(mod_ctx, track.location.c_str(), &trackData.bytes);
         trackData.name = track.name;
         trackData.location = track.location;
         trackData.decoder.open({
@@ -668,7 +696,7 @@ void collectBases() {
     g_carcoDefaultsStatus.store(BEGIN_BASES_TRIM);
 }
 
-void prepareCarcoDefaults(Folder& defaults_folder) {
+void prepareCarcoDefaults() {
     if (svc_host->data_dir(mod_ctx, &g_dataDir) != MOD_OK) {
         throw std::runtime_error("Could not get data directory");
     }
@@ -676,7 +704,8 @@ void prepareCarcoDefaults(Folder& defaults_folder) {
     baseAudioFiles.clear();
 
     g_carcoDefaultsStatus.store(COLLECT_BASES);
-    g_defaultsFolder = defaults_folder;
+    
+    // g_defaultsFolder = baseTracksFolder;
 }
 
 uint32_t findFirstAudibleMs(Z2DxDecoder& decoder) {
@@ -752,12 +781,11 @@ void setCarcoDefaults(ModContext*, void*) {
             continue;
         }
 
-        if (trackType == TRACK_Misc) continue; // Temp skip
-
         TrackConfig& trackConfig = Z2DxGetTrackConfig(trackType, trackID);
         mods::log::debug("Setting track cvars for: {}", std::string(trackMetadata->name));
         trackConfig.getFilepath().set(filePath.string());
         trackConfig.getLoopStartPosMs().set(loopStartPosMs);
+        trackConfig.getShouldLoop().set(loopStartPosMs != 0);
         trackConfig.getPlayOriginal().set(false);
         trackConfig.getVolume().set(trackMetadata->defaultVolume);
     }
@@ -830,14 +858,22 @@ void Z2DxCarcoDefaultsCallback() {
             svc_file needs to be in the main thread only, so send bytes into a
             variable accessible by both threads
         */
-        case REQUEST_READ:
-            if (requestBuffer.data != nullptr) {
-                svc_file->free(mod_ctx, &requestBuffer);
+        case REQUEST_READ: {
+            // if (requestBuffer.data != nullptr) {
+            //     svc_file->free(mod_ctx, &requestBuffer);
+            // }
+
+            FileStreamHandle file{};
+            if (svc_file->open(mod_ctx, requestFilePath.c_str(), FILE_OPEN_READ, &file) != MOD_OK) {
+                mods::log::debug("Could not open file: {}", requestFilePath);
+                g_carcoDefaultsStatus.store(FAILED);
+                break;
             }
 
             check(svc_file->read_all(mod_ctx, requestFilePath.c_str(), &requestBuffer), "Reading requested file");
             g_carcoDefaultsStatus.store(WORK_THREAD);
             break;
+        }
 
         case REQUEST_FULFILLED:
             svc_file->free(mod_ctx, &requestBuffer);

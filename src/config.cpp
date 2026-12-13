@@ -2,9 +2,9 @@
 #include "mods/svc/log.hpp"
 #include <cstdint>
 #include <type_traits>
-#include "Z2DxStream.hpp"
 
 IMPORT_SERVICE(ConfigService, svc_config);
+IMPORT_SERVICE(FileService, svc_file);
 
 static Config g_config;
 
@@ -45,6 +45,21 @@ std::string constructCvarName(const std::string& name, std::string suffix) {
     return result;
 }
 
+void storeBaseTracks(ModContext*, const FileEntry* entry, void* data) {
+    if (!entry || entry->is_directory || !entry->name || !entry->location ||
+        !supported_name(entry->name)) {
+        return;
+    }
+
+    auto& folder = *static_cast<Folder*>(data);
+    if (folder.entries.size() == 256) {
+        folder.limited = true;
+        return;
+    }
+
+    folder.entries.push_back({0, entry->location, entry->name});
+}
+
 ModResult Config::registerCvars(ModError* error) {
     ModResult result;
     for (auto& group : configGroups) {
@@ -62,6 +77,12 @@ ModResult Config::registerCvars(ModError* error) {
             result = register_cvar<bool>(cvarName.c_str(), true, trackConfig.getPlayOriginal().getCvar(), error);
             if (result != MOD_OK) {
                 return mods::set_error(error, result, "Failed to register PlayOriginal");
+            }
+
+            cvarName = constructCvarName(name, "DuckOriginal");
+            result = register_cvar<bool>(cvarName.c_str(), true, trackConfig.getDuckOriginal().getCvar(), error);
+            if (result != MOD_OK) {
+                return mods::set_error(error, result, "Failed to register DuckOriginal");
             }
 
             cvarName = constructCvarName(name, "Filepath");
@@ -107,40 +128,18 @@ ModResult Config::registerCvars(ModError* error) {
         return mods::set_error(error, result, "Failed to register baseTracksFolderPath");
     }
 
-    return result;
-}
-
-TrackConfig& Config::getTrackConfig(const StreamHeader& header) {
-    const int64_t& id = header.getStreamID();
-    switch (header.getStreamType()) {
-        case TRACK_GeneralArea:
-            return generalAreaConfigs.getTrack(id);
-
-        case TRACK_Dungeon:
-            return dungeonConfigs.getTrack(id);
-
-        case TRACK_Boss:
-            return bossConfigs.getTrack(id);
-
-        case TRACK_Miniboss:
-            return minibossConfigs.getTrack(id);
-
-        case TRACK_Cutscene:
-            return cutsceneConfigs.getTrack(id);
-            
-        case TRACK_Misc:
-            return miscConfigs.getTrack(id);
+    if (getBaseTracksFolderPath() != "") {
+        check(svc_file->list(mod_ctx, getBaseTracksFolderPath().c_str(), storeBaseTracks, &baseTracksFolder), "Reading base tracks folder");
+        baseTracksFolder.folderPath = getBaseTracksFolderPath();
     }
+
+    return result;
 }
 
 Config& Z2DxGetConfig() { return g_config; }
 
 TrackConfig& Z2DxGetTrackConfig(int64_t type, int64_t id) {
     return Z2DxGetConfig().getTrackConfig(type, id);
-}
-
-TrackConfig& Z2DxGetTrackConfig(const StreamHeader& header) {
-    return Z2DxGetConfig().getTrackConfig(header);
 }
 
 bool Z2DxGetPlayOriginal(TrackConfig& trackConfig) {
@@ -173,4 +172,12 @@ int64_t Z2DxGetFadeInDurationMs(TrackConfig& trackConfig) {
 
 int64_t Z2DxGetFadeOutDurationMs(TrackConfig& trackConfig) {
     return trackConfig.getFadeOutDurationMs().value();
+}
+
+Folder& Z2DxGetBaseTracksFolder() {
+    return Z2DxGetConfig().getBaseTracksFolder();
+}
+
+void Z2DxSetBaseTracksFolder(Folder folder) {
+    Z2DxGetConfig().setBaseTracksFolder(folder);
 }

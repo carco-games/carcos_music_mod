@@ -18,6 +18,19 @@ static void check(ModResult result, const char* operation) {
     }
 }
 
+static bool supported_name(const std::string& name) {
+    const auto dot = name.rfind('.');
+    if (dot == std::string::npos) {
+        return false;
+    }
+    auto extension = name.substr(dot + 1);
+    for (auto& character : extension) {
+        character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+    }
+    return extension == "mp3" || extension == "ogg" || extension == "oga" || extension == "flac" ||
+           extension == "wav";
+}
+
 enum TrackType {
     /* 0x0 */ TRACK_GeneralArea,
     /* 0x1 */ TRACK_Dungeon,

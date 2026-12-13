@@ -2,6 +2,7 @@
 #include "Z2DxStreamMgr.hpp"
 #include "../defaults/carco_defaults.hpp"
 #include "Z2AudioLib/Z2AudioMgr.h"
+#include "config.hpp"
 
 std::vector<Entry> queue, history;
 uint64_t nextKey{1}, libraryRevision{};
@@ -621,7 +622,7 @@ void updateMusicPlayer() {
         if (Z2DxGetMPTrackFile()) {
             mods::log::debug("Track exists");
         }
-        stream.configureMPStream(volume, Z2DxGetMPShouldLoop(), fadeMs);
+        stream.configureMPStream(volume, Z2DxGetMPShouldLoop(), 0, fadeMs); // temp 0
         stream.initPlayback(Z2DxGetMPTrackFile());
         startPending = false;
         message.clear();

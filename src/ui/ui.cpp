@@ -11,7 +11,7 @@ UiWindowHandle g_mainMusicMenu;
 UiWindowHandle g_musicPlayer;
 UiWindowHandle g_carcoDefaults;
 UiWindowHandle g_guide;
-Folder g_baseTracksFolder;
+// Folder g_baseTracksFolder;
 bool g_carcoDefaultCreationReady = false;
 bool g_picking = false;
 constexpr size_t queueLimit{256};
@@ -135,7 +135,8 @@ ModResult build_track_group(ModContext*, UiElementHandle pane, void* user_data, 
 std::vector<std::string> g_sectionBossNamesAdded;
 
 ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_pane, TrackConfig& trackConfig, ModError* error) {
-    ModResult result;
+    ModResult result = MOD_OK;
+    std::string trackName = trackConfig.getName();
     if (trackConfig.getIsBossTrack()) {
         // Get boss section name
         std::string bossName = trackConfig.getName();
@@ -153,14 +154,14 @@ ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_
             g_sectionBossNamesAdded.emplace_back(bossName);
         }
     } else {
-        result = svc_ui->pane_add_section(mod_ctx, group_pane, trackConfig.getName().c_str());
+        result = svc_ui->pane_add_section(mod_ctx, group_pane, trackName.c_str());
         if (result != MOD_OK) {
             return mods::set_error(error, result, "Failed to add section header");
         }
     }
 
     UiGroupDesc group = UI_GROUP_DESC_INIT;
-    group.label = trackConfig.getName().c_str();
+    group.label = trackName.c_str();
     group.user_data = &trackConfig;
     group.build = build_track_group;
     return svc_ui->pane_add_group(mod_ctx, group_pane, options_pane, &group, nullptr);
@@ -233,19 +234,6 @@ ModResult buildMiscTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElem
     return result;
 }
 
-bool supported_name(const std::string& name) {
-    const auto dot = name.rfind('.');
-    if (dot == std::string::npos) {
-        return false;
-    }
-    auto extension = name.substr(dot + 1);
-    for (auto& character : extension) {
-        character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
-    }
-    return extension == "mp3" || extension == "ogg" || extension == "oga" || extension == "flac" ||
-           extension == "wav";
-}
-
 void folderListed(ModContext*, const FileEntry* entry, void* data) {
     if (!entry || entry->is_directory || !entry->name || !entry->location ||
         !supported_name(entry->name)) {
@@ -274,10 +262,11 @@ void picked_folder(ModContext*, ModResult result, const char* const* locations, 
     std::sort(folder.entries.begin(), folder.entries.end(),
         [](const Entry& a, const Entry& b) { return a.name < b.name; });
     folder.folderPath = std::string(locations[0]);
-    g_baseTracksFolder = folder;
+    Z2DxSetBaseTracksFolder(folder);
+    // g_baseTracksFolder = folder;
     last_file_location = folder.folderPath;
     Z2DxGetConfig().setBaseTracksFolderPath(folder.folderPath);
-    g_carcoDefaultCreationReady = checkBaseTracksFolder(g_baseTracksFolder);
+    g_carcoDefaultCreationReady = checkBaseTracksFolder(Z2DxGetBaseTracksFolder());
 
     if (!g_carcoDefaultCreationReady) {
         mods::log::debug("Missing Defaults");
@@ -294,7 +283,15 @@ void choose_folder(ModContext*, void*) {
 }
 
 void callCreateCarcoDefaults(ModContext*, void*) {
-    prepareCarcoDefaults(g_baseTracksFolder);
+    if (Z2DxGetBaseTracksFolder().entries.size() == 0) {
+        // mods::log::debug("")
+        Folder folder{};
+        check(svc_file->list(mod_ctx, Z2DxGetConfig().getBaseTracksFolderPath().c_str(), folderListed, &folder), "Reading base tracks folder");
+        folder.folderPath = Z2DxGetConfig().getBaseTracksFolderPath();
+    }
+
+
+    prepareCarcoDefaults();
 }
 
 bool checkCarcoDefaultCreationReady(ModContext*, void*) {
@@ -346,7 +343,7 @@ void openMainMenu(ModContext*, void*) {
         return;
     }
 
-    UiTabDesc tabs[5] = {UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT};
+    UiTabDesc tabs[6] = {UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT};
     tabs[0].title = "Areas";
     tabs[0].build = buildAreasTab;
     tabs[1].title = "Dungeons";
@@ -550,6 +547,7 @@ std::string buildChecklist() {
         "- " + checkBaseTrackAdded("Hidden_Village") + "Hidden Village | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("History_Of_Light_And_Shadow") + "History of Light and Shadow | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Hyrule_Castle") + "Hyrule Castle | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Hyrule_Castle_Overtaken") + "Hyrule Castle Overtaken | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Ilia") + "Ilia | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Into_The_Twilight") + "Into the Twilight | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Kakariko_Village") + "Kakariko Village | ZREO: Second Quest<br/>"
@@ -558,6 +556,7 @@ std::string buildChecklist() {
         "- " + checkBaseTrackAdded("Midnas_Lament") + "Midna's Lament | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Morpheel") + "Twilit Dragon Argorok | ZREO: Second Quest (Both bosses use essentially the same song)<br/>"
         "- " + checkBaseTrackAdded("Ook") + "Ook and the Boomerang | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Princess_Zelda") + "Princess Zelda | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Puppet_Zelda") + "Throne of the Demon Thief (Part 1) | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Ralis") + "Ralis, Prince of the Zoras | ZREO: Second Quest";
 }

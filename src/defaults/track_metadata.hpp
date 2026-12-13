@@ -22,6 +22,7 @@ static constexpr BaseTrackMetadata BASE_TRACK_METADATA[] = {
     {"Hidden_Village", 273767},
     {"History_Of_Light_And_Shadow", 196152},
     {"Hyrule_Castle", 261245},
+    {"Hyrule_Castle_Overtaken", 135477},
     {"Hyrule_Field", 250688},
     {"Ilia", 230368},
     {"Into_The_Twilight", 164037},
@@ -31,6 +32,7 @@ static constexpr BaseTrackMetadata BASE_TRACK_METADATA[] = {
     {"Midnas_Lament", 254427},
     {"Morpheel", 281184},
     {"Ook", 228403},
+    {"Princess_Zelda", 334170},
     {"Puppet_Zelda", 221744},
     {"Ralis", 242255},
 };
@@ -150,7 +152,53 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 36822, 289702},
             {Operation::INSERT_AST_CLIP, 0, 20809, 0, 0, 50, 0, 0, 20809},
             {Operation::TRIM, 0, 100086},
-        }, {{10, false, 20811, 52622}}, {}, 20553, 3500
+        }, {{10, false, 20811, 52622}, {1}}, {}, 20553, 3500, 0, 5
+    },
+    { // Demo 7-01
+        TRACK_Cutscene, DEMO_07_01, "demo07_01", "Hyrule_Castle_Overtaken",
+        {
+            {Operation::INSERT_SILENCE, 0, 1326},
+            {Operation::TRIM, 0, 15723, 0, 1081},
+            {Operation::INSERT_AST_CLIP, 14641, 23321, 2662, 0, 0, 0, 14641}
+        }, {}, {}, 0, 0, 0, 15, false
+    },
+    { // Demo 7_02A
+        TRACK_Cutscene, DEMO_07_02A, "demo07_02A", "Hyrule_Castle_Overtaken",
+        {
+            {Operation::TRIM, 23873, 135477},
+            {Operation::INSERT_SILENCE, 0, 914},
+            {Operation::INSERT_AND_CUT, 7604, 112518, 706, 0, 0, 706, 6898, 0, 7604},
+            {Operation::INSERT_AND_CUT, 13829, 111812, 500, 0, 0, 500, 10394, 0, 10894},
+            {Operation::INSERT_AND_CUT, 38372, 108378, 579, 0, 0, 567, 17183, 0, 17973},
+            {Operation::TRIM, 0, 58737, 0, 1659},
+            {Operation::INSERT_AST_CLIP, 56787, 64539, 250, 0, 0, 0, 56787}
+        }, {}, {}, 0, 0, 0, 30, false
+    },
+    { // Demo 07_02C_03
+        TRACK_Cutscene, DEMO_07_02C_03, "demo07_02c_03", "Hyrule_Castle_Overtaken",
+        {
+            {Operation::TRIM, 107258, 135477, 2762},
+            {Operation::INSERT_SILENCE, 0, 8061},
+            {Operation::INSERT_AND_CUT, 16998, 36280, 313, 0, 0, 750, 16015, 0, 16998},
+            {Operation::INSERT_AST_CLIP, 23850, 54104, 505, 0, 0, 776, 23850, 0, 25267}
+        }, {}, {{{{8061, 8}, {23850, 8}, {25267, 0}}}}, 0, 0, 0, 10, false
+    },
+    { // Demo 7-04
+        TRACK_Cutscene, DEMO_07_04, "demo07_04", "Princess_Zelda",
+        {
+            {Operation::TRIM, 3875, 334170, 897},
+            {Operation::INSERT_AST_CLIP, 0, 6186, 0, 754, 0, 0, 0, 5006, 335302},
+            {Operation::LOOP_SETUP, 47196, 48339, 181, 0, 0, 0, 97039},
+            {Operation::INSERT_AND_CUT, 47196, 98182, 0, 0, 0, 0, 30458, 0, 30908},
+        }, {}, {}, 31601, 0, 0, 17, true
+    },
+    { // Demo 09_00
+        TRACK_Cutscene, DEMO_09_00, "demo09_00", "Faron_Light_Spirit",
+        {
+            {Operation::TRIM, 47848, 78118, 311},
+            {Operation::INSERT_AST_CLIP, 0, 36608, 0, 0, 0, 0, 0, 36608},
+            {Operation::LOOP_SETUP, 36608, 36919, 0, 0, 0, 311, 66567},
+        }, {}, {}, 36919
     },
     { // Demo 11-1
         TRACK_Cutscene, DEMO_11_01, "demo11_01", "Faron_Light_Spirit",
@@ -370,7 +418,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, {}, 765, 0, 713
     },
     { // Ook
-        TRACK_Miniboss, MB_OOK_BATTLE, "ook", "Ook", // Temp set as TRACK_Misc for skipping
+        TRACK_Miniboss, MB_OOK_BATTLE, "ook", "Ook",
         {
             {Operation::TRIM, 13264, 166527},
             {Operation::LOOP_SETUP, 40127, 40595, 331, 0, 0, 3711, 151825},

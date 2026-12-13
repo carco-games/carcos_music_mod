@@ -4,16 +4,7 @@
 #include <atomic>
 #include <thread>
 
-struct Entry {
-    uint64_t key{};
-    std::string location, name;
-};
-
-struct Folder {
-    std::string folderPath;
-    std::vector<Entry> entries;
-    bool limited{};
-};
+struct Folder;
 
 enum CarcoDefaultsStatus {
     /* 0x0 */ STANDBY,
@@ -39,7 +30,7 @@ bool checkBaseTrackExists(std::string name, std::string folderpath);
 
 bool checkCarcoDefaultsExist(ModContext*, void*);
 
-void prepareCarcoDefaults(Folder& defaults_folder);
+void prepareCarcoDefaults();
 
 uint32_t findFirstAudibleMs(Z2DxDecoder& decoder);
 

@@ -5,7 +5,7 @@
 void Z2DxStream::configureStream(int64_t id, int64_t type, uint32_t demoID) {
     setStreamInfo(id, type, demoID);
 
-    TrackConfig& trackConfig = Z2DxGetTrackConfig(*this);
+    TrackConfig& trackConfig = Z2DxGetTrackConfig(type, id);
 
     // Configure Volume
     baseVolume = Z2DxGetVolume(trackConfig);
@@ -115,7 +115,7 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
     // mods::log::debug("Channels: {}", trackFile->decoder.channels());
     // mods::log::debug("Sample rate: {}", trackFile->decoder.sample_rate());
     if (!playbackEnabled || !trackFile) {
-        mods::log::debug("Filling samples with silence");
+        // mods::log::debug("Filling samples with silence");
         const size_t sampleCount = static_cast<size_t>(frameCount) *
             (trackFile ? trackFile->decoder.channels() : 2);
 
@@ -188,6 +188,7 @@ void Z2DxStream::fadeOutStream(int64_t fadeTimeMs, float targetVolume) {
 }
 
 void Z2DxStream::endPlayback() {
+    mods::log::debug("Ending playback");
     playbackEnabled = false;
     playing = false;
     fadeComplete = false;
@@ -252,7 +253,7 @@ void Z2DxStream::streamCallback(ma_device* device, void* output, const void*, ma
 
     float volume = stream->volume;
     if (stream->fadeOut) {
-        mods::log::debug("Fading out");
+        // mods::log::debug("Fading out");
         const float elapsedMs = 1000.0f * static_cast<float>(frameCount) / device->sampleRate;
         stream->fadeElapsedMs += elapsedMs;
 

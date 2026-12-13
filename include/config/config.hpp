@@ -1,7 +1,19 @@
 #include "../context.hpp"
 #include <mods/svc/config.h>
+#include <mods/svc/file.h>
 
 class StreamHeader;
+
+struct Entry {
+    uint64_t key{};
+    std::string location, name;
+};
+
+struct Folder {
+    std::string folderPath;
+    std::vector<Entry> entries;
+    bool limited{};
+};
 
 template <typename T>
 static T getOption(ConfigVarHandle handle, T fallback) {
@@ -67,9 +79,9 @@ public:
     ConfigBase<int64_t>& getFadeOutDurationMs() { return fadeOutDurationMs; }
 private:
     std::string name;
-    int64_t trackType;
-    int64_t trackID;
-    bool isBossTrack;
+    int64_t trackType = -1;
+    int64_t trackID = -1;
+    bool isBossTrack = false;
     ConfigBase<bool> playOriginal;
     ConfigBase<bool> duckOriginal;
     ConfigBase<std::string> filepath;
@@ -120,8 +132,6 @@ public:
                 return miscConfigs.getTrack(trackID);
         }
     }
-
-    TrackConfig& getTrackConfig(const StreamHeader& header);
     
     ConfigGroup& getConfigGroup(int64_t group) {
         switch (group) {
@@ -147,8 +157,10 @@ public:
 
     ModResult registerCvars(ModError* error);
 
-    std::string getBaseTracksFolderPath() { return getOption<std::string>(baseTracksFolderPath, ""); }
+    std::string getBaseTracksFolderPath() const { return getOption<std::string>(baseTracksFolderPath, ""); }
     void setBaseTracksFolderPath(std::string filePath) { setOption<std::string>(baseTracksFolderPath, filePath); }
+    Folder& getBaseTracksFolder() { return baseTracksFolder; }
+    void setBaseTracksFolder(Folder folder) { baseTracksFolder = folder; }
 private:
     ConfigGroup generalAreaConfigs{{
         {"Castle Town"}, {"Cave"}, {"Death Mountain"}, {"Faron Woods"},
@@ -279,13 +291,13 @@ private:
 
     std::vector<ConfigGroup*> configGroups =
         {&generalAreaConfigs, &dungeonConfigs, &bossConfigs,
-         &minibossConfigs, &cutsceneConfigs, &miscConfigs };
+         &minibossConfigs, &cutsceneConfigs, &miscConfigs};
     ConfigVarHandle baseTracksFolderPath;
+    Folder baseTracksFolder;
 };
 
 Config& Z2DxGetConfig();
 TrackConfig& Z2DxGetTrackConfig(int64_t type, int64_t id);
-TrackConfig& Z2DxGetTrackConfig(const StreamHeader& header);
 bool Z2DxGetPlayOriginal(TrackConfig& trackConfig);
 bool Z2DxGetDuckOriginal(TrackConfig& trackConfig);
 std::string Z2DxGetFilepath(TrackConfig& trackConfig);
@@ -294,3 +306,5 @@ bool Z2DxGetShouldLoop(TrackConfig& trackConfig);
 int64_t Z2DxGetLoopStartPosMs(TrackConfig& trackConfig);
 int64_t Z2DxGetFadeInDurationMs(TrackConfig& trackConfig);
 int64_t Z2DxGetFadeOutDurationMs(TrackConfig& trackConfig);
+Folder& Z2DxGetBaseTracksFolder();
+void Z2DxSetBaseTracksFolder(Folder folder);

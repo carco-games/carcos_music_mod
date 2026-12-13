@@ -23,6 +23,7 @@ DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
 DEFINE_HOOK(&Z2SceneMgr::sceneBgmStart, SceneBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
 DEFINE_HOOK_SYMBOL("JAIStreamMgr::startSound", bool(JAIStreamMgr*, JAISoundID, JAISoundHandle*, const JGeometry::TVec3<f32>*, std::shared_ptr<dusk::mods::svc::audio_res::bst::StreamReplacementSlot>), StartSound);
+DEFINE_HOOK_SYMBOL("JAIStream::JAISound_tryDie_", bool(JAIStream*), StreamStop);
 // #ifdef _MSVC_LANG
 // DEFINE_HOOK_SYMBOL("?stop@JAIStreamMgr@@QEAAXI@Z", void(JAIStreamMgr*, u32), Stop);
 // DEFINE_HOOK_SYMBOL("?stop@JAIStreamMgr@@QEAAXXZ", void(JAIStreamMgr*), Stop2);
@@ -34,34 +35,85 @@ void playTrack(int64_t trackID, int64_t trackType, uint32_t demoID = 0) {
     Z2DxGetStreamMgr().loadTrack(trackID, trackType, demoID);
 }
 
+HookAction onStreamStop(ModContext*, void* args, void*, void*) {
+    JAIStream* stream = mods::arg<JAIStream*>(args, 0);
+    switch (stream->field_0x290) {
+        case 0:
+        case 1:
+        case 4:
+            mods::log::debug("Stopping cutscene music");
+            Z2DxGetStreamMgr().stopDemoMusic(stream->getID());
+            break;
+    }
+
+    if (stream->field_0x2c6) {
+        mods::log::debug("Stopping cutscene music");
+        Z2DxGetStreamMgr().stopDemoMusic(stream->getID());
+    }
+
+    return HOOK_CONTINUE;
+}
+
 HookAction onStartSound(ModContext*, void* args, void*, void*) {
     JAISoundID id = mods::arg<JAISoundID>(args, 1);
     mods::log::debug("ID: {}", static_cast<u32>(id.id_.composite_));
     u32 demoID = static_cast<u32>(id.id_.composite_);
 
     switch (demoID) {
-        case 33554507:
+        case D_ID_01_01:
             playTrack(DEMO_01_01, TrackType::TRACK_Cutscene, demoID);
             break;
 
-        case 33554508:
+        case D_ID_01_02:
             playTrack(DEMO_01_02, TrackType::TRACK_Cutscene, demoID);
             break;
 
-        case 33554449:
+        case D_ID_ORDON_01:
             playTrack(DEMO_ORDON_01, TrackType::TRACK_Cutscene, demoID);
             break;
 
-        case 33554450:
+        case D_ID_ORDON_02:
             playTrack(DEMO_ORDON_02, TrackType::TRACK_Cutscene, demoID);
             break;
 
-        case 33554451:
+        case D_ID_ORDON_03:
             playTrack(DEMO_ORDON_03, TrackType::TRACK_Cutscene, demoID);
             break;
 
-        case 33554455:
+        case D_ID_04B:
             playTrack(DEMO_04B, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_06_01A:
+            playTrack(DEMO_06_01A, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_06_01B:
+            playTrack(DEMO_06_01B, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_06_02:
+            playTrack(DEMO_06_02, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_07_01:
+            playTrack(DEMO_07_01, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_07_02A:
+            playTrack(DEMO_07_02A, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_07_02B:
+            playTrack(DEMO_07_02B, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_07_02C_03:
+            playTrack(DEMO_07_02C_03, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_07_04:
+            playTrack(DEMO_07_04, TrackType::TRACK_Cutscene, demoID);
             break;
     }
 
@@ -70,7 +122,7 @@ HookAction onStartSound(ModContext*, void* args, void*, void*) {
 
 HookAction onStop(ModContext*, void* args, void*, void*) {
     JAIStream* stream = mods::arg<JAIStream*>(args, 0);
-    Z2DxGetStreamMgr().stopDemoMusic(stream->getID());
+    // Z2DxGetStreamMgr().stopDemoMusic(stream->getID());
     return HOOK_CONTINUE;
 }
 
@@ -281,10 +333,10 @@ void onProcessBgmFramework(ModContext*, void*, void*, void*) {
         duckReplacementStreams = true;
     }
 
-    if ()
+    // if ()
 
     if (duckBgm) {
-        mods::log::debug("Ducking original audio");
+        // mods::log::debug("Ducking original audio");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
     }
@@ -294,7 +346,7 @@ void onProcessBgmFramework(ModContext*, void*, void*, void*) {
     }
 
     if (Z2DxGetStreamMgr().checkDuck() || checkMpDuck()) {
-        mods::log::debug("Ducking original audio");
+        // mods::log::debug("Ducking original audio");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
     } else {
@@ -571,6 +623,7 @@ ModResult HooksManager::initialize(ModError* error) {
     // POST_HOOK(SetSceneName, onSetSceneNamePost, "Failed to hook setSceneName");
     PRE_HOOK(StartSound, onStartSound, "Failed to hook startSound");
     PRE_HOOK(Stop, onStop, "Failed to hook stop");
+    PRE_HOOK(StreamStop, onStreamStop, "Failed to hook streamStop");
     // PRE_HOOK(Stop2, onStop, "Failed to hook stop");
     return result;
 }

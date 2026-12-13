@@ -1,10 +1,7 @@
 #include "config.hpp"
-#include <mods/svc/file.h>
 #include "Z2DxStreamMgr.hpp"
 #include "Z2DxDecoder.hpp"
 #include "Z2AudioLib/Z2AudioMgr.h"
-
-IMPORT_SERVICE(FileService, svc_file);
 
 static Z2DxStreamMgr g_streamMgr;
 
@@ -64,13 +61,13 @@ void Z2DxStreamMgr::stopBgmMusic() {
 
 void Z2DxStreamMgr::stopDemoMusic(uint32_t demoID) {
     if (primaryStream.getDemoID() == demoID) {
-        mods::log::debug("Stopping cutscene music");
+        // mods::log::debug("Stopping cutscene music");
         primaryStream.fadeOutStream(3000, 0.0f);
         primaryStream.setDemoID(0);
     }
 
     if (secondaryStream.getDemoID() == demoID) {
-        mods::log::debug("Stopping cutscene music");
+        // mods::log::debug("Stopping cutscene music");
         secondaryStream.fadeOutStream(3000, 0.0f);
         secondaryStream.setDemoID(0);
     }
@@ -95,7 +92,7 @@ bool Z2DxStreamMgr::checkStreamPlaying(StreamType type) {
 bool Z2DxStreamMgr::checkDuck() {
     if (primaryStream.isPlaying()) {
         // Check track config 'duckOriginal' for current track playing in primary stream 
-        if (Z2DxGetDuckOriginal(Z2DxGetTrackConfig(primaryStream))) {
+        if (Z2DxGetDuckOriginal(Z2DxGetTrackConfig(primaryStream.getStreamType(), primaryStream.getStreamID()))) {
             return true;
         }
 
@@ -118,18 +115,19 @@ bool Z2DxStreamMgr::checkDuck() {
 }
 
 void Z2DxStreamMgr::update() {
-    TrackConfig& config = Z2DxGetTrackConfig(primaryStream);
-    if (Z2DxGetVolume(config) != primaryStream.getBaseVolume() && !primaryStream.getFadeOut()) {
-        primaryStream.updateVolume(Z2DxGetVolume(config));
+    TrackConfig& primaryConfig = Z2DxGetTrackConfig(primaryStream.getStreamType(), primaryStream.getStreamID());
+    if (Z2DxGetVolume(primaryConfig) != primaryStream.getBaseVolume() && !primaryStream.getFadeOut()) {
+        mods::log::debug("Updating volume");
+        primaryStream.updateVolume(Z2DxGetVolume(primaryConfig));
     }
 
     if (primaryStream.getResetPending()) {
         primaryStream.reset();
     }
 
-    config = Z2DxGetTrackConfig(secondaryStream);
-    if (Z2DxGetVolume(config) != secondaryStream.getBaseVolume() && !secondaryStream.getFadeOut()) {
-        secondaryStream.updateVolume(Z2DxGetVolume(config));
+    TrackConfig& secondaryConfig = Z2DxGetTrackConfig(secondaryStream.getStreamType(), secondaryStream.getStreamID());
+    if (Z2DxGetVolume(secondaryConfig) != secondaryStream.getBaseVolume() && !secondaryStream.getFadeOut()) {
+        secondaryStream.updateVolume(Z2DxGetVolume(secondaryConfig));
     }
 
     if (secondaryStream.getFadeComplete()) {

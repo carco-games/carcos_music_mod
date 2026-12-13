@@ -24,3 +24,20 @@ class HooksManager {
 public:
     ModResult initialize(ModError* error);
 };
+
+enum DemoIDs {
+    /* Demo 01_01 */        D_ID_01_01 = 33554507,
+    /* Demo 01_02 */        D_ID_01_02,
+    /* Demo Ordon 01 */     D_ID_ORDON_01 = 33554449,
+    /* Demo Ordon 02 */     D_ID_ORDON_02,
+    /* Demo Ordon 03 */     D_ID_ORDON_03,
+    /* Demo 04B */          D_ID_04B = 33554455,
+    /* Demo 06_01A */       D_ID_06_01A = 33554459,
+    /* Demo 06_01B */       D_ID_06_01B,
+    /* Demo 06_02 */        D_ID_06_02,
+    /* Demo 07_01 */        D_ID_07_01 = 33554465,
+    /* Demo 07_02A */       D_ID_07_02A = 33554518,
+    /* Demo 07_02B */       D_ID_07_02B = 33554519,
+    /* Demo 07_02C_03 */    D_ID_07_02C_03 = 33554520,
+    /* Demo 07_04 */        D_ID_07_04 = 33554466,
+};

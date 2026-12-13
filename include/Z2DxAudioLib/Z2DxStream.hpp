@@ -3,40 +3,40 @@
 
 class Z2DxTrackFile;
 
-class StreamHeader {
-public:
-    StreamHeader() = default;
-    StreamHeader(int64_t id, int64_t type)
-        : streamID(id),
-          streamType(type),
-          isDemoTrack(false),
-          demoID(0) {}
+// class StreamHeader {
+// public:
+//     StreamHeader() = default;
+//     StreamHeader(int64_t id, int64_t type)
+//         : streamID(id),
+//           streamType(type),
+//           isDemoTrack(false),
+//           demoID(0) {}
 
-    void setStreamInfo(int64_t id, int64_t type, int64_t demoID) {
-        streamID = id;
-        streamType = type;
-        isDemoTrack = demoID != 0;
-        this->demoID = demoID;
-    }
+    // void setStreamInfo(int64_t id, int64_t type, int64_t demoID) {
+    //     streamID = id;
+    //     streamType = type;
+    //     isDemoTrack = demoID != 0;
+    //     this->demoID = demoID;
+    // }
 
-    void resetStreamInfo() {
-        streamID = 0;
-        streamType = 0;
-        isDemoTrack = false;
-        demoID = 0;
-    }
+    // void resetStreamInfo() {
+    //     streamID = 0;
+    //     streamType = 0;
+    //     isDemoTrack = false;
+    //     demoID = 0;
+    // }
 
-    int64_t getStreamID() const { return streamID; }
-    int64_t getStreamType() const { return streamType; }
-    int64_t getDemoID() const { return demoID; }
-protected:
-    int64_t streamID;
-    int64_t streamType;
-    bool isDemoTrack;
-    int64_t demoID;
-};
+    // int64_t getStreamID() const { return streamID; }
+    // int64_t getStreamType() const { return streamType; }
+    // int64_t getDemoID() const { return demoID; }
+// protected:
+//     int64_t streamID;
+//     int64_t streamType;
+//     bool isDemoTrack;
+//     int64_t demoID;
+// };
 
-class Z2DxStream : public StreamHeader {
+class Z2DxStream {
 public:
     void configureStream(int64_t id, int64_t type, uint32_t demoID = 0);
     void configureMPStream(int64_t volume, bool loop, int64_t fadeInTimeMs, int64_t fadeOutTimeMs);
@@ -64,6 +64,24 @@ public:
     void updateVolume(int64_t newBaseVolume) {
         baseVolume = newBaseVolume;
         volume = static_cast<float>(baseVolume) / 100.0f;
+    }
+
+    int64_t getStreamID() const { return streamID; }
+    int64_t getStreamType() const { return streamType; }
+    int64_t getDemoID() const { return demoID; }
+
+    void setStreamInfo(int64_t id, int64_t type, int64_t demoID) {
+        streamID = id;
+        streamType = type;
+        isDemoTrack = demoID != 0;
+        this->demoID = demoID;
+    }
+
+    void resetStreamInfo() {
+        // streamID = 0;
+        // streamType = 0;
+        // isDemoTrack = false;
+        // demoID = 0;
     }
 
     // Pitch
@@ -97,6 +115,10 @@ public:
 private:
     static void streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
 
+    int64_t streamID;
+    int64_t streamType;
+    bool isDemoTrack;
+    int64_t demoID;
     Z2DxTrackFile* trackFile;
     int64_t baseVolume;
     float volume;
