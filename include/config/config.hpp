@@ -277,7 +277,7 @@ private:
     }, 4};
 
     ConfigGroup miscConfigs{{
-        {"Title Screen"}, {"Demo Movie Song"},
+        {"Title Screen"}, {"Children Taken"},
         {"Flight By Fowl"}, {"Fyer Fixing Cannon"},
         {"Get Hidden Skill"}, // ouigi_get.ast
         {"Great Fairy Music"},
@@ -286,7 +286,6 @@ private:
         {"Plumm Fruit Game"}, {"Talking To Impaz"}, // hiding_village_d02.ast
         {"Resistance Helps Link at Hyrule Castle"},
         {"Yeto And Yeta Embrace"}, {"Post Yeto And Yeta Embrace"},
-        {""}
     }, 5};
 
     std::vector<ConfigGroup*> configGroups =

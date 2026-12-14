@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui.hpp"
+#include <mods/svc/ui.hpp>
 
 struct MusicPlayerView {
     UiElementHandle file{}, format{}, error{}, time{}, progress{}, next{};

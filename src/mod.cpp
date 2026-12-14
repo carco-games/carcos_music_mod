@@ -2,6 +2,7 @@
 #include "hooks/hooks.hpp"
 #include "Z2DxStreamMgr.hpp"
 #include "ui/music_player.hpp"
+#include "ui/ui.hpp"
 #include "defaults/carco_defaults.hpp"
 
 DEFINE_MOD();

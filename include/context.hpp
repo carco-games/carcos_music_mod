@@ -242,5 +242,17 @@ enum CutsceneTracks {
 };
 
 enum MiscTracks {
-    /* 0x00 */ MISC_PLACEHOLDER,
+    /* 0x00 */ MISC_TITLE_SCREEN,
+    /* 0x01 */ MISC_CHILDREN_TAKEN,
+    /* 0x02 */ MISC_FLIGHT_BY_FOWL,
+    /* 0x03 */ MISC_FYER_FIXING_CANON,
+    /* 0x04 */ MISC_GET_HIDDEN_SKILL,
+    /* 0x05 */ MISC_GREAT_FAIRY,
+    /* 0x06 */ MISC_MIDNAS_LAMENT,
+    /* 0x07 */ MISC_MENU,
+    /* 0x08 */ MISC_PLUMM_FRUIT_GAME,
+    /* 0x09 */ MISC_TALKING_TO_IMPAZ,
+    /* 0x0A */ MISC_RESISTANCE,
+    /* 0x0B */ MISC_YETO_AND_YETA,
+    /* 0x0C */ MISC_POST_YETO_AND_YETA,
 };

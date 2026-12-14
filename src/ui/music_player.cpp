@@ -3,6 +3,7 @@
 #include "../defaults/carco_defaults.hpp"
 #include "Z2AudioLib/Z2AudioMgr.h"
 #include "config.hpp"
+#include "ui.hpp"
 
 std::vector<Entry> queue, history;
 uint64_t nextKey{1}, libraryRevision{};
@@ -114,17 +115,6 @@ bool isDisabled(ModContext*, void* data) {
         default:
             return false;
     }
-}
-
-UiElementHandle addRow(UiElementHandle parent, const char* style = nullptr, UiRowAlign align = UI_ROW_ALIGN_START) {
-    UiRowDesc desc = UI_ROW_DESC_INIT;
-    desc.align = align;
-    UiElementHandle row{};
-    check(svc_ui->pane_add_row(mod_ctx, parent, &desc, &row), "Building row");
-    if (style) {
-        check(svc_ui->elem_set_class(mod_ctx, row, style, true), "Styling row");
-    }
-    return row;
 }
 
 void close_stream() {

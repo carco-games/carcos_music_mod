@@ -378,7 +378,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, {}, 25087, 0, 400
     },
     { // Midna's Lament
-        TRACK_Misc, MISC_PLACEHOLDER, "midnas_lament", "Midnas_Lament",
+        TRACK_Misc, MISC_MIDNAS_LAMENT, "midnas_lament", "Midnas_Lament",
         {
             {Operation::TRIM, 278, 254709},
             {Operation::CUT, 124730, 194520},
@@ -426,7 +426,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, {}, 40458
     },
     { // Our Children Taken
-        TRACK_Misc, MISC_PLACEHOLDER, "our_children_taken", "Ralis",
+        TRACK_Misc, MISC_CHILDREN_TAKEN, "our_children_taken", "Ralis",
         {
             {Operation::TRIM, 699, 120430}
         }, {}, {}, 0, 5627

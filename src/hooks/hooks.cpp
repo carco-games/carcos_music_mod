@@ -7,11 +7,11 @@
 #include "Z2AudioLib/Z2SoundMgr.h"
 #include "Z2AudioLib/Z2LinkMgr.h"
 #include "Z2AudioLib/Z2StatusMgr.h"
-// #include "d/d_com_inf_game.h"
 #include "m_Do/m_Do_audio.h"
 #include "Z2DxStreamMgr.hpp"
 #include "../ui/music_player.hpp"
 #include "JSystem/JAudio2/JAIStream.h"
+#include "d/d_demo.h"
 
 IMPORT_SERVICE(HookService, svc_hook);
 
@@ -24,15 +24,25 @@ DEFINE_HOOK(&Z2SceneMgr::sceneBgmStart, SceneBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
 DEFINE_HOOK_SYMBOL("JAIStreamMgr::startSound", bool(JAIStreamMgr*, JAISoundID, JAISoundHandle*, const JGeometry::TVec3<f32>*, std::shared_ptr<dusk::mods::svc::audio_res::bst::StreamReplacementSlot>), StartSound);
 DEFINE_HOOK_SYMBOL("JAIStream::JAISound_tryDie_", bool(JAIStream*), StreamStop);
-// #ifdef _MSVC_LANG
-// DEFINE_HOOK_SYMBOL("?stop@JAIStreamMgr@@QEAAXI@Z", void(JAIStreamMgr*, u32), Stop);
-// DEFINE_HOOK_SYMBOL("?stop@JAIStreamMgr@@QEAAXXZ", void(JAIStreamMgr*), Stop2);
-// #else
-// #endif
+DEFINE_HOOK(dDemo_c::update, DemoUpdate);
 DEFINE_HOOK_SYMBOL("JAIStream::die_JAIStream_", void(JAIStream*), Stop);
+
+bool g_inPrelaunch = true;
+bool g_introTrackPending = false;
 
 void playTrack(int64_t trackID, int64_t trackType, uint32_t demoID = 0) {
     Z2DxGetStreamMgr().loadTrack(trackID, trackType, demoID);
+}
+
+HookAction onDemoUpdate(ModContext*, void* args, void*, void*) {
+    g_inPrelaunch = false;
+
+    if (g_introTrackPending) {
+        playTrack(MISC_TITLE_SCREEN, TrackType::TRACK_Misc, 33554557);
+        g_introTrackPending = false;
+    }
+
+    return HOOK_CONTINUE;
 }
 
 HookAction onStreamStop(ModContext*, void* args, void*, void*) {
@@ -114,6 +124,11 @@ HookAction onStartSound(ModContext*, void* args, void*, void*) {
 
         case D_ID_07_04:
             playTrack(DEMO_07_04, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        // Title intro song
+        case 33554557:
+            g_introTrackPending = true;
             break;
     }
 
@@ -624,6 +639,7 @@ ModResult HooksManager::initialize(ModError* error) {
     PRE_HOOK(StartSound, onStartSound, "Failed to hook startSound");
     PRE_HOOK(Stop, onStop, "Failed to hook stop");
     PRE_HOOK(StreamStop, onStreamStop, "Failed to hook streamStop");
+    PRE_HOOK(DemoUpdate, onDemoUpdate, "Failed to hook update");
     // PRE_HOOK(Stop2, onStop, "Failed to hook stop");
     return result;
 }
