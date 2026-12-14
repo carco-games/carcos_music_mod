@@ -284,7 +284,6 @@ void choose_folder(ModContext*, void*) {
 
 void callCreateCarcoDefaults(ModContext*, void*) {
     if (Z2DxGetBaseTracksFolder().entries.size() == 0) {
-        // mods::log::debug("")
         Folder folder{};
         check(svc_file->list(mod_ctx, Z2DxGetConfig().getBaseTracksFolderPath().c_str(), folderListed, &folder), "Reading base tracks folder");
         folder.folderPath = Z2DxGetConfig().getBaseTracksFolderPath();
@@ -298,28 +297,91 @@ bool checkCarcoDefaultCreationReady(ModContext*, void*) {
     return g_carcoDefaultCreationReady;
 }
 
-ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle, void*, ModError*) {
-    // Check if Carco Defaults folder has necessary base tracks
-    Folder folder{};
-    folder.folderPath = Z2DxGetConfig().getBaseTracksFolderPath();
-    g_carcoDefaultCreationReady = checkBaseTracksFolder(folder);
+void doNothing(ModContext*, void*) {}
 
-    UiControlDesc control = UI_CONTROL_DESC_INIT;
-    control.kind = UI_CONTROL_BUTTON;
-    control.label = "Set Base Tracks Folder";
-    control.help_rml = "Path to folder containing required audio files for Carco Defaults";
-    control.on_pressed = choose_folder;
-    ModResult result = add_control(left, control);
+struct BaseTracksFolderView { UiElementHandle folder, text, numOfTracks; };
+BaseTracksFolderView g_baseTracksFolderView;
+
+ModResult buildBaseTracksFolderGroup(ModContext*, UiElementHandle pane, void* data, ModError*) {
+    auto& view = *static_cast<BaseTracksFolderView*>(data);
+    view = {};
+
+    ModResult result = svc_ui->pane_add_section(mod_ctx, pane, "Carco Defaults - Base Tracks Folder");
     if (result != MOD_OK) {
         return result;
     }
 
-    control = UI_CONTROL_DESC_INIT;
+    // Row Creation Lambda Function
+    const auto addRow = [&](UiElementHandle parent, const char* style, UiRowAlign align) {
+        UiRowDesc desc = UI_ROW_DESC_INIT;
+        desc.align = align;
+        UiElementHandle row{};
+        check(svc_ui->pane_add_row(mod_ctx, parent, &desc, &row), "Building base tracks folders row");
+        if (style) {
+            check(svc_ui->elem_set_class(mod_ctx, row, style, true), "Styling row");
+        }
+
+        return row;
+    };
+
+    // Folder Control Lambda Function
+    const auto folderControl = [&](UiElementHandle pane, UiControlKind kind, const char* label, const char* iconStyle, UiPressedFn onPressed) {
+        mods::log::debug("in lambda");
+        UiControlDesc desc = UI_CONTROL_DESC_INIT;
+        desc.kind = kind;
+        desc.icon = iconStyle;
+        desc.label = label;
+        if (kind == UI_CONTROL_ICON_BUTTON) {
+            mods::log::debug("Setting on_pressed");
+            desc.on_pressed = onPressed;
+        }
+        return svc_ui->pane_add_control(mod_ctx, pane, &desc, &view.folder);
+    };
+
+    const auto folderRow = addRow(pane, nullptr, UI_ROW_ALIGN_START);
+    std::string folderStyle = "create_new_folder";
+    result = folderControl(folderRow, UI_CONTROL_ICON_BUTTON, "Add Folder", folderStyle.c_str(), choose_folder);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    std::string folderPath = Z2DxGetConfig().getBaseTracksFolderPath();
+    result = svc_ui->pane_add_text(mod_ctx, folderRow, folderPath.c_str(), &view.text);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    const auto numOfTracksRow = addRow(pane, nullptr, UI_ROW_ALIGN_START);
+    std::string style = "info";
+    result = folderControl(numOfTracksRow, UI_CONTROL_ICON_BUTTON, "Info", style.c_str(), doNothing);
+
+    std::string num = std::to_string(Z2DxGetBaseTracksFolder().entries.size());
+    std::string trackNumsString = "Number of tracks in folder: " + num;
+    result = svc_ui->pane_add_text(mod_ctx, numOfTracksRow, trackNumsString.c_str(), &view.numOfTracks);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+    return result;
+}
+
+ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError*) {
+    UiGroupDesc group = UI_GROUP_DESC_INIT;
+    group.label = "Base Tracks Folder";
+    group.build = buildBaseTracksFolderGroup;
+    group.user_data = &g_baseTracksFolderView;
+    ModResult result = svc_ui->pane_add_group(mod_ctx, left, right, &group, nullptr);
+    if (result != MOD_OK) {
+        return result;
+    }
+
+
+    UiControlDesc control = UI_CONTROL_DESC_INIT;
     control.kind = UI_CONTROL_BUTTON;
     control.label = "Create Carco Defaults";
-    control.help_rml = "Create WAV files for use in Carco Defaults mode (Should only need to be done once)";
+    control.help_rml = "Create WAV files for Carco Defaults Mode";
     control.on_pressed = callCreateCarcoDefaults;
-    control.is_disabled = checkCarcoDefaultCreationReady;
+    // control.is_disabled = checkCarcoDefaultCreationReady;
     result = add_control(left, control);
     if (result != MOD_OK) {
         return result;
@@ -327,8 +389,8 @@ ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle, UiElementHandle lef
 
     control = UI_CONTROL_DESC_INIT;
     control.kind = UI_CONTROL_BUTTON;
-    control.label = "Enable Carco Defaults Mode";
-    control.help_rml = "Turn on Carco Defaults Mode";
+    control.label = "Set Carco Defaults";
+    control.help_rml = "Configure track replacements with Carco Defaults";
     control.on_pressed = setCarcoDefaults;
     control.is_disabled = checkCarcoDefaultsExist;
     return add_control(left, control);
