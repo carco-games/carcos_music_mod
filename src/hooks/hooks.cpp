@@ -12,6 +12,7 @@
 #include "../ui/music_player.hpp"
 #include "JSystem/JAudio2/JAIStream.h"
 #include "d/d_demo.h"
+#include "d/actor/d_a_b_bq.h"
 
 IMPORT_SERVICE(HookService, svc_hook);
 
@@ -26,20 +27,38 @@ DEFINE_HOOK_SYMBOL("JAIStreamMgr::startSound", bool(JAIStreamMgr*, JAISoundID, J
 DEFINE_HOOK_SYMBOL("JAIStream::JAISound_tryDie_", bool(JAIStream*), StreamStop);
 DEFINE_HOOK(dDemo_c::update, DemoUpdate);
 DEFINE_HOOK_SYMBOL("JAIStream::die_JAIStream_", void(JAIStream*), Stop);
+DEFINE_HOOK_SYMBOL("daB_BQ_Execute", void(b_bq_class*), DiababaDemoCamera);
+
 
 bool g_inPrelaunch = true;
 bool g_introTrackPending = false;
+bool g_demo11_02Pending = false;
+int64_t g_demo11_02Timer = 15;
 
 void playTrack(int64_t trackID, int64_t trackType, uint32_t demoID = 0) {
     Z2DxGetStreamMgr().loadTrack(trackID, trackType, demoID);
 }
 
-HookAction onDemoUpdate(ModContext*, void* args, void*, void*) {
-    g_inPrelaunch = false;
+HookAction onDemoUpdate(ModContext*, void*, void*, void*) {
+    if (g_inPrelaunch) {
+        g_inPrelaunch = false;
+    }
 
     if (g_introTrackPending) {
         playTrack(MISC_TITLE_SCREEN, TrackType::TRACK_Misc, 33554557);
         g_introTrackPending = false;
+    }
+
+    if (g_demo11_02Pending) {
+        if (Z2DxGetStreamMgr().getStreamByIDAndType(DEMO_11_01, TrackType::TRACK_Cutscene)->getFadeOut()) {
+            if (g_demo11_02Timer) {
+                g_demo11_02Timer--;
+            } else {
+                playTrack(DEMO_11_02, TrackType::TRACK_Cutscene, D_ID_11_02);
+                Z2DxGetStreamMgr().getStreamByIDAndType(DEMO_11_01, TrackType::TRACK_Cutscene)->fadeOutStream(0.0f, 100);
+                g_demo11_02Pending = false;
+            }
+        }
     }
 
     return HOOK_CONTINUE;
@@ -124,6 +143,31 @@ HookAction onStartSound(ModContext*, void* args, void*, void*) {
 
         case D_ID_07_04:
             playTrack(DEMO_07_04, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_09_00:
+            playTrack(DEMO_09_00, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_09_01_02:
+            playTrack(DEMO_09_01_02, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_09_03:
+            playTrack(DEMO_09_03, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_11_00:
+            playTrack(DEMO_11_00, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_11_01:
+            playTrack(DEMO_11_01, TrackType::TRACK_Cutscene, demoID);
+            break;
+
+        case D_ID_11_02:
+            g_demo11_02Pending = true;
+            // playTrack(DEMO_11_02, TrackType::TRACK_Cutscene, demoID);
             break;
 
         // Title intro song
@@ -348,26 +392,18 @@ void onProcessBgmFramework(ModContext*, void*, void*, void*) {
         duckReplacementStreams = true;
     }
 
-    // if ()
-
     if (duckBgm) {
-        // mods::log::debug("Ducking original audio");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
     }
 
-    if (duckReplacementStreams) {
-
-    }
-
-    if (Z2DxGetStreamMgr().checkDuck() || checkMpDuck()) {
-        // mods::log::debug("Ducking original audio");
-        Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
-        Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
-    } else {
-        Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
-        Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
-    }
+    // if (Z2DxGetStreamMgr().checkDuck() || checkMpDuck()) {
+    //     Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
+    //     Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
+    // } else {
+    //     Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
+    //     Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
+    // }
 
     if (waitForOokMusic) {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
@@ -430,7 +466,6 @@ HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
         // Minibosses
         case Z2BGM_BOOMERAMG_MONKEY:
             waitForOokMusic = false;
-            mods::log::debug("Beginning Ook battle music");
             playTrack(MB_OOK_BATTLE, TrackType::TRACK_Miniboss);
             break;
     }
@@ -470,7 +505,7 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
             break;
 
         case 0x200000E:
-            // playTrack(BOSS_OOK_END, TrackType::TRACK_Boss);
+            playTrack(MB_OOK_END, TrackType::TRACK_Miniboss);
             break;
 
         case 0x200000F:
@@ -539,11 +574,11 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
             break;
 
         case 0x200005A:
-            // playTrack(MISC_YETO_YETA_EMBRACE, TrackType::TRACK_Misc);
+            playTrack(MISC_YETO_AND_YETA, TrackType::TRACK_Misc);
             break;
 
         case 0x200005B:
-            // playTrack(MISC_POST_YETO_YETA_EMBRACE, TrackType::TRACK_Misc);
+            playTrack(MISC_POST_YETO_AND_YETA, TrackType::TRACK_Misc);
             break;
 
         case 0x200005C: // ???
@@ -574,20 +609,57 @@ void changeBgmMusic(int64_t trackID, int64_t trackType) {
     
 }
 
+void onDiababaDemoCamera(ModContext*, void* args, void*, void*) {
+    b_bq_class* diababa = mods::arg<b_bq_class*>(args, 0);
+    if (diababa->mDemoMode == 35 && diababa->mDemoModeTimer == 40) {
+        mods::log::debug("Going back to phase 2 music");
+        playTrack(BOSS_DIABABA_PHASE_2, TrackType::TRACK_Boss);
+    }
+}
+
+int64_t g_diababaPhaseCount = 0;
+
 HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
     Z2SeqMgr* seqMgr = mods::arg<Z2SeqMgr*>(args, 0);
     s32 status = mods::arg<s32>(args, 1);
+    mods::log::debug("Changing bgm status to: {}", status);
 
     if (seqMgr) {
         switch (seqMgr->getMainBgmID()) {
             case Z2BGM_BOSSBABA_2:  // Diababa
                 switch (status) {
-                    case 1: // Diababa Vuln / Ook Appears --> Diababa Phase 2
-                        // Play phase 2 music
+                    case 1: // Diababa Phase 2 --> Ook Appears | Diababa Vuln --> Diababa Phase 2
+                        if (g_diababaPhaseCount == 0) {
+                            mods::log::debug("Playing ook appears music");
+                            Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_DIABABA_PHASE_2, TrackType::TRACK_Boss);
+                            if (stream) {
+                                stream->fadeOutStream(0.0f, 500);
+                            }
+                            playTrack(BOSS_DIABABA_OOK_APPEARS, TrackType::TRACK_Boss);
+                            g_diababaPhaseCount++;
+                        } else {
+                            // Resume phase 2 boss music and fade out vuln music
+                            Z2DxStream* vulnStream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_DIABABA_VULN, TrackType::TRACK_Boss);
+                            if (vulnStream) {
+                                mods::log::debug("Fading out vuln stream");
+                                vulnStream->fadeOutStream(0.0f, 500);
+                            }
+
+                            Z2DxStream* bossMusicStream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_DIABABA_PHASE_2, TrackType::TRACK_Boss);
+                            if (bossMusicStream) {
+                                bossMusicStream->resumeStream(500);
+                            }
+                        }
                         break;
 
                     case 2: // Diababa Phase 2 --> Diababa Vuln
                         // Play Diababa vulnerable music
+                        mods::log::debug("Starting vulnerable music");
+                        Z2DxStream* bossMusicStream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_DIABABA_PHASE_2, TrackType::TRACK_Boss);
+                        if (bossMusicStream) {
+                            bossMusicStream->fadeToPause(500);
+                        }
+                        playTrack(BOSS_DIABABA_VULN, TrackType::TRACK_Boss);
                         break;
                 }
                 break;
@@ -641,5 +713,6 @@ ModResult HooksManager::initialize(ModError* error) {
     PRE_HOOK(StreamStop, onStreamStop, "Failed to hook streamStop");
     PRE_HOOK(DemoUpdate, onDemoUpdate, "Failed to hook update");
     // PRE_HOOK(Stop2, onStop, "Failed to hook stop");
+    POST_HOOK(DiababaDemoCamera, onDiababaDemoCamera, "Failed to hook Diababa demoCamera");
     return result;
 }

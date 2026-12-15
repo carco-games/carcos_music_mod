@@ -40,10 +40,13 @@ class Z2DxStream {
 public:
     void configureStream(int64_t id, int64_t type, uint32_t demoID = 0);
     void configureMPStream(int64_t volume, bool loop, int64_t fadeInTimeMs, int64_t fadeOutTimeMs);
-    void initPlayback(Z2DxTrackFile* trackFile);
+    void initPlayback();
     bool playback();
     void renderAudio(float* output, ma_uint32 frameCount);
-    void fadeOutStream(int64_t fadeTimeMs, float targetVolume);
+    void fadeOutStream(float targetVolume, int64_t fadeTimeMs = 0);
+    void fadeInStream(int64_t fadeTimeMs, float targetVolume);
+    void fadeToPause(int64_t fadeTimeMs);
+    void resumeStream(int64_t fadeInTimeMs);
     void endPlayback();
     void reset();
 
@@ -78,8 +81,8 @@ public:
     }
 
     void resetStreamInfo() {
-        // streamID = 0;
-        // streamType = 0;
+        streamID = 0;
+        streamType = 0;
         // isDemoTrack = false;
         // demoID = 0;
     }
@@ -105,10 +108,18 @@ public:
 
     // Fade
     bool getFadeOut() { return fadeOut; }
+    bool getFadeIn() { return fadeIn; }
 
     // Fade Complete
     bool getFadeComplete() { return fadeComplete; };
     void setFadeComplete(bool value) { fadeComplete = value; }
+
+    // Fade Time Ms
+    int64_t getFadeOutTimeMs() { return fadeOutTimeMs; }
+    int64_t getFadeInTimeMs() { return fadeInTimeMs; }
+
+    // Fade Elapsed Ms
+    float getFadeElapsedMs() { return fadeElapsedMs; }
 
     // Reset
     bool getResetPending() { return resetPending; }
@@ -124,8 +135,8 @@ private:
     float volume;
     float fadeStartVolume;
     float fadeTargetVolume;
-    int64_t fadeInTimeMs;
     int64_t fadeOutTimeMs;
+    int64_t fadeInTimeMs;
     uint64_t beginFadeOutFrame;
     float fadeElapsedMs;
     int64_t loopStartPosMs;
@@ -138,8 +149,8 @@ private:
     bool playbackEnabled;
     bool paused;
     bool allowFadeOut;
-    bool fadeIn;
     bool fadeOut;
+    bool fadeIn;
     bool fadeComplete;
     bool pauseOnFadeOut{false};
     bool shouldLoop;

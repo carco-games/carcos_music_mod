@@ -611,11 +611,12 @@ void updateMusicPlayer() {
         mods::log::debug("Initializing stream");
         if (Z2DxGetMPTrackFile()) {
             mods::log::debug("Track exists");
+            stream.setTrackFile(Z2DxGetMPTrackFile());
+            stream.configureMPStream(volume, Z2DxGetMPShouldLoop(), 0, fadeMs); // temp 0
+            stream.initPlayback();
+            startPending = false;
+            message.clear();
         }
-        stream.configureMPStream(volume, Z2DxGetMPShouldLoop(), 0, fadeMs); // temp 0
-        stream.initPlayback(Z2DxGetMPTrackFile());
-        startPending = false;
-        message.clear();
     }
 
     if (stream.isPlaying() && duckBgm) {

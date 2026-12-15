@@ -312,7 +312,11 @@ byteVec clipOp_trimTrack(const byteVec& sourceBytes, const ClipMetadata& clip_me
 }
 
 byteVec clipOp_loopSetup(const byteVec& sourceBytes, const ClipMetadata& clip_metadata) {
-    return overlay(checkFades(sourceBytes, clip_metadata.mainTrackFadeIn, clip_metadata.mainTrackFadeOut),
+    byteVec mainTrack = sourceBytes;
+    if (clip_metadata.newMainTrackEndPosMs > 0) {
+        mainTrack = trimWavBytes(sourceBytes, 0, clip_metadata.newMainTrackEndPosMs);
+    }
+    return overlay(checkFades(mainTrack, clip_metadata.mainTrackFadeIn, clip_metadata.mainTrackFadeOut),
         clipOp_trimTrack(sourceBytes, clip_metadata), clip_metadata.clipInsertPosMs);
 }
 
@@ -781,13 +785,35 @@ void setCarcoDefaults(ModContext*, void*) {
             continue;
         }
 
-        TrackConfig& trackConfig = Z2DxGetTrackConfig(trackType, trackID);
-        mods::log::debug("Setting track cvars for: {}", std::string(trackMetadata->name));
-        trackConfig.getFilepath().set(filePath.string());
-        trackConfig.getLoopStartPosMs().set(loopStartPosMs);
-        trackConfig.getShouldLoop().set(loopStartPosMs != 0);
-        trackConfig.getPlayOriginal().set(false);
-        trackConfig.getVolume().set(trackMetadata->defaultVolume);
+        const auto setConfigs = [&](int64_t type, int64_t id) {
+            TrackConfig& trackConfig = Z2DxGetTrackConfig(type, id);
+            trackConfig.getFilepath().set(filePath.string());
+            trackConfig.getLoopStartPosMs().set(loopStartPosMs);
+            trackConfig.getShouldLoop().set(loopStartPosMs != 0);
+            trackConfig.getPlayOriginal().set(false);
+            trackConfig.getVolume().set(trackMetadata->defaultVolume);
+            trackConfig.getFadeOutDurationMs().set(trackMetadata->trackConfigFadeOutMs);
+        };
+
+        if (name == "vulnerable") {
+            mods::log::debug("Setting vulnerable configs");
+            setConfigs(TrackType::TRACK_Boss, BOSS_DIABABA_VULN);
+            setConfigs(TrackType::TRACK_Boss, BOSS_FYRUS_VULN);
+            setConfigs(TrackType::TRACK_Boss, BOSS_MORPHEEL_VULN);
+            setConfigs(TrackType::TRACK_Boss, BOSS_STALLORD_VULN);
+            setConfigs(TrackType::TRACK_Boss, BOSS_ARMOGOHMA_VULN);
+            setConfigs(TrackType::TRACK_Boss, BOSS_ARGOROK_VULN);
+        } else {
+            setConfigs(trackType, trackID);
+        }
+
+        // TrackConfig& trackConfig = Z2DxGetTrackConfig(trackType, trackID);
+        // mods::log::debug("Setting track cvars for: {}", std::string(trackMetadata->name));
+        // trackConfig.getFilepath().set(filePath.string());
+        // trackConfig.getLoopStartPosMs().set(loopStartPosMs);
+        // trackConfig.getShouldLoop().set(loopStartPosMs != 0);
+        // trackConfig.getPlayOriginal().set(false);
+        // trackConfig.getVolume().set(trackMetadata->defaultVolume);
     }
 }
 

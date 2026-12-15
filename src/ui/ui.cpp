@@ -245,7 +245,7 @@ ModResult buildBaseTracksFolderGroup(ModContext*, UiElementHandle pane, void* da
     return MOD_OK;
 }
 
-ModResult buildCreateCarcoDefaultsGroup(ModContext*, UiElementHandle pane, void* data, ModError*) {    
+ModResult buildCreateCarcoDefaultsGroup(ModContext*, UiElementHandle pane, void* data, ModError*) {
     // Reset other views
     auto& view = *static_cast<CarcoDefaultsView*>(data);
     auto& baseTracksFolderView = view.baseTracksFolderView;
@@ -264,6 +264,22 @@ ModResult buildCreateCarcoDefaultsGroup(ModContext*, UiElementHandle pane, void*
     return MOD_OK;
 }
 
+ModResult buildConfigureTrackReplacementsGroup(ModContext*, UiElementHandle pane, void* data, ModError*) {
+    auto& view = *static_cast<CarcoDefaultsView*>(data);
+    auto& baseTracksFolderView = view.baseTracksFolderView;
+    baseTracksFolderView.clear();
+
+    check(svc_ui->pane_add_section(mod_ctx, pane, "Carco Defaults - Configure Track Replacements"), "Section header");
+
+    const auto configureRow = addRow(pane);
+    std::string settingsIconStr = "settings";
+    check(addRowItem(configureRow, UI_CONTROL_ICON_BUTTON, "Configure Track Replacements", settingsIconStr.c_str(), setCarcoDefaults, nullptr), "config icon");
+    std::string configIconLabel = "Click to configure track replacements";
+    check(svc_ui->pane_add_text(mod_ctx, configureRow, configIconLabel.c_str(), nullptr), "configure label");
+
+    return MOD_OK;
+}
+
 ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError*) {
     UiGroupDesc group = UI_GROUP_DESC_INIT;
     group.label = "Base Tracks Folder";
@@ -276,17 +292,12 @@ ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle, UiElementHandle lef
     group.build = buildCreateCarcoDefaultsGroup;
     group.user_data = &g_carcoDefaultsView;
     check(svc_ui->pane_add_group(mod_ctx, left, right, &group, &g_carcoDefaultsView.createCarcoDefaultsView.group), "Adding create group");
-    // UiControlDesc control = UI_CONTROL_DESC_INIT;
-    // control.kind = UI_CONTROL_BUTTON;
-    // control.label = "Create Carco Defaults";
-    // control.help_rml = "Create WAV files for Carco Defaults Mode";
-    // control.on_pressed = callCreateCarcoDefaults;
-    // // control.is_disabled = checkCarcoDefaultCreationReady;
-    // result = add_control(left, control);
-    // if (result != MOD_OK) {
-    //     return result;
-    // }
-
+    
+    group = UI_GROUP_DESC_INIT;
+    group.label = "Configure Track Replacements";
+    group.build = buildConfigureTrackReplacementsGroup;
+    group.user_data = &g_carcoDefaultsView;
+    check(svc_ui->pane_add_group(mod_ctx, left, right, &group, nullptr), "Adding configure group");
     // control = UI_CONTROL_DESC_INIT;
     // control.kind = UI_CONTROL_BUTTON;
     // control.label = "Set Carco Defaults";

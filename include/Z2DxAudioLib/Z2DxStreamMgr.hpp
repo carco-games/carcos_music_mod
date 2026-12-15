@@ -14,12 +14,13 @@ public:
     void stopBgmMusic();
     void stopDemoMusic(uint32_t demoID);
     bool checkStreamPlaying(StreamType type);
-    bool checkDuck();
+    void checkDuck();
     void update();
     void shutdown();
 
     Z2DxStream& getPrimaryStream() { return primaryStream; }
     Z2DxStream& getMusicPlayerStream() { return musicPlayerStream; }
+    Z2DxStream* getStreamByIDAndType(int64_t id, int64_t type);
 private:
     Z2DxStream primaryStream;
     Z2DxStream secondaryStream;

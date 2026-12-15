@@ -107,6 +107,7 @@ struct TrackMetadata {
     uint32_t trackFadeInMs = 0; // Fades should be applied last
     int64_t defaultVolume = 10;
     bool shouldLoop = true;
+    int64_t trackConfigFadeOutMs = 1000;
 };
 
 static const TrackMetadata TRACK_METADATA[] = {
@@ -203,15 +204,10 @@ static const TrackMetadata TRACK_METADATA[] = {
     { // Demo 11-1
         TRACK_Cutscene, DEMO_11_01, "demo11_01", "Faron_Light_Spirit",
         {
-            {Operation::CUT, 22000, 47804, 0, 0, 283, 2341},
-            // {Operation::INSERT_SILENCE, 25804, 28330},
-            {Operation::TRIM, 0, 54491},
-            {Operation::LOOP_SETUP, 24496, 24890, 0, 0, 0, 250, 54097},
-            {Operation::INSERT_SILENCE, 0, 7163},
-        }, {
-            {0, false, 7000, 29347, 4, 19300},
-            {5, false, 31511, 61654}
-        }, {}, 32053
+            {Operation::TRIM, 47848, 78118, 311},
+            {Operation::INSERT_AST_CLIP, 0, 31486, 0, 0, 0, 0, 0, 31486},
+            {Operation::LOOP_SETUP, 31486, 31797, 0, 0, 0, 311, 61445},
+        }, {}, {}, 31797, 0, 0, 40
     },
     { // Demo 11-02
         TRACK_Cutscene, DEMO_11_02, "demo11_02", "Faron_Light_Spirit",
@@ -224,7 +220,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {0, false, 1994, 7974, 5, 3500},
             {0, false, 10029, 39027, 8, 13170},
             {0, false, 39470, 68509, 6, 39954}
-        }, {}, 39656
+        }, {}, 39656, 0, 0, 25
     },
     { // Demo 18_02
         TRACK_Cutscene, DEMO_18_02, "demo18_02", "History_Of_Light_And_Shadow",
@@ -277,9 +273,9 @@ static const TrackMetadata TRACK_METADATA[] = {
         TRACK_Boss, BOSS_DIABABA_PHASE_2, "diababa_phase_2", "Diababa",
         {
             {Operation::TRIM, 56813, 161687},
-            {Operation::LOOP_SETUP, 0, 169, 169, 0, 0, 169, 76140},
-            {Operation::TRIM, 0, 76304}
-        }, {{3, true}}, {}, 169, 0, 169
+            {Operation::LOOP_SETUP, 0, 462, 169, 0, 0, 161, 76205, 0, 76366},
+            // {Operation::TRIM, 0, 76304}
+        }, {{3, true}}, {}, 462, 0, 169, 20
     },
     { // Ganon Demo 1
         TRACK_Cutscene, DEMO_GANON_01, "e_ganon_d01", "Ganon",
@@ -462,6 +458,6 @@ static const TrackMetadata TRACK_METADATA[] = {
         {
             {Operation::TRIM, 155843, 162455},
             {Operation::LOOP_SETUP, 0, 736, 736, 0, 0, 128, 5876}
-        }, {}, {}, 736
+        }, {}, {}, 736, 0, 100, 30
     }
 };
