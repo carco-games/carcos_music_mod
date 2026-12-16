@@ -173,6 +173,7 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
 
             // Check if fade out needs to begin
             if(!shouldLoop && !fadeOut && beginFadeOutFrame != 0 && currentFrame >= beginFadeOutFrame) {
+                mods::log::debug("Automatic fade-out initialized");
                 fadeOut = true;
             }
         }

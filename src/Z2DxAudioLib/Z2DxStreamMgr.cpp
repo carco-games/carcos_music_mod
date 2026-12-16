@@ -211,13 +211,13 @@ void Z2DxStreamMgr::shutdown() {
 }
 
 Z2DxStream* Z2DxStreamMgr::getStreamByIDAndType(int64_t id, int64_t type) {
-    mods::log::debug("Looking up stream with type: {} and ID: {}", type, id);
-    mods::log::debug("Current Primary Stream Info: Type: {} | ID: {}", primaryStream.getStreamType(), primaryStream.getStreamID());
+    // mods::log::debug("Looking up stream with type: {} and ID: {}", type, id);
+    // mods::log::debug("Current Primary Stream Info: Type: {} | ID: {}", primaryStream.getStreamType(), primaryStream.getStreamID());
     if (primaryStream.getStreamType() == type && primaryStream.getStreamID() == id) {
         return &primaryStream;
     }
 
-    mods::log::debug("Current Secondar Stream Info: Type: {} | ID: {}", secondaryStream.getStreamType(), secondaryStream.getStreamID());
+    // mods::log::debug("Current Secondar Stream Info: Type: {} | ID: {}", secondaryStream.getStreamType(), secondaryStream.getStreamID());
     if (secondaryStream.getStreamType() == type && secondaryStream.getStreamID() == id) {
         return &secondaryStream;
     }

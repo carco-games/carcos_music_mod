@@ -237,7 +237,8 @@ private:
         {"Demo 09-03 - Light Spirit Ordona"},
         {"Demo 11-00 - Faron Twilight Cleared"},
         {"Demo 11-01 - Light Spirit Faron"}, {"Demo 11-02 - Legendary Hero"},
-        {"Demo 13-01 - Children In Twilight"}, {"Demo 13-02 - Link Will Save Us"},
+        {"Demo 13-01 - Children In Twilight"}, // 33554470 - after load, next dialogue prompt begins music it seems
+        {"Demo 13-02 - Link Will Save Us"}, // 33554471 - after load, waits for message after "dont cry, beth"
         {"Demo 14-00 - Eldin Twilight Cleared"}, {"Demo 14-01 - Light Spirit Eldin"},
         {"Demo 14-02A - Reunited With Children"}, {"Demo 14-02B - The Gorons"},
         {"Demo 36-01 - Epona Appears"}, {"Demo 36-02 - Epona Calmed"},
@@ -267,7 +268,7 @@ private:
         {"Demo 27-4628 - Zelda Possessed"}, {"Demo 27-5750 Loop - Puppet Zelda Approaches"},
         {"Demo 27-02 - Zelda Purified"}, {"Ganon Demo 01 - Dark Beast Ganon"},
         {"Demo 28-01A - Zelda Revived"}, {"Demo 28-01B - Midna Fights Ganondorf"},
-        {"Demo 28-02A - Ganondorf Alive"}, {"Demo 28-02B"},
+        {"Demo 28-02A - Ganondorf Alive"},
         {"Demo 28-03A - Light Arrows"}, {"Demo 28-03B - Zelda And Link"},
         {"Demo 29-01 - Ganondorf's Death"},
         {"Demo 30-01A - Light Spirits Revive Midna"}, {"Demo 30-01B - Link Runs To Midna"},

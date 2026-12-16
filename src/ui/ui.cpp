@@ -203,7 +203,6 @@ CarcoDefaultsView g_carcoDefaultsView{};
 
 ModResult updateCarcoDefaultsTab(ModContext*, void* data, ModError*) {
     auto& view = *static_cast<BaseTracksFolderView*>(data);
-    mods::log::debug("Base Track Group: {}", view.group);
     if (view.group != 0) {
         if (view.folderPath == 0) {
             return MOD_OK;
@@ -577,10 +576,8 @@ ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle l
             "will do two things. Firstly, it will take your recordings and trim them down to the parts "
             "of each song needed by Carco Defaults Mode. Secondly, it will use those trimmed tracks to "
             "create every track that Carco Defaults Mode can make for use in the game.<br/>"
-            "<b>2)</b> Your game will likely look frozen, but don't panic! The mod is simply performing all the "
-            "track editing operations. You should still be able to hear sound effects from the game.<br/>"
-            "<b>3)</b> Once you see the notification that Carco Defaults editing has been completed, click on the "
-            "button that says 'Enable Carco Defaults Mode'. This will change the Main Music Menu settings "
+            "<b>2)</b> Once you see the notification that Carco Defaults editing has been completed, click on the "
+            "button that says 'Configure Track Replacements'. This will change the Main Music Menu settings "
             "to use the custom tracks created by Carco Defaults. And that's it! Enjoy!",
             &g_carcoDefaultsGuideView.step3
         );

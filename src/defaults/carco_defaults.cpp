@@ -796,7 +796,6 @@ void setCarcoDefaults(ModContext*, void*) {
         };
 
         if (name == "vulnerable") {
-            mods::log::debug("Setting vulnerable configs");
             setConfigs(TrackType::TRACK_Boss, BOSS_DIABABA_VULN);
             setConfigs(TrackType::TRACK_Boss, BOSS_FYRUS_VULN);
             setConfigs(TrackType::TRACK_Boss, BOSS_MORPHEEL_VULN);

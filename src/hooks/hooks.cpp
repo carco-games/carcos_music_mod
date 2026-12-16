@@ -26,17 +26,37 @@ DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
 DEFINE_HOOK_SYMBOL("JAIStreamMgr::startSound", bool(JAIStreamMgr*, JAISoundID, JAISoundHandle*, const JGeometry::TVec3<f32>*, std::shared_ptr<dusk::mods::svc::audio_res::bst::StreamReplacementSlot>), StartSound);
 DEFINE_HOOK_SYMBOL("JAIStream::JAISound_tryDie_", bool(JAIStream*), StreamStop);
 DEFINE_HOOK(dDemo_c::update, DemoUpdate);
-DEFINE_HOOK_SYMBOL("JAIStream::die_JAIStream_", void(JAIStream*), Stop);
 DEFINE_HOOK_SYMBOL("daB_BQ_Execute", void(b_bq_class*), DiababaDemoCamera);
+DEFINE_HOOK_SYMBOL("JAIStream::JAIStreamMgr_mixOut_", void(JAIStream*, JASSoundParams&, JAISoundActivity), JAIStreamMgr_mixOut_);
 
+bool streamPending = false;
+int64_t streamPendingID{};
+int64_t streamPendingDemoID{};
 
 bool g_inPrelaunch = true;
 bool g_introTrackPending = false;
-bool g_demo11_02Pending = false;
-int64_t g_demo11_02Timer = 15;
+
+void setDemoStreamPending(int64_t trackID, uint32_t demoID) {
+    streamPending = true;
+    streamPendingID = trackID;
+    streamPendingDemoID = demoID;
+}
 
 void playTrack(int64_t trackID, int64_t trackType, uint32_t demoID = 0) {
     Z2DxGetStreamMgr().loadTrack(trackID, trackType, demoID);
+}
+
+HookAction onMixOut(ModContext*, void* args, void*, void*) {
+    JAIStream* stream = mods::arg<JAIStream*>(args, 0);
+
+    if (streamPending && stream->status_.isPlaying() && static_cast<int64_t>(stream->soundID_) == streamPendingID) {
+        playTrack(streamPendingID, TrackType::TRACK_Cutscene, streamPendingDemoID);
+        streamPending = false;
+        streamPendingID = 0;
+        streamPendingDemoID = 0;
+    }
+    
+    return HOOK_CONTINUE;
 }
 
 HookAction onDemoUpdate(ModContext*, void*, void*, void*) {
@@ -47,18 +67,6 @@ HookAction onDemoUpdate(ModContext*, void*, void*, void*) {
     if (g_introTrackPending) {
         playTrack(MISC_TITLE_SCREEN, TrackType::TRACK_Misc, 33554557);
         g_introTrackPending = false;
-    }
-
-    if (g_demo11_02Pending) {
-        if (Z2DxGetStreamMgr().getStreamByIDAndType(DEMO_11_01, TrackType::TRACK_Cutscene)->getFadeOut()) {
-            if (g_demo11_02Timer) {
-                g_demo11_02Timer--;
-            } else {
-                playTrack(DEMO_11_02, TrackType::TRACK_Cutscene, D_ID_11_02);
-                Z2DxGetStreamMgr().getStreamByIDAndType(DEMO_11_01, TrackType::TRACK_Cutscene)->fadeOutStream(0.0f, 100);
-                g_demo11_02Pending = false;
-            }
-        }
     }
 
     return HOOK_CONTINUE;
@@ -90,85 +98,87 @@ HookAction onStartSound(ModContext*, void* args, void*, void*) {
 
     switch (demoID) {
         case D_ID_01_01:
-            playTrack(DEMO_01_01, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_01_01, demoID);
             break;
 
         case D_ID_01_02:
-            playTrack(DEMO_01_02, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_01_02, demoID);
             break;
 
         case D_ID_ORDON_01:
-            playTrack(DEMO_ORDON_01, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_ORDON_01, demoID);
             break;
 
         case D_ID_ORDON_02:
-            playTrack(DEMO_ORDON_02, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_ORDON_02, demoID);
             break;
 
         case D_ID_ORDON_03:
-            playTrack(DEMO_ORDON_03, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_ORDON_03, demoID);
             break;
 
         case D_ID_04B:
-            playTrack(DEMO_04B, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_04B, demoID);
             break;
 
         case D_ID_06_01A:
-            playTrack(DEMO_06_01A, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_06_01A, demoID);
             break;
 
         case D_ID_06_01B:
-            playTrack(DEMO_06_01B, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_06_01B, demoID);
             break;
 
         case D_ID_06_02:
-            playTrack(DEMO_06_02, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_06_02, demoID);
             break;
 
         case D_ID_07_01:
-            playTrack(DEMO_07_01, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_07_01, demoID);
             break;
 
         case D_ID_07_02A:
-            playTrack(DEMO_07_02A, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_07_02A, demoID);
             break;
 
         case D_ID_07_02B:
-            playTrack(DEMO_07_02B, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_07_02B, demoID);
             break;
 
         case D_ID_07_02C_03:
-            playTrack(DEMO_07_02C_03, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_07_02C_03, demoID);
             break;
 
         case D_ID_07_04:
-            playTrack(DEMO_07_04, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_07_04, demoID);
             break;
 
         case D_ID_09_00:
-            playTrack(DEMO_09_00, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_09_00, demoID);
             break;
 
         case D_ID_09_01_02:
-            playTrack(DEMO_09_01_02, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_09_01_02, demoID);
             break;
 
         case D_ID_09_03:
-            playTrack(DEMO_09_03, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_09_03, demoID);
             break;
 
         case D_ID_11_00:
-            playTrack(DEMO_11_00, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_11_00, demoID);
             break;
 
         case D_ID_11_01:
-            playTrack(DEMO_11_01, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_11_01, demoID);
             break;
 
         case D_ID_11_02:
-            g_demo11_02Pending = true;
-            // playTrack(DEMO_11_02, TrackType::TRACK_Cutscene, demoID);
+            setDemoStreamPending(DEMO_11_02, demoID);
             break;
+
+        case D_ID_GANON_DEMO_01:
+            setDemoStreamPending(DEMO_GANON_01, demoID);
 
         // Title intro song
         case 33554557:
@@ -176,12 +186,6 @@ HookAction onStartSound(ModContext*, void* args, void*, void*) {
             break;
     }
 
-    return HOOK_CONTINUE;
-}
-
-HookAction onStop(ModContext*, void* args, void*, void*) {
-    JAIStream* stream = mods::arg<JAIStream*>(args, 0);
-    // Z2DxGetStreamMgr().stopDemoMusic(stream->getID());
     return HOOK_CONTINUE;
 }
 
@@ -368,6 +372,14 @@ HookAction onBgmStartPre(ModContext*, void* args, void*, void*) {
             playTrack(BOSS_BLIZZETA_PHASE_2, TrackType::TRACK_Boss);
             break;
 
+        case Z2BGM_VS_GANON_02:
+            playTrack(BOSS_GANON_PHASE_1, TrackType::TRACK_Boss);
+            break;
+
+        case Z2BGM_VS_GANON_04:
+            playTrack(BOSS_GANONDORF_PHASE_1, TrackType::TRACK_Boss);
+            break;
+
         // case Z2BGM_HIDDEN_VILLAGE:
         //     playOriginal = configHandler->getGeneralAreaPlayOriginal(GA_HIDDEN_VILLAGE);
         //     if (!playOriginal) {
@@ -411,7 +423,12 @@ void onProcessBgmFramework(ModContext*, void*, void*, void*) {
 }
 
 HookAction onBgmStop(ModContext*, void*, void*, void*) {
-    Z2DxGetStreamMgr().stopBgmMusic();
+    // Handle fact that Fyrus intro and Phase 1 music overlap
+    if (Z2DxGetStreamMgr().getPrimaryStream().getStreamID() == BOSS_FYRUS_INTRO) {
+        Z2DxGetStreamMgr().getPrimaryStream().fadeOutStream(0.0f, Z2DxGetStreamMgr().getPrimaryStream().getFadeOutTimeMs());
+    } else {
+        Z2DxGetStreamMgr().stopBgmMusic();
+    }
     return HOOK_CONTINUE;
 }
 
@@ -694,7 +711,6 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
 }
 
 HookAction onSceneBgmStart(ModContext*, void* args, void*, void*) {
-    mods::log::debug("Starting scene bgm");
     return HOOK_CONTINUE;
 }
 
@@ -709,10 +725,10 @@ ModResult HooksManager::initialize(ModError* error) {
     POST_HOOK(ProcessBgmFramework, onProcessBgmFramework, "Failed to hook processBgmFramework");
     // POST_HOOK(SetSceneName, onSetSceneNamePost, "Failed to hook setSceneName");
     PRE_HOOK(StartSound, onStartSound, "Failed to hook startSound");
-    PRE_HOOK(Stop, onStop, "Failed to hook stop");
     PRE_HOOK(StreamStop, onStreamStop, "Failed to hook streamStop");
     PRE_HOOK(DemoUpdate, onDemoUpdate, "Failed to hook update");
     // PRE_HOOK(Stop2, onStop, "Failed to hook stop");
     POST_HOOK(DiababaDemoCamera, onDiababaDemoCamera, "Failed to hook Diababa demoCamera");
+    PRE_HOOK(JAIStreamMgr_mixOut_, onMixOut, "Failed to hook mixOut");
     return result;
 }

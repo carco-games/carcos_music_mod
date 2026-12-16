@@ -245,8 +245,6 @@ byteVec applyFade(const byteVec& sourceBytes, uint32_t startMs, uint32_t endMs, 
         }
     }
 
-    mods::log::debug("Final 20ms peak amplitude: {}", peak);
-
     return result;
 }
 
@@ -369,11 +367,6 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
 
             float sample = 0.0f;
             std::memcpy(&sample, result.data() + sampleOffset, sizeof(float));
-
-            // mods::log::debug(
-            //     "Offset {}, channel {}: {}",
-            //     offset, channel, sample
-            // );
         }
     }
 

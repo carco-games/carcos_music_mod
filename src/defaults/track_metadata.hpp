@@ -108,6 +108,7 @@ struct TrackMetadata {
     int64_t defaultVolume = 10;
     bool shouldLoop = true;
     int64_t trackConfigFadeOutMs = 1000;
+    int64_t trackConfigFadeInMs = 0;
 };
 
 static const TrackMetadata TRACK_METADATA[] = {
@@ -220,7 +221,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {0, false, 1994, 7974, 5, 3500},
             {0, false, 10029, 39027, 8, 13170},
             {0, false, 39470, 68509, 6, 39954}
-        }, {}, 39656, 0, 0, 25
+        }, {}, 39656, 0, 0, 40
     },
     { // Demo 18_02
         TRACK_Cutscene, DEMO_18_02, "demo18_02", "History_Of_Light_And_Shadow",
@@ -283,7 +284,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 26859, 130609, 462},
             {Operation::TRIM, 0, 18848},
             {Operation::INSERT_SILENCE, 0, 3483}
-        }, {{1, true}}, {}, 0, 1391
+        }, {{1, true}}, {}, 0, 1391, 0, 45
     },
     { // Faron Woods
         TRACK_GeneralArea, GA_FARON_WOODS, "faron_woods", "Faron_Woods",
@@ -292,18 +293,19 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, {}, 24795, 0, 0, 7
     },
     { // Fyrus Intro
+        // to-do: refine intro end into phase 1 music
         TRACK_Boss, BOSS_FYRUS_INTRO, "fyrus_intro", "Fyrus",
         {
-            {Operation::TRIM, 1325, 33939},
+            {Operation::TRIM, 1325, 34939},
             {Operation::INSERT_SILENCE, 0, 6500},
-        }, {}, {}, 0, 167
+        }, {}, {}, 0, 167, 0, 35
     },
     { // Fyrus Main
         TRACK_Boss, BOSS_FYRUS_PHASE_1, "fyrus_main", "Fyrus",
         {
             {Operation::TRIM, 33749, 149289},
             {Operation::LOOP_SETUP, 0, 1378, 1378, 0, 0, 736, 114162},
-        }, {}, {}, 1378, 0, 808
+        }, {}, {}, 1378, 0, 808, 30
     },
     { // Ganon Bgm
         TRACK_Boss, BOSS_GANON_PHASE_1, "ganon_bgm", "Ganon",
@@ -327,7 +329,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 263, 197010},
             {Operation::TRIM, 0, 106548},
             {Operation::LOOP_SETUP, 3504, 4130, 626, 0, 0, 920, 105921},
-        }, {{4, true}}, {}, 4130
+        }, {{4, true}}, {}, 4130, 0, 0, 20
     },
     { // Ganondorf Duel
         TRACK_Boss, BOSS_GANONDORF_DUEL, "ganondorf_duel", "Ganondorf",
