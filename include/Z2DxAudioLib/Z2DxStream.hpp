@@ -3,39 +3,6 @@
 
 class Z2DxTrackFile;
 
-// class StreamHeader {
-// public:
-//     StreamHeader() = default;
-//     StreamHeader(int64_t id, int64_t type)
-//         : streamID(id),
-//           streamType(type),
-//           isDemoTrack(false),
-//           demoID(0) {}
-
-    // void setStreamInfo(int64_t id, int64_t type, int64_t demoID) {
-    //     streamID = id;
-    //     streamType = type;
-    //     isDemoTrack = demoID != 0;
-    //     this->demoID = demoID;
-    // }
-
-    // void resetStreamInfo() {
-    //     streamID = 0;
-    //     streamType = 0;
-    //     isDemoTrack = false;
-    //     demoID = 0;
-    // }
-
-    // int64_t getStreamID() const { return streamID; }
-    // int64_t getStreamType() const { return streamType; }
-    // int64_t getDemoID() const { return demoID; }
-// protected:
-//     int64_t streamID;
-//     int64_t streamType;
-//     bool isDemoTrack;
-//     int64_t demoID;
-// };
-
 class Z2DxStream {
 public:
     void configureStream(int64_t id, int64_t type, uint32_t demoID = 0);
@@ -83,9 +50,11 @@ public:
     void resetStreamInfo() {
         streamID = 0;
         streamType = 0;
-        // isDemoTrack = false;
-        // demoID = 0;
     }
+
+    // isSubBgm
+    bool getIsSubBgm() { return isSubBgm; }
+    void setIsSubBgm(bool value) { isSubBgm = value; }
 
     // Pitch
     int64_t getPitch() { return pitch; }
@@ -123,6 +92,32 @@ public:
 
     // Reset
     bool getResetPending() { return resetPending; }
+
+    // Stream rank for debugging
+    void setStreamRank(std::string value) { streamRank = value; }
+
+    // Move
+    void startMove(int64_t timeMs, float targetVolume) {
+        move = true;
+        moveTargetVolume = targetVolume;
+        overrideVolumeUpdate = true;
+        moveVolume = volume;
+        moveTime = moveTimer = static_cast<int64_t>(30.0f * (static_cast<float>(timeMs) / 1000.0f));
+    };
+
+    bool getMove() { return move; }
+    void setMove(bool value) { move = value; }
+
+    float getMoveVolume() { return moveVolume; }
+    void setMoveVolume(float value) { moveVolume = value; }
+    float getMoveTargetVolume() { return moveTargetVolume; }
+
+    int64_t getMoveTimer() { return moveTimer; }
+    void setMoveTimer(int64_t value) { moveTimer = value; }
+    int64_t getMoveTime() { return moveTime; }
+
+    bool getOverrideVolumeUpdate() { return overrideVolumeUpdate; }
+    void setOverrideVolumeUpdate(bool value) { overrideVolumeUpdate = value; }
 private:
     static void streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
 
@@ -130,6 +125,7 @@ private:
     int64_t streamType;
     bool isDemoTrack;
     int64_t demoID;
+    bool isSubBgm{false};
     Z2DxTrackFile* trackFile;
     int64_t baseVolume;
     float volume;
@@ -156,4 +152,13 @@ private:
     bool shouldLoop;
     bool wrapped{false};
     bool resetPending{false};
+    std::string streamRank{""};
+    bool move{false};
+    float moveVolume{0.0f};
+    float moveTargetVolume{0.0f};
+    bool overrideVolumeUpdate{false};
+    int64_t moveTimer{0};
+    int64_t moveTime{0};
+
+    int64_t bgmStatus{-1};
 };

@@ -34,7 +34,9 @@ static constexpr BaseTrackMetadata BASE_TRACK_METADATA[] = {
     {"Ook", 228403},
     {"Princess_Zelda", 334170},
     {"Puppet_Zelda", 221744},
+    {"Stallord", 192669},
     {"Ralis", 242255},
+    {"Zant", 198138}
 };
 
 struct AstMetadata {
@@ -112,6 +114,47 @@ struct TrackMetadata {
 };
 
 static const TrackMetadata TRACK_METADATA[] = {
+    { // Armogohma Intro
+        TRACK_Boss, BOSS_ARMOGOHMA_INTRO, "armogohma_intro", "Armogohma",
+        {
+            {Operation::TRIM, 564, 14819, 0, 618},
+            {Operation::INSERT_SILENCE, 4684, 6184, 0, 0, 100, 100},
+            {Operation::INSERT_SILENCE, 0, 13200},
+        }, {}, {}, 0, 0, 0, 30, false
+    },
+    { // Armogohma Phase 1
+        TRACK_Boss, BOSS_ARMOGOHMA_PHASE_1, "armogohma_phase_1", "Armogohma",
+        {
+            {Operation::TRIM, 16235, 89995, 622},
+            {Operation::LOOP_SETUP, 622, 1425, 98, 0, 0, 326, 73397, 0, 73747}
+        }, {}, {}, 1425, 0, 0, 30
+    },
+    { // Argorok Phase 1
+        TRACK_Boss, BOSS_ARGOROK_PHASE_1, "argorok_phase_1", "Morpheel",
+        {
+            {Operation::TRIM, 23099, 115348},
+            {Operation::TRIM, 0, 68423},
+            {Operation::LOOP_SETUP, 33938, 34748, 810, 0, 0, 434, 67613}
+        }, {}, {}, 34748, 0, 382, 25
+    },
+    { // Argorok Intro 2
+        TRACK_Boss, BOSS_ARGOROK_INTRO_2, "argorok_intro_2", "Morpheel",
+        {
+            {Operation::TRIM, 117653, 158270, 295},
+            {Operation::INSERT_SILENCE, 18648, 22677, 0, 0, 100, 100},
+            {Operation::INSERT_SILENCE, 0, 11000},
+            // {Operation::TRIM, 0, 68423},
+            // {Operation::LOOP_SETUP, 33938, 34748, 810, 0, 0, 434, 67613}
+        }, {}, {}, 0, 0, 0, 30, false
+    },
+    { // Argorok Phase 2
+        TRACK_Boss, BOSS_ARGOROK_PHASE_2, "argorok_phase_2", "Morpheel",
+        {
+            {Operation::TRIM, 157943, 248887},
+            {Operation::TRIM, 0, 87587},
+            {Operation::LOOP_SETUP, 0, 765, 0, 0, 0, 765, 86822}
+        }, {}, {}, 765, 0, 713, 20
+    },
     { // Blizzeta Intro
         TRACK_Boss, BOSS_BLIZZETA_INTRO, "blizzeta_a", "Blizzeta",
         {
@@ -296,9 +339,9 @@ static const TrackMetadata TRACK_METADATA[] = {
         // to-do: refine intro end into phase 1 music
         TRACK_Boss, BOSS_FYRUS_INTRO, "fyrus_intro", "Fyrus",
         {
-            {Operation::TRIM, 1325, 34939},
+            {Operation::TRIM, 1325, 33939},
             {Operation::INSERT_SILENCE, 0, 6500},
-        }, {}, {}, 0, 167, 0, 35
+        }, {}, {}, 0, 167, 0, 35, false, 0
     },
     { // Fyrus Main
         TRACK_Boss, BOSS_FYRUS_PHASE_1, "fyrus_main", "Fyrus",
@@ -314,14 +357,6 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::LOOP_SETUP, 0, 159, 159, 0, 0, 637, 61982},
             {Operation::TRIM, 0, 62141}
         }, {{2, true}}, {}, 159
-    },
-    { // Ganon Bgm Portal
-        TRACK_Boss, BOSS_GANON_WARP, "ganon_bgm_portal", "Ganon",
-        {
-            {Operation::TRIM, 107573, 129199, 628},
-            {Operation::LOOP_SETUP, 0, 328, 328, 0, 0, 530, 21180},
-            {Operation::TRIM, 0, 21507}
-        }, {{2, true}}, {}, 328
     },
     { // Ganondorf
         TRACK_Boss, BOSS_GANONDORF_PHASE_1, "ganondorf", "Ganondorf",
@@ -389,7 +424,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         {
             {Operation::TRIM, 0, 23099},
             {Operation::INSERT_SILENCE, 0, 3400}
-        }, {}, {}, 0, 432
+        }, {}, {}, 0, 432, 0, 20
     },
     { // Morpheel Phase 1
         TRACK_Boss, BOSS_MORPHEEL_PHASE_1, "morpheel_phase_1", "Morpheel",
@@ -397,7 +432,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 23099, 115348},
             {Operation::TRIM, 0, 68423},
             {Operation::LOOP_SETUP, 33938, 34748, 810, 0, 0, 434, 67613}
-        }, {}, {}, 34748, 0, 382
+        }, {}, {}, 34748, 0, 382, 25
     },
     { // Morpheel Phase 2 Intro
         TRACK_Boss, BOSS_MORPHEEL_INTRO_2, "morpheel_phase_2_intro", "Morpheel",
@@ -405,7 +440,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 119915, 140087},
             {Operation::INSERT_SILENCE, 0, 11000, 0, 0, 504},
             {Operation::INSERT_SILENCE, 31172, 70000}
-        }, {}, {}, 0, 0
+        }, {}, {}, 0, 0, 0, 20
     },
     { // Morpheel Phase 2
         TRACK_Boss, BOSS_MORPHEEL_PHASE_2, "morpheel_phase_2", "Morpheel",
@@ -413,7 +448,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 157943, 248887},
             {Operation::TRIM, 0, 87587},
             {Operation::LOOP_SETUP, 0, 765, 0, 0, 0, 765, 86822}
-        }, {}, {}, 765, 0, 713
+        }, {}, {}, 765, 0, 713, 20
     },
     { // Ook
         TRACK_Miniboss, MB_OOK_BATTLE, "ook", "Ook",
@@ -435,6 +470,34 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 110663, 194519},
             {Operation::LOOP_SETUP, 1980, 2098, 59, 0, 0, 920, 83738}
         }, {{1, true}}, {}, 2098, 0, 329
+    },
+    { // Stallord Intro
+        TRACK_Boss, BOSS_STALLORD_INTRO_1, "stallord_intro_1", "Stallord",
+        {
+            {Operation::TRIM, 329, 27627, 0, 758},
+            {Operation::INSERT_SILENCE, 0, 8000},
+        }, {}, {}, 0, 0, 0, 45, false
+    },
+    { // Stallord Phase 1
+        TRACK_Boss, BOSS_STALLORD_PHASE_1, "stallord_phase_1", "Stallord",
+        {
+            {Operation::TRIM, 27846, 90368},
+            {Operation::LOOP_SETUP, 368, 942, 0, 0, 0, 573, 61227, 0, 61801}
+        }, {}, {}, 942, 0, 0, 30
+    },
+    { // Stallord Intro 2
+        TRACK_Boss, BOSS_STALLORD_INTRO_2, "stallord_intro_2", "Stallord",
+        {
+            {Operation::TRIM, 101386, 112374, 66, 292},
+            {Operation::INSERT_SILENCE, 0, 18000},
+        }, {}, {}, 0, 0, 0, 30, false
+    },
+    { // Stallord Phase 2
+        TRACK_Boss, BOSS_STALLORD_PHASE_2, "stallord_phase_2", "Stallord",
+        {
+            {Operation::TRIM, 112374, 155136, 63},
+            {Operation::LOOP_SETUP, 179, 1018, 0, 0, 0, 271, 42118, 0, 42587}
+        }, {}, {}, 1018, 0, 0, 30
     },
     { // Toal Village Demo 2
         // To-do: Make loop setup
@@ -461,5 +524,13 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 155843, 162455},
             {Operation::LOOP_SETUP, 0, 736, 736, 0, 0, 128, 5876}
         }, {}, {}, 736, 0, 100, 30
-    }
+    },
+    { // Zant Phase 1
+        TRACK_Boss, BOSS_ZANT_PHASE_1, "zant_phase_1", "Zant",
+        {
+            {Operation::TRIM, 529, 65085},
+            {Operation::LOOP_SETUP, 13914, 15022, 0, 0, 0, 1108, 63448},
+            {Operation::INSERT_SILENCE, 0, 800},
+        }, {}, {}, 15022, 0, 0, 25
+    },
 };

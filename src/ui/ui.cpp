@@ -508,7 +508,9 @@ std::string buildChecklist() {
         "- " + checkBaseTrackAdded("Ook") + "Ook and the Boomerang | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Princess_Zelda") + "Princess Zelda | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Puppet_Zelda") + "Throne of the Demon Thief (Part 1) | ZREO: Second Quest<br/>"
-        "- " + checkBaseTrackAdded("Ralis") + "Ralis, Prince of the Zoras | ZREO: Second Quest";
+        "- " + checkBaseTrackAdded("Stallord") + "Twilit Fossil Stallord | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Ralis") + "Ralis, Prince of the Zoras | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Zant") + "Usurper King Zant | ZREO: Second Quest";
 }
 
 ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void*, ModError*) {

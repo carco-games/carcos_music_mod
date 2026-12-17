@@ -19,12 +19,19 @@ public:
     void shutdown();
 
     Z2DxStream& getPrimaryStream() { return primaryStream; }
+    Z2DxStream& getSecondaryStream() { return secondaryStream; }
     Z2DxStream& getMusicPlayerStream() { return musicPlayerStream; }
     Z2DxStream* getStreamByIDAndType(int64_t id, int64_t type);
+    Z2DxStream* getZantBattleStream();
+
+    // Bgm Status
+    int64_t getBgmStatus() { return bgmStatus; }
+    void setBgmStatus(int64_t value) { bgmStatus = value; }
 private:
     Z2DxStream primaryStream;
     Z2DxStream secondaryStream;
     Z2DxStream musicPlayerStream;
+    int64_t bgmStatus{-1};
 };
 
 Z2DxStreamMgr& Z2DxGetStreamMgr();

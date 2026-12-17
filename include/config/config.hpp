@@ -199,7 +199,7 @@ private:
         {"Argorok - Vulnerable", true}, {"Argorok - Ending", true}, // BossDeath_d07.ast
         {"Zant - Intro", true}, {"Zant - Phase 1", true},
         {"Zant - Phase 2", true}, {"Zant - Phase 3", true},
-        {"Zant - Phase 4", true},
+        {"Zant - Phase 4", true}, {"Zant - Phase 5", true}, {"Zant - Phase 6", true},
         {"Puppet Zelda - Intro", true}, {"Puppet Zelda - Phase 1", true},
         {"Ganon - Intro", true}, {"Ganon - Phase 1", true},
         {"Ganon - Warp", true},

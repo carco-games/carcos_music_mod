@@ -49,7 +49,7 @@ static std::string requiredFileNames[] = {
     "Fyrus", "Ganon", "Ganondorf", "Gerudo_Desert", "Hidden_Village",
     "History_Of_Light_And_Shadow", "Hyrule_Castle", "Hyrule_Castle_Overtaken", "Ilia",
     "Into_The_Twilight", "Kakariko_Village", "Lake_Hylia", "Midna",
-    "Midnas_Lament", "Morpheel", "Ook", "Princess_Zelda", "Puppet_Zelda", "Ralis",
+    "Midnas_Lament", "Morpheel", "Ook", "Princess_Zelda", "Puppet_Zelda", "Stallord", "Ralis",
 };
 
 bool checkBaseTracksFolder(Folder& baseTracksFolder) {
@@ -94,8 +94,9 @@ static std::string carcoDefaultsNames[] = {
     "hyrule_field", "kakariko_village", "lake_hylia",
     "midnas_lament", "morpheel_intro", "morpheel_phase_1",
     "morpheel_phase_2_intro", "morpheel_phase_2", "ook",
-    "our_children_taken", "puppet_zelda", "ToalVillage_d02",
-    "ToalVillage_d03", "vulnerable",
+    "our_children_taken", "puppet_zelda",
+    "stallord_intro_1", "stallord_phase_1", "stallord_intro_2", "stallord_phase_2",
+    "ToalVillage_d02", "ToalVillage_d03", "vulnerable",
 };
 
 std::vector<fs::path> collectCarcoDefaults() {
@@ -113,8 +114,8 @@ std::vector<fs::path> collectCarcoDefaults() {
 
         const std::string fileName = file.path().stem().string();
 
-        for (const auto& name : carcoDefaultsNames) {
-            if (fileName == name) defaultsPaths.emplace_back(file.path());
+        for (const TrackMetadata metadata : TRACK_METADATA) {
+            if (fileName == metadata.name) defaultsPaths.emplace_back(file.path());
         }
     }
 
@@ -248,7 +249,7 @@ static void createTrimmedBaseFiles(const fs::path& trimmedFolder) {
                 continue;
             }
 
-            const fs::path outputPath = trimmedFolder / track.name;
+            const fs::path outputPath = trimmedFolder / (fs::path(track.name).stem().string() + ".wav");
             auto wavBytes = createTrimmedWav(track, metadata->targetDurationMs);
             writeWavFile(outputPath, wavBytes);
         }
@@ -268,7 +269,7 @@ uint32_t checkOpDuration(uint32_t clipDuration, uint32_t operationMs, std::strin
         throw std::runtime_error("Attempted operation is longer than clip duration: " + type);
     }
 
-    return clipDuration;
+    return operationMs;
 }
 
 uint32_t getWavDuration(const byteVec& sourceBytes) {
@@ -335,7 +336,8 @@ std::vector<byteVec> splitTrack(const byteVec& sourceBytes, uint32_t startMs, ui
 
     // Check pre-segment fade-out
     if (fadeOut > 0) {
-        const uint32_t preDuration = checkOpDuration(getWavDuration(preSegment), fadeOut, "Pre-segment FadeOut");
+        const uint32_t preDuration = getWavDuration(preSegment);
+        checkOpDuration(getWavDuration(preSegment), fadeOut, "Pre-segment FadeOut");
         preSegment = applyFadeOut(preSegment, preDuration - fadeOut, preDuration);
     }
 
@@ -708,8 +710,6 @@ void prepareCarcoDefaults() {
     baseAudioFiles.clear();
 
     g_carcoDefaultsStatus.store(COLLECT_BASES);
-    
-    // g_defaultsFolder = baseTracksFolder;
 }
 
 uint32_t findFirstAudibleMs(Z2DxDecoder& decoder) {
@@ -754,7 +754,8 @@ void setCarcoDefaults(ModContext*, void*) {
     if (carcoDefaultsPaths.empty()) return;
 
     // Gather filePath, name, and loop start pos for each default
-    for (const std::string& name : carcoDefaultsNames) {
+    for (const TrackMetadata metadata : TRACK_METADATA) {
+        const std::string_view& name = metadata.name;
         auto iter = std::find_if(
             carcoDefaultsPaths.begin(),
             carcoDefaultsPaths.end(),

@@ -46,17 +46,7 @@ MOD_EXPORT ModResult mod_update(ModError*) {
 }
 
 MOD_EXPORT ModResult mod_shutdown(ModError*) {
-    // while (g_audioHandler.getPrimaryStreamPlaying()) {
-    //     if (!g_audioHandler.getPrimaryStreamFadeOut()) {
-    //         g_audioHandler.fadeOutPrimary(2000, 0.0f);
-    //     }
-    // }
-
-    // while (g_audioHandler.getSecondaryStreamPlaying()) {
-    //     if (!g_audioHandler.getSecondaryStreamFadeOut()) {
-    //         g_audioHandler.fadeOutSecondary(2000, 0.0f);
-    //     }
-    // }
+    Z2DxGetStreamMgr().shutdown();
 
     // g_audioHandler.resumeOriginalMusic();
 
