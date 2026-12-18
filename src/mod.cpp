@@ -1,50 +1,45 @@
-#include "context.hpp"
-#include "config/config.hpp"
-#include "ui/ui.hpp"
+#include "config.hpp"
 #include "hooks/hooks.hpp"
-#include "audio/audio_handler.hpp"
+#include "Z2DxStreamMgr.hpp"
+#include "ui/music_player.hpp"
+#include "ui/ui.hpp"
+#include "defaults/carco_defaults.hpp"
 
 DEFINE_MOD();
 
 IMPORT_SERVICE(LogService, svc_log);
 
 // Globals
-ConfigHandler g_configHandler;
 UiHandler g_uiHandler;
 HooksManager g_hooksManager;
-AudioHandler g_audioHandler;
 
 extern "C" {
 MOD_EXPORT ModResult mod_initialize(ModError* error) {
-    ModResult result;
     svc_log->info(mod_ctx, "music mod initialized");
 
-    result = g_configHandler.initialize(error);
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to initialize config");
-    }
+    check(Z2DxGetConfig().registerCvars(error), "Registering Cvars");
 
-    g_audioHandler.initialize(&g_configHandler);
+    check(g_uiHandler.initialize(), "Initializing UI");
 
-    result = g_uiHandler.initialize(&g_configHandler, &g_audioHandler);
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to initialize ui");
-    }
+    check(g_hooksManager.initialize(error), "Initializing Hooks");
 
-    result = g_hooksManager.initialize(&g_configHandler, &g_audioHandler, error);
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to initialize hooks");
-    }
-
-    return result;
-}
-
-MOD_EXPORT ModResult mod_update(ModError* error) {
-    g_audioHandler.update(error);
     return MOD_OK;
 }
 
-MOD_EXPORT ModResult mod_shutdown(ModError* error) {
+MOD_EXPORT ModResult mod_update(ModError*) {
+    Z2DxGetStreamMgr().update();
+    updateMusicPlayer();
+
+    // Handle Carco Defaults
+    Z2DxCarcoDefaultsCallback();
+
+    return MOD_OK;
+}
+
+MOD_EXPORT ModResult mod_shutdown(ModError*) {
+    Z2DxShutdownCarcoDefaults();
+    Z2DxGetStreamMgr().shutdown();
+
     return MOD_OK;
 }
 }
