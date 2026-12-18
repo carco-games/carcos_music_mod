@@ -159,6 +159,4 @@ private:
     bool overrideVolumeUpdate{false};
     int64_t moveTimer{0};
     int64_t moveTime{0};
-
-    int64_t bgmStatus{-1};
 };

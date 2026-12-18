@@ -6,6 +6,7 @@
 #include <dr_wav.h>
 #include "dolphin/dvd.h"
 #include "miniaudio.h"
+#include "../ui/ui.hpp"
 
 static std::thread carcoDefaultsThread;
 std::atomic<CarcoDefaultsStatus> g_carcoDefaultsStatus{STANDBY};
@@ -45,7 +46,8 @@ static fs::path getCarcoDefaultsDir() {
 const char* g_dataDir = nullptr;
 
 static std::string requiredFileNames[] = {
-    "Armogohma", "Blizzeta", "Diababa", "Faron_Light_Spirit", "Faron_Woods",
+    "Armogohma", "Blizzeta", "Colin_Kidnapped", "Diababa",
+    "End_Credits_1", "End_Credits_2", "Faron_Light_Spirit", "Faron_Woods",
     "Fyrus", "Ganon", "Ganondorf", "Gerudo_Desert", "Hidden_Village",
     "History_Of_Light_And_Shadow", "Hyrule_Castle", "Hyrule_Castle_Overtaken", "Ilia",
     "Into_The_Twilight", "Kakariko_Village", "Lake_Hylia", "Midna",
@@ -81,23 +83,6 @@ bool checkBaseTrackExists(std::string name, std::string folderpath) {
 
     return false;
 }
-
-static std::string carcoDefaultsNames[] = {
-    "blizzeta_a", "blizzeta_b", "blizzeta_c", "d_lv09_01",
-    "demo04_B", "demo06_01_A", "demo07_01", "demo07_04",
-    "demo07_02A", "demo07_02c_03", "demo09_00", "demo11_01", "demo11_02",
-    "demo18_02", "demo27-4628", "demo27-5750loop",
-    "demo35", "diababa_phase_2", "e_ganon_d01",
-    "faron_woods", "fyrus_intro", "fyrus_main",
-    "ganon_bgm", "ganon_bgm_portal", "ganondorf",
-    "ganondorf_duel", "gerudo_desert", "hidden_village",
-    "hyrule_field", "kakariko_village", "lake_hylia",
-    "midnas_lament", "morpheel_intro", "morpheel_phase_1",
-    "morpheel_phase_2_intro", "morpheel_phase_2", "ook",
-    "our_children_taken", "puppet_zelda",
-    "stallord_intro_1", "stallord_phase_1", "stallord_intro_2", "stallord_phase_2",
-    "ToalVillage_d02", "ToalVillage_d03", "vulnerable",
-};
 
 std::vector<fs::path> collectCarcoDefaults() {
     std::vector<fs::path> defaultsPaths{};
@@ -222,9 +207,7 @@ static std::vector<Z2DxTrackFile> baseAudioFiles;
 
 static void createTrimmedBaseFiles(const fs::path& trimmedFolder) {
     mods::log::debug("Beginning base trimming logic");
-    try {        
-        // fs::create_directories(trimmedFolder);
-
+    try {
         for (auto& track : baseAudioFiles) {
             mods::log::debug("Trimming base: {}", track.name);
             const auto metadata = std::find_if(
@@ -540,7 +523,7 @@ byteVec clipOp_amplify(const byteVec& sourceBytes, const Amplifications& amp_met
 std::string requestFilePath;
 FileBuffer requestBuffer;
 
-static bool processTrackEditing(const fs::path& trimmedFolder, const fs::path& defaultsFolder) {
+static void processTrackEditing(const fs::path& trimmedFolder, const fs::path& defaultsFolder) {
     mods::log::debug("Processing track edits");
     try {
         for (const TrackMetadata metadata : TRACK_METADATA) {
@@ -555,7 +538,10 @@ static bool processTrackEditing(const fs::path& trimmedFolder, const fs::path& d
             }
 
             fs::path filePath = trimmedFolder / (std::string(metadata.baseTrackName) + ".wav");
-            // const std::string fileName = filePath.stem().string();
+            if (!fs::is_regular_file(filePath)) {
+                mods::log::debug("Skipping Carco Default creation. Could not find trimmed base for: {}", metadata.baseTrackName);
+                continue;
+            }
 
             requestFilePath = filePath.string();
             g_carcoDefaultsStatus.store(REQUEST_READ);
@@ -566,7 +552,7 @@ static bool processTrackEditing(const fs::path& trimmedFolder, const fs::path& d
 
             if (g_carcoDefaultsStatus.load() == FAILED) {
                 g_carcoDefaultsStatus.store(STANDBY);
-                return false;
+                return;
             }
 
             byteVec workingBytes(static_cast<const std::byte*>(requestBuffer.data), 
@@ -629,59 +615,22 @@ static bool processTrackEditing(const fs::path& trimmedFolder, const fs::path& d
     } catch (const std::exception& e) {
         // failedMsg = std::string(e.what());
         g_carcoDefaultsStatus.store(FAILED);
-        return false;
+        return;
     }
 
     mods::log::debug("Successfully created Carco Defaults");
     g_carcoDefaultsStatus.store(FINISHED);
-    return true;
 }
 
 void collectBases() {
     // Collect all base audio files
-    FileStreamHandle file{};
     for (const auto& track : Z2DxGetBaseTracksFolder().entries) {
+        FileStreamHandle file{};
         requestFilePath = track.location;
-        // g_carcoDefaultsStatus.store(REQUEST_OPEN);
-        // while (g_carcoDefaultsStatus.load() == REQUEST_OPEN) {
-        //     std::this_thread::yield();
-        // }
-
-        // if (g_carcoDefaultsStatus.load() == FAILED) {
-        //     g_carcoDefaultsStatus.store(STANDBY);
-        //     return;
-        // }
-
-        // mods::log::debug("Adding base audio file to vector");
-        // baseAudioFiles.emplace_back();
-        // auto& trackData = baseAudioFiles.back();
-        // g_carcoDefaultsStatus.store(REQUEST_READ);
-        // while (g_carcoDefaultsStatus.load() == REQUEST_READ) {
-        //     std::this_thread::yield();
-        // }
-
-        // if (g_carcoDefaultsStatus.load() == FAILED) {
-        //     g_carcoDefaultsStatus.store(STANDBY);
-        //     return;
-        // }
-
-        // trackData.bytes = requestBuffer;
-        // requestBuffer = FILE_BUFFER_INIT;
-        // g_carcoDefaultsStatus.store(REQUEST_FULFILLED);
-
-        // trackData.name = track.name;
-        // trackData.location = track.location;
-        // trackData.decoder.open({
-        //     static_cast<const std::byte*>(trackData.bytes.data),
-        //     trackData.bytes.size
-        // });
-
-        // // Find first audible ms pos
-        // trackData.firstAudibleMs = findFirstAudibleMs(trackData.decoder);
-        // trackData.decoder.seek(0);
 
         if (svc_file->open(mod_ctx, track.location.c_str(), FILE_OPEN_READ, &file) != MOD_OK) {
-            return;
+            mods::log::debug("Could not find base track: {} - Skipping track", track.name);
+            continue;
         }
 
         baseAudioFiles.emplace_back();
@@ -749,6 +698,8 @@ uint32_t findFirstAudibleMs(Z2DxDecoder& decoder) {
 }
 
 void setCarcoDefaults(ModContext*, void*) {
+    sendToast("Carco Defaults", 2000, "Configuring Carco Defaults");
+
     // Collect any files usable for Carco Defaults mode
     std::vector<fs::path> carcoDefaultsPaths = collectCarcoDefaults();
     if (carcoDefaultsPaths.empty()) return;
@@ -806,15 +757,11 @@ void setCarcoDefaults(ModContext*, void*) {
         } else {
             setConfigs(trackType, trackID);
         }
-
-        // TrackConfig& trackConfig = Z2DxGetTrackConfig(trackType, trackID);
-        // mods::log::debug("Setting track cvars for: {}", std::string(trackMetadata->name));
-        // trackConfig.getFilepath().set(filePath.string());
-        // trackConfig.getLoopStartPosMs().set(loopStartPosMs);
-        // trackConfig.getShouldLoop().set(loopStartPosMs != 0);
-        // trackConfig.getPlayOriginal().set(false);
-        // trackConfig.getVolume().set(trackMetadata->defaultVolume);
     }
+
+    Z2DxGetConfig().setDynamicGanondorfMusic(false);
+
+    sendToast("Carco Defaults", 2000, "Configured Carco Defaults!");
 }
 
 void startCollectBaseFilesThread() {
@@ -838,7 +785,10 @@ void startEditProcessingThread() {
     });
 }
 
+bool g_defaultsCreationActive = false;
+
 void Z2DxCarcoDefaultsCallback() {
+    g_defaultsCreationActive = true;
     switch (g_carcoDefaultsStatus.load()) {
         case COLLECT_BASES:
             if (carcoDefaultsThread.joinable()) {
@@ -885,10 +835,6 @@ void Z2DxCarcoDefaultsCallback() {
             variable accessible by both threads
         */
         case REQUEST_READ: {
-            // if (requestBuffer.data != nullptr) {
-            //     svc_file->free(mod_ctx, &requestBuffer);
-            // }
-
             FileStreamHandle file{};
             if (svc_file->open(mod_ctx, requestFilePath.c_str(), FILE_OPEN_READ, &file) != MOD_OK) {
                 mods::log::debug("Could not open file: {}", requestFilePath);
@@ -953,10 +899,13 @@ void Z2DxCarcoDefaultsCallback() {
                 carcoDefaultsThread.join();
             }
 
+            sendToast("Carco Defaults", 2000, "Successfully created Carco Defaults");
+
             g_carcoDefaultsStatus.store(STANDBY);
             break;
 
         case STANDBY:
+            g_defaultsCreationActive = false;
         case COLLECTING_BASES:
         case TRIMMING_BASES:
         case WORK_THREAD:
@@ -964,8 +913,15 @@ void Z2DxCarcoDefaultsCallback() {
             break;
 
         case FAILED:
-            // printf(failedMsg.c_str());
-            // failedMsg = "";
+            sendToast("Carco Defaults", 2000, "Carco Defaults creation failed!");
             break;
     }
+}
+
+bool Z2DxIsCarcoDefaultsCreationActive() {
+    return g_defaultsCreationActive;
+}
+
+void Z2DxShutdownCarcoDefaults() {
+    baseAudioFiles.clear();
 }

@@ -39,3 +39,5 @@ void setCarcoDefaults(ModContext*, void*);
 extern std::atomic<CarcoDefaultsStatus> g_carcoDefaultsStatus;
 
 void Z2DxCarcoDefaultsCallback();
+bool Z2DxIsCarcoDefaultsCreationActive();
+void Z2DxShutdownCarcoDefaults();

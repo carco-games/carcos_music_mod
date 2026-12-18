@@ -1,4 +1,5 @@
 #include "config.hpp"
+#include "../hooks/hooks.hpp"
 #include "Z2DxStreamMgr.hpp"
 #include "Z2DxDecoder.hpp"
 #include "Z2AudioLib/Z2AudioMgr.h"
@@ -31,10 +32,6 @@ void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType, uint32_t demoI
     uint64_t size{};
     const auto sizeResult = svc_file->size(mod_ctx, file, &size);
     svc_file->close(mod_ctx, file);
-    check(sizeResult, "Reading file size");
-    if (!size || size > 256u * 1024u * 1024u) {
-        throw std::runtime_error{"Audio file is empty."};
-    }
 
     auto next = std::make_unique<Z2DxTrackFile>();
     check(svc_file->read_all(mod_ctx, filePath.c_str(), &next->bytes), "Reading music");
@@ -64,6 +61,14 @@ void Z2DxStreamMgr::stopBgmMusic() {
 }
 
 void Z2DxStreamMgr::stopDemoMusic(uint32_t demoID) {
+    // If Demo30_01B and set to not loop, let automatic fade out take precedence
+    if (primaryStream.getDemoID() == D_ID_30_01B && !primaryStream.getShouldLoop()) {
+        return;
+    }
+    if (secondaryStream.getDemoID() == D_ID_30_01B && !secondaryStream.getShouldLoop()) {
+        return;
+    }
+
     if (primaryStream.getDemoID() == demoID) {
         // mods::log::debug("Stopping cutscene music");
         primaryStream.fadeOutStream(0.0f, 3000);
@@ -97,12 +102,12 @@ void Z2DxStreamMgr::checkDuck() {
     bool duck = false;
 
     if (primaryStream.isPaused() && !secondaryStream.isPlaying()) {
-        mods::log::debug("Primary stream is paused and secondary stream is not playing");
+        // mods::log::debug("Primary stream is paused and secondary stream is not playing");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
         return;
     } else if (secondaryStream.isPaused() && !primaryStream.isPlaying()) {
-        mods::log::debug("Secondary stream is paused and primary stream is not playing");
+        // mods::log::debug("Secondary stream is paused and primary stream is not playing");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
         return;
@@ -127,7 +132,7 @@ void Z2DxStreamMgr::checkDuck() {
         //     primaryStream.getFadeElapsedMs() / fadeDuration, 0.0f, 1.0f
         // );
 
-        mods::log::debug("Primary stream is fading in or out and secondary stream is not playing. Setting original audio volume to 1.0f");
+        // mods::log::debug("Primary stream is fading in or out and secondary stream is not playing. Setting original audio volume to 1.0f");
         // const float originalVolume = fadingOut ? fadeProgress : 1.0f - fadeProgress;
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, crossFadeFrames);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, crossFadeFrames);
@@ -152,7 +157,7 @@ void Z2DxStreamMgr::checkDuck() {
         //     secondaryStream.getFadeElapsedMs() / fadeDuration, 0.0f, 1.0f
         // );
 
-        mods::log::debug("Secondary stream is fading in or out and primary stream is not playing. Setting original audio volume to 1.0f");
+        // mods::log::debug("Secondary stream is fading in or out and primary stream is not playing. Setting original audio volume to 1.0f");
         // const float originalVolume = fadingOut ? fadeProgress : 1.0f - fadeProgress;
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, crossFadeFrames);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, crossFadeFrames);
@@ -337,4 +342,12 @@ bool Z2DxGetMPShouldLoop() {
 
 void Z2DxSetMPShouldLoop(bool value) {
     g_streamMgr.getMusicPlayerStream().setShouldLoop(value);
+}
+
+int64_t Z2DxGetBgmStatus() {
+    return g_streamMgr.getBgmStatus();
+}
+
+void Z2DxSetBgmStatus(int64_t value) {
+    g_streamMgr.setBgmStatus(value);
 }

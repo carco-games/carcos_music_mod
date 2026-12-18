@@ -472,10 +472,7 @@ ModResult addMusicPlayerControl(UiElementHandle pane, Control id, const char* la
     desc.suffix = suffix;
 
     UiElementHandle element{};
-    const auto result = svc_ui->pane_add_control(mod_ctx, pane, &desc, &element);
-    if (result != MOD_OK) {
-        return result;
-    }
+    check(svc_ui->pane_add_control(mod_ctx, pane, &desc, &element), "Adding Music Player Control");
 
     const char* style = "music-setting";
     switch (id) {

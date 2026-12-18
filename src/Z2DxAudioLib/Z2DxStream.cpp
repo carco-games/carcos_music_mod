@@ -259,7 +259,6 @@ void Z2DxStream::reset() {
     resetStreamInfo();
 
     isSubBgm = false;
-    bgmStatus = -1;
 
     trackFile = nullptr;
 

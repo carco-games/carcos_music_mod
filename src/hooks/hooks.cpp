@@ -1,5 +1,6 @@
 #include "hooks.hpp"
 #include "mods/hook.hpp"
+#include "config.hpp"
 #include "mods/svc/hook.hpp"
 #include "mods/svc/log.hpp"
 #include "Z2AudioLib/Z2SeqMgr.h"
@@ -22,7 +23,6 @@ DEFINE_HOOK(&Z2SeqMgr::subBgmStart, SubBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::subBgmStop, SubBgmStop);
 DEFINE_HOOK(&Z2SeqMgr::bgmStreamPlay, BgmStreamPlay);
 DEFINE_HOOK(&Z2SeqMgr::changeBgmStatus, ChangeBgmStatus);
-// DEFINE_HOOK(&Z2SceneMgr::sceneBgmStart, SceneBgmStart);
 DEFINE_HOOK(&Z2SeqMgr::processBgmFramework, ProcessBgmFramework);
 DEFINE_HOOK_SYMBOL("JAIStreamMgr::startSound", bool(JAIStreamMgr*, JAISoundID, JAISoundHandle*, const JGeometry::TVec3<f32>*, std::shared_ptr<dusk::mods::svc::audio_res::bst::StreamReplacementSlot>), StartSound);
 DEFINE_HOOK_SYMBOL("JAIStream::JAISound_tryDie_", bool(JAIStream*), StreamStop);
@@ -58,7 +58,7 @@ void playSubTrack(int64_t trackID, int64_t trackType, uint32_t demoID = 0) {
 HookAction onMixOut(ModContext*, void* args, void*, void*) {
     JAIStream* stream = mods::arg<JAIStream*>(args, 0);
 
-    if (streamPending && stream->status_.isPlaying() && static_cast<int64_t>(stream->soundID_) == streamPendingID) {
+    if (streamPending && stream->status_.isPlaying() && static_cast<int64_t>(stream->soundID_) == streamPendingDemoID) {
         playTrack(streamPendingID, TrackType::TRACK_Cutscene, streamPendingDemoID);
         streamPending = false;
         streamPendingID = 0;
@@ -87,13 +87,11 @@ HookAction onStreamStop(ModContext*, void* args, void*, void*) {
         case 0:
         case 1:
         case 4:
-            mods::log::debug("Stopping cutscene music");
             Z2DxGetStreamMgr().stopDemoMusic(stream->getID());
             break;
     }
 
     if (stream->field_0x2c6) {
-        mods::log::debug("Stopping cutscene music");
         Z2DxGetStreamMgr().stopDemoMusic(stream->getID());
     }
 
@@ -105,94 +103,16 @@ HookAction onStartSound(ModContext*, void* args, void*, void*) {
     mods::log::debug("ID: {}", static_cast<u32>(id.id_.composite_));
     u32 demoID = static_cast<u32>(id.id_.composite_);
 
-    switch (demoID) {
-        case D_ID_01_01:
-            setDemoStreamPending(DEMO_01_01, demoID);
-            break;
+    if (demoID == 33554557) {
+        g_introTrackPending = true;
+        return HOOK_CONTINUE;
+    }
 
-        case D_ID_01_02:
-            setDemoStreamPending(DEMO_01_02, demoID);
+    for (const auto& [id, demo] : demoMap) {
+        if (demoID == id) {
+            setDemoStreamPending(demo, demoID);
             break;
-
-        case D_ID_ORDON_01:
-            setDemoStreamPending(DEMO_ORDON_01, demoID);
-            break;
-
-        case D_ID_ORDON_02:
-            setDemoStreamPending(DEMO_ORDON_02, demoID);
-            break;
-
-        case D_ID_ORDON_03:
-            setDemoStreamPending(DEMO_ORDON_03, demoID);
-            break;
-
-        case D_ID_04B:
-            setDemoStreamPending(DEMO_04B, demoID);
-            break;
-
-        case D_ID_06_01A:
-            setDemoStreamPending(DEMO_06_01A, demoID);
-            break;
-
-        case D_ID_06_01B:
-            setDemoStreamPending(DEMO_06_01B, demoID);
-            break;
-
-        case D_ID_06_02:
-            setDemoStreamPending(DEMO_06_02, demoID);
-            break;
-
-        case D_ID_07_01:
-            setDemoStreamPending(DEMO_07_01, demoID);
-            break;
-
-        case D_ID_07_02A:
-            setDemoStreamPending(DEMO_07_02A, demoID);
-            break;
-
-        case D_ID_07_02B:
-            setDemoStreamPending(DEMO_07_02B, demoID);
-            break;
-
-        case D_ID_07_02C_03:
-            setDemoStreamPending(DEMO_07_02C_03, demoID);
-            break;
-
-        case D_ID_07_04:
-            setDemoStreamPending(DEMO_07_04, demoID);
-            break;
-
-        case D_ID_09_00:
-            setDemoStreamPending(DEMO_09_00, demoID);
-            break;
-
-        case D_ID_09_01_02:
-            setDemoStreamPending(DEMO_09_01_02, demoID);
-            break;
-
-        case D_ID_09_03:
-            setDemoStreamPending(DEMO_09_03, demoID);
-            break;
-
-        case D_ID_11_00:
-            setDemoStreamPending(DEMO_11_00, demoID);
-            break;
-
-        case D_ID_11_01:
-            setDemoStreamPending(DEMO_11_01, demoID);
-            break;
-
-        case D_ID_11_02:
-            setDemoStreamPending(DEMO_11_02, demoID);
-            break;
-
-        case D_ID_GANON_DEMO_01:
-            setDemoStreamPending(DEMO_GANON_01, demoID);
-
-        // Title intro song
-        case 33554557:
-            g_introTrackPending = true;
-            break;
+        }
     }
 
     return HOOK_CONTINUE;
@@ -200,7 +120,7 @@ HookAction onStartSound(ModContext*, void* args, void*, void*) {
 
 bool waitForOokMusic = false;
 
-void onBgmStartPre(ModContext*, void* args, void*, void*) {
+void onBgmStart(ModContext*, void* args, void*, void*) {
     if (waitForOokMusic) {
         return;
     }
@@ -223,7 +143,7 @@ void onBgmStartPre(ModContext*, void* args, void*, void*) {
     mods::log::debug("Starting bgm");
     u32 bgmID = mods::arg<u32>(args, 1);
 
-    Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
+    // Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
 
     // I need a better way to check for day to night
     // (and vice versa) track transitions
@@ -396,6 +316,9 @@ void onBgmStartPre(ModContext*, void* args, void*, void*) {
             playTrack(BOSS_ZANT_PHASE_1, TrackType::TRACK_Boss);
             break;
 
+        case Z2BGM_VS_GANON_01:
+            playTrack(BOSS_PUPPET_ZELDA_PHASE_1, TrackType::TRACK_Boss);
+
         case Z2BGM_VS_GANON_02:
             playTrack(BOSS_GANON_PHASE_1, TrackType::TRACK_Boss);
             break;
@@ -412,12 +335,15 @@ void onBgmStartPre(ModContext*, void* args, void*, void*) {
         //     break;
         // Kakariko Graveyard
 
+        // Misc
         case Z2BGM_GAME_OVER:
             Z2DxGetStreamMgr().stopBgmMusic();
             break;
-    }
 
-    // return HOOK_CONTINUE;
+        case Z2BGM_MIDNA_SOS:
+            playTrack(MISC_MIDNAS_LAMENT, TrackType::TRACK_Misc);
+            break;
+    }
 }
 
 void onProcessBgmFramework(ModContext*, void*, void*, void*) {
@@ -437,14 +363,6 @@ void onProcessBgmFramework(ModContext*, void*, void*, void*) {
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
     }
 
-    // if (Z2DxGetStreamMgr().checkDuck() || checkMpDuck()) {
-    //     Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
-    //     Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
-    // } else {
-    //     Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
-    //     Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
-    // }
-
     if (waitForOokMusic) {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
     }
@@ -460,7 +378,7 @@ HookAction onBgmStop(ModContext*, void* args, void*, void*) {
     bool bypassPrimaryStop = false;
     bool bypassSecondaryStop = false;
 
-    // Argorok Phase 2 was giving me trouble, so just bypass the stop 3 times
+    // Argorok Phase 2 was giving me trouble, so just bypass the stop 2 times
     if (primaryStream.getStreamID() == BOSS_ARGOROK_PHASE_2) {
         if (g_argorokPhase2BypassCounter != 2) {
             g_argorokPhase2BypassCounter++;
@@ -685,7 +603,7 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
             break;
 
         case 0x2000062:
-            // playTrack(DEMO_GANON_PHASE_1_INTRO, TrackType::TRACK_Cutscene);
+            playTrack(BOSS_GANON_INTRO, TrackType::TRACK_Boss);
             break;
 
         case 0x200007C: // ??? - church_d01.ast
@@ -695,29 +613,66 @@ HookAction onBgmStreamPlay(ModContext*, void* args, void*, void*) {
     return HOOK_CONTINUE;
 }
 
-void changeBgmMusic(int64_t trackID, int64_t trackType) {
-    
-}
-
 void onDiababaDemoCamera(ModContext*, void* args, void*, void*) {
     b_bq_class* diababa = mods::arg<b_bq_class*>(args, 0);
     if (diababa->mDemoMode == 35 && diababa->mDemoModeTimer == 40) {
         mods::log::debug("Going back to phase 2 music");
         playTrack(BOSS_DIABABA_PHASE_2, TrackType::TRACK_Boss);
+        Z2DxSetBgmStatus(-1);
     }
 }
 
-int64_t g_diababaPhaseCount = 0;
-int64_t g_ganonChangeBgmStatusTimer = 0;
+int64_t g_diababaPhaseCount{0};
+int64_t g_ganonChangeBgmStatusTimer{0};
 
 HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
     Z2SeqMgr* seqMgr = mods::arg<Z2SeqMgr*>(args, 0);
     s32 status = mods::arg<s32>(args, 1);
-    // mods::log::debug("Changing bgm status to: {}", status);
+
+    // Timer to delay transition between Ganon Battle and Ganon Warp. Just sounds better
+    if (seqMgr->getMainBgmID() == Z2BGM_VS_GANON_02 && g_ganonChangeBgmStatusTimer != 20) {
+        g_ganonChangeBgmStatusTimer++;
+        return HOOK_CONTINUE;
+    }
+
+    if (Z2DxGetBgmStatus() == status) {
+        return HOOK_CONTINUE;
+    }
+
+    // Ganondorf Duel
+    if (seqMgr->getMainBgmID() == Z2BGM_VS_GANON_04) {
+        switch (status) {
+            case 1:
+            case 5:
+            case 7:
+                if (Z2DxGetBgmStatus() == 20) {
+                    return HOOK_CONTINUE;
+                } else {
+                    Z2DxSetBgmStatus(20); // Arbitrary Ganondorf Duel status
+                }
+                break;
+
+            case 3:
+                if (Z2DxGetBgmStatus() == 10) {
+                    return HOOK_CONTINUE;
+                } else {
+                    Z2DxSetBgmStatus(10); // Arbitrary Ganondorf Battle status
+                }
+                break;
+        }
+    } else {
+        Z2DxSetBgmStatus(status);
+    }
+
+    mods::log::debug("Changing bgm status to: {}", status);
 
     if (seqMgr) {
         switch (seqMgr->getMainBgmID()) {
             case Z2BGM_BOSSBABA_2:  // Diababa
+                if (!Z2DxGetConfig().getDynamicDiababaMusic()) {
+                    break;
+                }
+
                 switch (status) {
                     case 1: // Diababa Phase 2 --> Ook Appears | Diababa Vuln --> Diababa Phase 2
                         if (g_diababaPhaseCount == 0) {
@@ -751,11 +706,14 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
                             bossMusicStream->fadeToPause(500);
                         }
                         playTrack(BOSS_DIABABA_VULN, TrackType::TRACK_Boss);
-                        break;
                 }
                 break;
 
             case Z2BGM_BOSSFIREMAN_0:   // Fyrus
+                if (!Z2DxGetConfig().getDynamicFyrusMusic()) {
+                    break;
+                }
+
                 switch (status) {
                     case 1: { // Fyrus Phase 1 --> Fyrus Vuln
                         // Play Fyrus vulnerable music
@@ -779,12 +737,15 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
                         if (bossMusicStream) {
                             bossMusicStream->resumeStream(1500);
                         }
-                        break;
                     }
                 }
                 break;
 
             case Z2BGM_BOSS_OCTAEEL_1:  // Morpheel
+                if (!Z2DxGetConfig().getDynamicMorpheelMusic()) {
+                    break;
+                }
+
                 switch (status) {
                     case 1: { // Morpheel Vuln --> Morpheel Phase 2
                         // Play Morpheel phase 2 music
@@ -808,12 +769,15 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
                         }
 
                         playTrack(BOSS_MORPHEEL_VULN, TrackType::TRACK_Boss);
-                        break;
                     }
                 }
                 break;
 
             case Z2BGM_HARAGIGANT_BTL02:
+                if (!Z2DxGetConfig().getDynamicStallordMusic()) {
+                    break;
+                }
+
                 switch (status) {
                     case 1: { // Stallord Vuln --> Stallord Phase 2
                         // Play Stallord phase 2 music
@@ -837,12 +801,15 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
                         }
 
                         playTrack(BOSS_STALLORD_VULN, TrackType::TRACK_Boss);
-                        break;
                     }
                 }
                 break;
 
             case Z2BGM_GOMA_BTL01:
+                if (!Z2DxGetConfig().getDynamicArmogohmaMusic()) {
+                    break;
+                }
+
                 switch (status) {
                     case 1: { // Armogohma Phase 1 --> Vuln
                         Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_ARMOGOHMA_PHASE_1, TrackType::TRACK_Boss);
@@ -864,12 +831,15 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
                         if (bossMusicStream) {
                             bossMusicStream->resumeStream(1500);
                         }
-                        break;
                     }
                 }
                 break;
 
             case Z2BGM_DRAGON_BTL02:
+                if (!Z2DxGetConfig().getDynamicArgorokMusic()) {
+                    break;
+                }
+
                 switch (status) {
                     case 1: {// Vuln --> Argorok Phase 2
                         Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_ARGOROK_VULN, TrackType::TRACK_Boss);
@@ -891,7 +861,6 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
                         }
 
                         playTrack(BOSS_ARGOROK_VULN, TrackType::TRACK_Boss);
-                        break;
                     }
                 }
                 break;
@@ -901,88 +870,142 @@ HookAction onChangeBgmStatus(ModContext*, void* args, void*, void*) {
                     case 13: {
                         Z2DxStream* stream = Z2DxGetStreamMgr().getZantBattleStream();
                         if (stream) {
-                            // stream->setVolume(stream->getVolume() / 2.0f);
-                            // stream->fadeOutStream(stream->getVolume() / 2.0f, 200);
                             stream->startMove(1000, stream->getVolume() / 2.0f);
                         }
                         break;
                     }
 
-                    case 8:
+                    case 8: { // Goron Mines Phase
                         Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_ZANT_PHASE_1, TrackType::TRACK_Boss);
                         if (stream) {
                             stream->fadeOutStream(0.0f, 1500);
                         }
+
+                        playTrack(BOSS_ZANT_PHASE_2, TrackType::TRACK_Boss);
                         break;
+                    }
+
+                    case 9: { // Lakebed Phase
+                        Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_ZANT_PHASE_2, TrackType::TRACK_Boss);
+                        if (stream) {
+                            stream->fadeOutStream(0.0f, 1500);
+                        }
+
+                        playTrack(BOSS_ZANT_PHASE_3, TrackType::TRACK_Boss);
+                        break;
+                    }
+
+                    case 10: { // Ook Phase
+                        Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_ZANT_PHASE_3, TrackType::TRACK_Boss);
+                        if (stream) {
+                            stream->fadeOutStream(0.0f, 1500);
+                        }
+
+                        playTrack(BOSS_ZANT_PHASE_4, TrackType::TRACK_Boss);
+                        break;
+                    }
+
+                    case 11: { // Blizzeta Phase
+                        Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_ZANT_PHASE_4, TrackType::TRACK_Boss);
+                        if (stream) {
+                            stream->fadeOutStream(0.0f, 1500);
+                        }
+
+                        playTrack(BOSS_ZANT_PHASE_5, TrackType::TRACK_Boss);
+                        break;
+                    }
+
+                    case 12: {
+                        Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_ZANT_PHASE_5, TrackType::TRACK_Boss);
+                        if (stream) {
+                            stream->fadeOutStream(0.0f, 1500);
+                        }
+
+                        playTrack(BOSS_ZANT_PHASE_6, TrackType::TRACK_Boss);
+                    }
                 }
                 break;
 
-            // Zant
-            // 13 = lower volume just a bit
-            // 8 = Dangoro phase
-            // 9 = Lakebed phase
-            // 10 = Ook phase
-            // 11 - Blizzeta phase
-            // 12 - Castle phase
-
             case Z2BGM_VS_GANON_02:
+                if (!Z2DxGetConfig().getDynamicGanonMusic()) {
+                    break;
+                }
+
                 switch (status) {
                     case 0: { // Ganon warp --> Ganon battle
-                        if (g_ganonChangeBgmStatusTimer != 10) {
-                            g_ganonChangeBgmStatusTimer++;
-                        } else if (Z2DxGetStreamMgr().getBgmStatus() != status) {
-                            Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANON_WARP, TrackType::TRACK_Boss);
-                            if (stream) {
-                                stream->fadeOutStream(0.0f, 500);
-                            }
-
-                            Z2DxStream* bossMusicStream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANON_PHASE_1, TrackType::TRACK_Boss);
-                            if (bossMusicStream && bossMusicStream->isPaused()) {
-                                bossMusicStream->resumeStream(500);
-                            }
-
-                            g_ganonChangeBgmStatusTimer = 0;
-                            Z2DxGetStreamMgr().setBgmStatus(status);
+                        Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANON_WARP, TrackType::TRACK_Boss);
+                        if (stream) {
+                            stream->fadeOutStream(0.0f, 1000);
                         }
+
+                        Z2DxStream* bossMusicStream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANON_PHASE_1, TrackType::TRACK_Boss);
+                        if (bossMusicStream && bossMusicStream->isPaused()) {
+                            bossMusicStream->resumeStream(1000);
+                        }
+
+                        g_ganonChangeBgmStatusTimer = 0;
                         break;
                     }
 
                     case 1: { // Ganon battle --> Ganon warp
-                        if (g_ganonChangeBgmStatusTimer != 10) {
-                            g_ganonChangeBgmStatusTimer++;
-                        } else if (Z2DxGetStreamMgr().getBgmStatus() != status) {
-                            Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANON_PHASE_1, TrackType::TRACK_Boss);
-                            if (stream) {
-                                stream->fadeToPause(500);
-                            }
-
-                            playTrack(BOSS_GANON_WARP, TrackType::TRACK_Boss);
-                            g_ganonChangeBgmStatusTimer = 0;
-                            Z2DxGetStreamMgr().setBgmStatus(status);
+                        Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANON_PHASE_1, TrackType::TRACK_Boss);
+                        if (stream) {
+                            stream->fadeToPause(1000);
                         }
-                        break;
+
+                        playTrack(BOSS_GANON_WARP, TrackType::TRACK_Boss);
+                        g_ganonChangeBgmStatusTimer = 0;
                     }
                 }
                 break;
+
+            case Z2BGM_VS_GANON_04:
+                if (!Z2DxGetConfig().getDynamicGanondorfMusic()) {
+                    break;
+                }
+
+                switch (status) {
+                    case 1: { // Ganondorf Battle --> Duel
+                        playTrack(BOSS_GANONDORF_DUEL, TrackType::TRACK_Boss);
+
+                        Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANONDORF_PHASE_1, TrackType::TRACK_Boss);
+                        if (stream) {
+                            stream->fadeToPause(1000);
+                        }
+                    }
+                    break;
+
+                    case 3: { // Duel --> Ganondorf Battle
+                        Z2DxStream* stream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANONDORF_DUEL, TrackType::TRACK_Boss);
+                        if (stream) {
+                            stream->fadeOutStream(0.0f, 1000);
+                        }
+
+                        Z2DxStream* bossMusicStream = Z2DxGetStreamMgr().getStreamByIDAndType(BOSS_GANONDORF_PHASE_1, TrackType::TRACK_Boss);
+                        if (bossMusicStream && bossMusicStream->isPaused()) {
+                            bossMusicStream->resumeStream(1000);
+                        }
+                    }
+                }
+                break;
+
+            // Ganondorf
+            // 7 = duel
+            // 8 = normal
         }
     }
 
     return HOOK_CONTINUE;
 }
 
-// HookAction onSceneBgmStart(ModContext*, void* args, void*, void*) {
-//     return HOOK_CONTINUE;
-// }
-
 ModResult HooksManager::initialize(ModError* error) {
-    ModResult result;
-    POST_HOOK(BgmStart, onBgmStartPre, "Failed to pre-hook bgmStart");
+    ModResult result = MOD_OK;
+    POST_HOOK(BgmStart, onBgmStart, "Failed to post-hook bgmStart");
     PRE_HOOK(BgmStop, onBgmStop, "Failed to hook bgmStop");
     PRE_HOOK(SubBgmStart, onSubBgmStart, "Failed to hook subBgmStart");
     PRE_HOOK(SubBgmStop, onSubBgmStop, "Failed to hook subBgmStop");
     PRE_HOOK(BgmStreamPlay, onBgmStreamPlay, "Failed to hook bgmStreamPlay");
     PRE_HOOK(ChangeBgmStatus, onChangeBgmStatus, "Failed to hook changeBgmStatus");
-    // PRE_HOOK(SceneBgmStart, onSceneBgmStart, "Failed to hook sceneBgmStart");
     POST_HOOK(ProcessBgmFramework, onProcessBgmFramework, "Failed to hook processBgmFramework");
     PRE_HOOK(StartSound, onStartSound, "Failed to hook startSound");
     PRE_HOOK(StreamStop, onStreamStop, "Failed to hook streamStop");

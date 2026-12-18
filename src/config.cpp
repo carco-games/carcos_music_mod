@@ -26,9 +26,8 @@ static ModResult register_cvar(const char* name, T defaultValue, ConfigVarHandle
         cvarDesc.default_float = defaultValue;
     }
 
-    if (svc_config->register_var(mod_ctx, &cvarDesc, &handle) != MOD_OK) {
-        return mods::set_error(error, MOD_ERROR, "failed to register cvar option");
-    }
+    check(svc_config->register_var(mod_ctx, &cvarDesc, &handle), "Registering cvar");
+
     return MOD_OK;
 }
 
@@ -61,7 +60,6 @@ void storeBaseTracks(ModContext*, const FileEntry* entry, void* data) {
 }
 
 ModResult Config::registerCvars(ModError* error) {
-    ModResult result;
     for (auto& group : configGroups) {
         for (auto& trackConfig : group->getTrackConfigs()) {
             std::string name = trackConfig.getName();
@@ -74,66 +72,80 @@ ModResult Config::registerCvars(ModError* error) {
             name.erase(std::remove(name.begin(), name.end(), '&'), name.end());
 
             std::string cvarName = constructCvarName(name, "PlayOriginal");
-            result = register_cvar<bool>(cvarName.c_str(), true, trackConfig.getPlayOriginal().getCvar(), error);
-            if (result != MOD_OK) {
-                return mods::set_error(error, result, "Failed to register PlayOriginal");
-            }
+            check(register_cvar<bool>(cvarName.c_str(), true, trackConfig.getPlayOriginal().getCvar(), error), "Registering PlayOriginal");
 
             cvarName = constructCvarName(name, "DuckOriginal");
-            result = register_cvar<bool>(cvarName.c_str(), true, trackConfig.getDuckOriginal().getCvar(), error);
-            if (result != MOD_OK) {
-                return mods::set_error(error, result, "Failed to register DuckOriginal");
-            }
+            check(register_cvar<bool>(cvarName.c_str(), true, trackConfig.getDuckOriginal().getCvar(), error), "Registering DuckOriginal");
 
             cvarName = constructCvarName(name, "Filepath");
-            result = register_cvar<std::string>(cvarName.c_str(), "", trackConfig.getFilepath().getCvar(), error);
-            if (result != MOD_OK) {
-                return mods::set_error(error, result, "Failed to register Filepath");
-            }
+            check(register_cvar<std::string>(cvarName.c_str(), "", trackConfig.getFilepath().getCvar(), error), "Registering Filepath");
 
             cvarName = constructCvarName(name, "Volume");
-            result = register_cvar<int64_t>(cvarName.c_str(), 70, trackConfig.getVolume().getCvar(), error);
-            if (result != MOD_OK) {
-                return mods::set_error(error, result, "Failed to register Volume");
-            }
+            check(register_cvar<int64_t>(cvarName.c_str(), 70, trackConfig.getVolume().getCvar(), error), "Registering Volume");
 
             cvarName = constructCvarName(name, "ShouldLoop");
-            result = register_cvar<bool>(cvarName.c_str(), false, trackConfig.getShouldLoop().getCvar(), error);
-            if (result != MOD_OK) {
-                return mods::set_error(error, result, "Failed to register ShouldLoop");
-            }
+            check(register_cvar<bool>(cvarName.c_str(), false, trackConfig.getShouldLoop().getCvar(), error), "Registering ShouldLoop");
 
             cvarName = constructCvarName(name, "LoopStartPosMs");
-            result = register_cvar<int64_t>(cvarName.c_str(), 0, trackConfig.getLoopStartPosMs().getCvar(), error);
-            if (result != MOD_OK) {
-                return mods::set_error(error, result, "Failed to register LoopStartPosMs");
-            }
+            check(register_cvar<int64_t>(cvarName.c_str(), 0, trackConfig.getLoopStartPosMs().getCvar(), error), "Registering LoopStartPosMs");
 
             cvarName = constructCvarName(name, "FadeInDurationMs");
-            result = register_cvar<int64_t>(cvarName.c_str(), 0, trackConfig.getFadeInDurationMs().getCvar(), error);
-            if (result != MOD_OK) {
-                return mods::set_error(error, result, "Failed to register FadeInDurationMs");
-            }
+            check(register_cvar<int64_t>(cvarName.c_str(), 0, trackConfig.getFadeInDurationMs().getCvar(), error), "Registering FadeInDurationMs");
 
             cvarName = constructCvarName(name, "FadeOutDurationMs");
-            result = register_cvar<int64_t>(cvarName.c_str(), 0, trackConfig.getFadeOutDurationMs().getCvar(), error);
-            if (result != MOD_OK) {
-                return mods::set_error(error, result, "Failed to register FadeOutDurationMs");
-            }
+            check(register_cvar<int64_t>(cvarName.c_str(), 0, trackConfig.getFadeOutDurationMs().getCvar(), error), "FadeOutDurationMs");
         }
     }
 
-    result = register_cvar<std::string>("baseTracksFolderPath", "", baseTracksFolderPath, error);
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to register baseTracksFolderPath");
-    }
+    check(register_cvar<std::string>("baseTracksFolderPath", "", baseTracksFolderPath, error), "Registering baseTracksFolderPath");
 
     if (getBaseTracksFolderPath() != "") {
         check(svc_file->list(mod_ctx, getBaseTracksFolderPath().c_str(), storeBaseTracks, &baseTracksFolder), "Reading base tracks folder");
         baseTracksFolder.folderPath = getBaseTracksFolderPath();
     }
 
-    return result;
+    // Register Dynamic Boss Music Cvars
+    check(register_cvar<bool>("dynamicDiababaMusic", true, dynamicDiababaMusic, error), "Registering dynamicDiababaMusic");
+    check(register_cvar<bool>("dynamicFyrusMusic", true, dynamicFyrusMusic, error), "Registering dynamicFyrusMusic");
+    check(register_cvar<bool>("dynamicMorpheelMusic", true, dynamicMorpheelMusic, error), "Registering dynamicMorpheelMusic");
+    check(register_cvar<bool>("dynamicStallordMusic", true, dynamicStallordMusic, error), "Registering dynamicStallordMusic");
+    check(register_cvar<bool>("dynamicArmogohmaMusic", true, dynamicArmogohmaMusic, error), "Registering dynamicArmogohmaMusic");
+    check(register_cvar<bool>("dynamicArgorokMusic", true, dynamicArgorokMusic, error), "Registering dynamicArgorokMusic");
+    check(register_cvar<bool>("dynamicGanonMusic", true, dynamicGanonMusic, error), "Registering dynamicGanonMusic");
+    check(register_cvar<bool>("dynamicGanondorfMusic", true, dynamicGanondorfMusic, error), "Registering dynamicGanondorfMusic");
+
+    return MOD_OK;
+}
+
+ConfigVarHandle* Config::getDynamicMusicCvar(int64_t trackID) {
+    switch (trackID) {
+        case BOSS_DIABABA_INTRO:
+            return &dynamicDiababaMusic;
+
+        case BOSS_FYRUS_INTRO:
+            return &dynamicFyrusMusic;
+
+        case BOSS_MORPHEEL_INTRO_1:
+            return &dynamicMorpheelMusic;
+
+        case BOSS_STALLORD_INTRO_1:
+            return &dynamicStallordMusic;
+
+        case BOSS_ARMOGOHMA_INTRO:
+            return &dynamicArmogohmaMusic;
+
+        case BOSS_ARGOROK_INTRO_1:
+            return &dynamicArgorokMusic;
+
+        case BOSS_GANON_INTRO:
+            return &dynamicGanonMusic;
+
+        case BOSS_GANONDORF_PHASE_1:
+            return &dynamicGanondorfMusic;
+
+        default:
+            return nullptr;
+    }
 }
 
 Config& Z2DxGetConfig() { return g_config; }

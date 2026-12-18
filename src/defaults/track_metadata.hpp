@@ -12,7 +12,10 @@ struct BaseTrackMetadata {
 static constexpr BaseTrackMetadata BASE_TRACK_METADATA[] = {
     {"Armogohma", 188378},
     {"Blizzeta", 346809},
+    {"Colin_Kidnapped", 321639},
     {"Diababa", 161687},
+    {"End_Credits_1", 585201},
+    {"End_Credits_2", 225032},
     {"Faron_Light_Spirit", 243775},
     {"Faron_Woods", 167427},
     {"Fyrus", 195441},
@@ -266,6 +269,22 @@ static const TrackMetadata TRACK_METADATA[] = {
             {0, false, 39470, 68509, 6, 39954}
         }, {}, 39656, 0, 0, 40
     },
+    { // Demo 14-01
+        TRACK_Cutscene, DEMO_14_01, "demo14_01", "Faron_Light_Spirit",
+        {
+            {Operation::TRIM, 47848, 78118, 311},
+            {Operation::INSERT_AST_CLIP, 0, 27539, 0, 0, 0, 0, 0, 27539},
+            {Operation::LOOP_SETUP, 27506, 28932, 0, 0, 0, 637, 56976},
+        }, {}, {}, 28932, 0, 0, 40
+    },
+    { // Demo 15
+        TRACK_Cutscene, DEMO_15, "demo15", "Colin_Kidnapped",
+        {
+            {Operation::TRIM, 9858, 67820, 0, 2028},
+            {Operation::INSERT_AST_CLIP, 0, 15889, 0, 613, 0, 0, 0, 15725},
+            {Operation::INSERT_SILENCE, 75716, 77322}
+        }, {{3}}, {}, 0, 0, 0, 35, false
+    },
     { // Demo 18_02
         TRACK_Cutscene, DEMO_18_02, "demo18_02", "History_Of_Light_And_Shadow",
         {
@@ -284,6 +303,15 @@ static const TrackMetadata TRACK_METADATA[] = {
             {0, false, 156492, 171675, 3, 168568}
         }, {}, 0, 1760
     },
+    { // Demo 21_02
+        TRACK_Cutscene, DEMO_21_02, "demo21_02", "Princess_Zelda",
+        {
+            {Operation::TRIM, 280994, 334170, 1332},
+            {Operation::INSERT_SILENCE, 0, 1022},
+            {Operation::INSERT_AND_CUT, 21499, 38582, 458, 2111, 0, 1438, 20061, 0, 21499},
+            {Operation::INSERT_SILENCE, 37145, 39323},
+        }, {}, {}, 0, 0, 0, 30, false
+    },
     { // Demo 27-4628
         TRACK_Cutscene, DEMO_27_4628, "demo27-4628", "Puppet_Zelda",
         {
@@ -300,10 +328,30 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::LOOP_SETUP, 3287, 3485, 0, 0, 0, 320, 11268},
         }, {}, {}, 3485, 0, 102
     },
+    { // Demo 30-01A
+        TRACK_Cutscene, DEMO_30_01A, "demo30_01a", "Faron_Light_Spirit",
+        {
+            {Operation::TRIM, 173941, 208655, 530},
+            {Operation::INSERT_SILENCE, 0, 1619},
+            {Operation::LOOP_SETUP, 2149, 2794, 145, 0, 0, 645, 31358}
+        }, {{1}}, {}, 2794, 0, 0, 35
+    },
+    { // Demo 30-01B
+        TRACK_Cutscene, DEMO_30_01B, "demo30_01b", "End_Credits_1",
+        {
+            {Operation::TRIM, 4393, 71474, 597, 1930}
+        }, {{1}}, {}, 0, 0, 0, 35, false
+    },
+    { // Demo 30-02
+        TRACK_Cutscene, DEMO_30_02, "demo30_02", "End_Credits_1",
+        {
+            {Operation::TRIM, 496953, 585201},
+            {Operation::INSERT_SILENCE, 0, 889},
+            {Operation::INSERT_AND_CUT, 13005, 89137, 1007, 0, 0, 1007, 12219, 0, 13005},
+            {Operation::INSERT_AND_CUT, 60777, 88351, 0, 0, 0, 1904, 59182, 0, 61401},
+        }, {{4}}, {}, 0, 0, 0, 35, false
+    },
     { // Demo 35
-        // Current Issues:
-        // - Popping between first ast clip and main track
-        // - Main track does not fade out and end after 
         TRACK_Cutscene, DEMO_35, "demo35", "Ralis",
         {
             {Operation::TRIM, 127098, 242732},
@@ -322,7 +370,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{3, true}}, {}, 462, 0, 169, 20
     },
     { // Ganon Demo 1
-        TRACK_Cutscene, DEMO_GANON_01, "e_ganon_d01", "Ganon",
+        TRACK_Boss, BOSS_GANON_INTRO, "e_ganon_d01", "Ganon",
         {
             {Operation::TRIM, 26859, 130609, 462},
             {Operation::TRIM, 0, 18848},
@@ -356,7 +404,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 45850, 108138, 157},
             {Operation::LOOP_SETUP, 0, 159, 159, 0, 0, 637, 61982},
             {Operation::TRIM, 0, 62141}
-        }, {{2, true}}, {}, 159
+        }, {{2, true}}, {}, 159, 0, 0, 35
     },
     { // Ganondorf
         TRACK_Boss, BOSS_GANONDORF_PHASE_1, "ganondorf", "Ganondorf",
@@ -411,13 +459,14 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {}, {}, 25087, 0, 400
     },
     { // Midna's Lament
+        // Fix loop setup
         TRACK_Misc, MISC_MIDNAS_LAMENT, "midnas_lament", "Midnas_Lament",
         {
             {Operation::TRIM, 278, 254709},
             {Operation::CUT, 124730, 194520},
             {Operation::TRIM, 0, 173813},
-            {Operation::LOOP_SETUP, 22614, 23721, 958, 0, 0, 0, 172706}
-        }, {{8, true}}, {}, 23721, 0, 53
+            // {Operation::LOOP_SETUP, 22614, 23721, 958, 0, 0, 0, 172706}
+        }, {{8, true}}, {}, 23721, 0, 53, 25
     },
     { // Morpheel Intro
         TRACK_Boss, BOSS_MORPHEEL_INTRO_1, "morpheel_intro", "Morpheel",
@@ -464,12 +513,33 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 699, 120430}
         }, {}, {}, 0, 5627
     },
+    // { // Title // Not happy with edit
+    //     TRACK_Misc, MISC_TITLE_SCREEN, "title_back", "Overture",
+    //     {
+    //         {Operation::TRIM, 11038, 396655, 3386},
+    //         {Operation::INSERT_AND_CUT, 54861, 84257, 6693, 2988, 0, 0, 21851, 0, 28152},
+    //         {Operation::INSERT_AST_CLIP, 0, 14423, 0, 4547, 0, 0, 0, 11038},
+    //         {Operation::INSERT_AST_CLIP, 57011, 58371, 140, 541, 0, 0, 57011}
+    //     }, {}, {}, 0, 0, 0, 30, false
+    // },
     { // Puppet Zelda
         TRACK_Boss, BOSS_PUPPET_ZELDA_PHASE_1, "puppet_zelda", "Puppet_Zelda",
         {
             {Operation::TRIM, 110663, 194519},
             {Operation::LOOP_SETUP, 1980, 2098, 59, 0, 0, 920, 83738}
-        }, {{1, true}}, {}, 2098, 0, 329
+        }, {{1, true}}, {}, 2098, 0, 329, 20
+    },
+    { // Staff Roll 1
+        TRACK_Cutscene, DEMO_STAFF_ROLL_01, "staff_roll01", "End_Credits_1",
+        {
+            {Operation::TRIM, 71377, 585201, 48},
+            {Operation::INSERT_SILENCE, 0, 3778},
+            {Operation::INSERT_AND_CUT, 215909, 416583, 0, 1751, 0, 673, 215105, 0, 215105}
+        }, {}, {}, 0, 0, 0, 35, false
+    },
+    { // Staff Roll 2
+        TRACK_Cutscene, DEMO_STAFF_ROLL_02, "staff_roll02", "End_Credits_2",
+        {}, {}, {}, 0, 0, 0, 35, false
     },
     { // Stallord Intro
         TRACK_Boss, BOSS_STALLORD_INTRO_1, "stallord_intro_1", "Stallord",

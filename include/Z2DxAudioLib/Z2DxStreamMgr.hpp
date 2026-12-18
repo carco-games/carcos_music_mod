@@ -44,3 +44,5 @@ bool Z2DxGetMPWrapped();
 void Z2DxSetMPWrapped(bool value);
 bool Z2DxGetMPShouldLoop();
 void Z2DxSetMPShouldLoop(bool value);
+int64_t Z2DxGetBgmStatus();
+void Z2DxSetBgmStatus(int64_t value);

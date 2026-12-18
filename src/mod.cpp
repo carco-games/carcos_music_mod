@@ -17,22 +17,13 @@ extern "C" {
 MOD_EXPORT ModResult mod_initialize(ModError* error) {
     svc_log->info(mod_ctx, "music mod initialized");
 
-    ModResult result = Z2DxGetConfig().registerCvars(error);
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to initialize config");
-    }
+    check(Z2DxGetConfig().registerCvars(error), "Registering Cvars");
 
-    result = g_uiHandler.initialize();
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to initialize ui");
-    }
+    check(g_uiHandler.initialize(), "Initializing UI");
 
-    result = g_hooksManager.initialize(error);
-    if (result != MOD_OK) {
-        return mods::set_error(error, result, "Failed to initialize hooks");
-    }
+    check(g_hooksManager.initialize(error), "Initializing Hooks");
 
-    return result;
+    return MOD_OK;
 }
 
 MOD_EXPORT ModResult mod_update(ModError*) {
@@ -46,9 +37,8 @@ MOD_EXPORT ModResult mod_update(ModError*) {
 }
 
 MOD_EXPORT ModResult mod_shutdown(ModError*) {
+    Z2DxShutdownCarcoDefaults();
     Z2DxGetStreamMgr().shutdown();
-
-    // g_audioHandler.resumeOriginalMusic();
 
     return MOD_OK;
 }

@@ -24,7 +24,7 @@ static const UiElementHandle addRow(UiElementHandle parent, const char* style = 
     return row;
 }
 
-static const ModResult addRowItem(UiElementHandle pane, UiControlKind kind, const char* label, const char* icon_style, UiPressedFn on_pressed, UiElementHandle* out_elem) {
+static const ModResult addRowItem(UiElementHandle pane, UiControlKind kind, const char* label, const char* icon_style, UiPressedFn on_pressed, UiElementHandle* out_elem, UiPredicateFn disabled_func = false) {
         UiControlDesc desc = UI_CONTROL_DESC_INIT;
         desc.kind = kind;
         desc.icon = icon_style;
@@ -32,9 +32,18 @@ static const ModResult addRowItem(UiElementHandle pane, UiControlKind kind, cons
         if (kind == UI_CONTROL_ICON_BUTTON) {
             desc.on_pressed = on_pressed;
         }
+        desc.is_disabled = disabled_func;
         return svc_ui->pane_add_control(mod_ctx, pane, &desc, out_elem);
 }
 
 static void do_nothing(ModContext*, void*) {
     return;
+}
+
+static void sendToast(const char* title, uint32_t duration, const char* body) {
+    UiToastDesc toast = UI_TOAST_DESC_INIT;
+    toast.title_rml = title;
+    toast.duration_ms = duration;
+    toast.body_rml = body;
+    check(svc_ui->push_toast(mod_ctx, &toast), "Pushing toast");
 }

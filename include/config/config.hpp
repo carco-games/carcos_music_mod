@@ -2,8 +2,6 @@
 #include <mods/svc/config.h>
 #include <mods/svc/file.h>
 
-class StreamHeader;
-
 struct Entry {
     uint64_t key{};
     std::string location, name;
@@ -59,9 +57,10 @@ private:
 
 class TrackConfig {
 public:
-    TrackConfig(std::string name, bool isBossTrack = false) {
+    TrackConfig(std::string name, bool isBossTrack = false, bool isMinibossTrack = false) {
         this->name = name;
         this->isBossTrack = isBossTrack;
+        this->isMinibossTrack = isMinibossTrack;
     }
     std::string& getName() { return name; }
     int64_t getTrackType() { return trackType; }
@@ -69,6 +68,7 @@ public:
     int64_t getTrackID() { return trackID; }
     void setTrackID(int64_t value) { trackID = value; }
     bool getIsBossTrack() { return isBossTrack; }
+    bool getIsMinibossTrack() { return isMinibossTrack; }
     ConfigBase<bool>& getPlayOriginal() { return playOriginal; }
     ConfigBase<bool>& getDuckOriginal() { return duckOriginal; }
     ConfigBase<std::string>& getFilepath() { return filepath; }
@@ -79,9 +79,10 @@ public:
     ConfigBase<int64_t>& getFadeOutDurationMs() { return fadeOutDurationMs; }
 private:
     std::string name;
-    int64_t trackType = -1;
-    int64_t trackID = -1;
-    bool isBossTrack = false;
+    int64_t trackType{-1};
+    int64_t trackID{-1};
+    bool isBossTrack{false};
+    bool isMinibossTrack{false};
     ConfigBase<bool> playOriginal;
     ConfigBase<bool> duckOriginal;
     ConfigBase<std::string> filepath;
@@ -156,11 +157,21 @@ public:
     }
 
     ModResult registerCvars(ModError* error);
+    ConfigVarHandle* getDynamicMusicCvar(int64_t trackID);
 
     std::string getBaseTracksFolderPath() const { return getOption<std::string>(baseTracksFolderPath, ""); }
     void setBaseTracksFolderPath(std::string filePath) { setOption<std::string>(baseTracksFolderPath, filePath); }
     Folder& getBaseTracksFolder() { return baseTracksFolder; }
     void setBaseTracksFolder(Folder folder) { baseTracksFolder = folder; }
+    bool getDynamicDiababaMusic() { return getOption<bool>(dynamicDiababaMusic, true); }
+    bool getDynamicFyrusMusic() { return getOption<bool>(dynamicFyrusMusic, true); }
+    bool getDynamicMorpheelMusic() { return getOption<bool>(dynamicMorpheelMusic, true); }
+    bool getDynamicStallordMusic() { return getOption<bool>(dynamicStallordMusic, true); }
+    bool getDynamicArmogohmaMusic() { return getOption<bool>(dynamicArmogohmaMusic, true); }
+    bool getDynamicArgorokMusic() { return getOption<bool>(dynamicArgorokMusic, true); }
+    bool getDynamicGanonMusic() { return getOption<bool>(dynamicGanonMusic, true); }
+    bool getDynamicGanondorfMusic() { return getOption<bool>(dynamicGanondorfMusic, true); }
+    void setDynamicGanondorfMusic(bool value) { setOption<bool>(dynamicGanondorfMusic, value); }
 private:
     ConfigGroup generalAreaConfigs{{
         {"Castle Town"}, {"Cave"}, {"Death Mountain"}, {"Faron Woods"},
@@ -197,10 +208,9 @@ private:
         {"Argorok - Intro 1", true}, {"Argorok - Phase 1", true},
         {"Argorok - Intro 2", true}, {"Argorok - Phase 2", true},
         {"Argorok - Vulnerable", true}, {"Argorok - Ending", true}, // BossDeath_d07.ast
-        {"Zant - Intro", true}, {"Zant - Phase 1", true},
-        {"Zant - Phase 2", true}, {"Zant - Phase 3", true},
+        {"Zant - Phase 1", true}, {"Zant - Phase 2", true}, {"Zant - Phase 3", true},
         {"Zant - Phase 4", true}, {"Zant - Phase 5", true}, {"Zant - Phase 6", true},
-        {"Puppet Zelda - Intro", true}, {"Puppet Zelda - Phase 1", true},
+        {"Puppet Zelda - Phase 1", true},
         {"Ganon - Intro", true}, {"Ganon - Phase 1", true},
         {"Ganon - Warp", true},
         {"Ganondorf Horseback - Phase 1", true},
@@ -216,8 +226,8 @@ private:
         {"Twilit Bloat - Intro", true}, {"Twilit Bloat - Battle", true},
         {"Deku Toad - Intro", true}, {"Deku Toad - Battle", true},
         // Probably need to account for in-air change in music
-        {"Death Sword - Intro"}, // e_variant_d01.ast 
-        {"Darknut - Intro"}, // e_tn_d01.ast
+        {"Death Sword - Intro", true}, // e_variant_d01.ast 
+        {"Darknut - Intro", true}, // e_tn_d01.ast
         {"Darknut - Battle", true},
         {"Phantom Zant - Intro 1", true}, {"Phantom Zant - Intro 2", true},
         {"Phantom Zant - Battle", true},
@@ -266,7 +276,7 @@ private:
         {"Demo 26 - Midna Destroys The Barrier"},
         {"Demo 27-1094 Loop - Ganondorf Revealed"}, {"Demo 27-313 - Zelda Captive"},
         {"Demo 27-4628 - Zelda Possessed"}, {"Demo 27-5750 Loop - Puppet Zelda Approaches"},
-        {"Demo 27-02 - Zelda Purified"}, {"Ganon Demo 01 - Dark Beast Ganon"},
+        {"Demo 27-02 - Zelda Purified"},
         {"Demo 28-01A - Zelda Revived"}, {"Demo 28-01B - Midna Fights Ganondorf"},
         {"Demo 28-02A - Ganondorf Alive"},
         {"Demo 28-03A - Light Arrows"}, {"Demo 28-03B - Zelda And Link"},
@@ -294,6 +304,14 @@ private:
          &minibossConfigs, &cutsceneConfigs, &miscConfigs};
     ConfigVarHandle baseTracksFolderPath;
     Folder baseTracksFolder;
+    ConfigVarHandle dynamicDiababaMusic;
+    ConfigVarHandle dynamicFyrusMusic;
+    ConfigVarHandle dynamicMorpheelMusic;
+    ConfigVarHandle dynamicStallordMusic;
+    ConfigVarHandle dynamicArmogohmaMusic;
+    ConfigVarHandle dynamicArgorokMusic;
+    ConfigVarHandle dynamicGanonMusic;
+    ConfigVarHandle dynamicGanondorfMusic;
 };
 
 Config& Z2DxGetConfig();

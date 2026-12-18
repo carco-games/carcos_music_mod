@@ -70,6 +70,18 @@ ModResult add_track_options(UiElementHandle group_pane, UiElementHandle options_
         if (std::find(g_sectionBossNamesAdded.begin(), g_sectionBossNamesAdded.end(), bossName) == g_sectionBossNamesAdded.end()) {
             check(svc_ui->pane_add_section(mod_ctx, group_pane, bossName.c_str()), "Adding boss name header");
             g_sectionBossNamesAdded.emplace_back(bossName);
+
+            // Place Dynamic Music options as needed
+            UiControlDesc control = UI_CONTROL_DESC_INIT;
+            control.kind = UI_CONTROL_TOGGLE;
+            control.label = "Play Dynamic Music";
+            control.help_rml = "Having this setting on will switch boss music between the normal music and the vulnerable theme";
+            control.binding = UI_BINDING_CONFIG_VAR;
+            ConfigVarHandle* dynamicMusicCvar = Z2DxGetConfig().getDynamicMusicCvar(trackConfig.getTrackID());
+            if (dynamicMusicCvar && (trackConfig.getTrackType() != TRACK_Miniboss || trackConfig.getTrackID() == MB_OOK_INTRO)) {
+                control.config_var = *dynamicMusicCvar;
+                check(add_control(group_pane, control), "Adding dynamic music option");
+            }
         }
     } else {
         check(svc_ui->pane_add_section(mod_ctx, group_pane, trackName.c_str()), "Adding track name section header");
@@ -163,7 +175,6 @@ void picked_folder(ModContext*, ModResult result, const char* const* locations, 
     if (!g_missingDefaults) {
         toast.body_rml = "Missing base tracks. Please refer to checklist in \"Guides\"";
     } else {
-        toast.title_rml = "Carco Defaults";
         toast.body_rml = "All base tracks found!";
     }
     check(svc_ui->push_toast(mod_ctx, &toast), "Pushing missing defaults toast");
@@ -184,7 +195,12 @@ void callCreateCarcoDefaults(ModContext*, void*) {
         folder.folderPath = Z2DxGetConfig().getBaseTracksFolderPath();
     }
 
-
+    UiToastDesc toast = UI_TOAST_DESC_INIT;
+    toast.title_rml = "Carco Defaults";
+    toast.duration_ms = 2000;
+    toast.body_rml = "Creating Carco Defaults";
+    check(svc_ui->push_toast(mod_ctx, &toast), "Pushing Carco Defaults creation toast");
+    
     prepareCarcoDefaults();
 }
 
@@ -192,11 +208,10 @@ struct BaseTracksFolderView {
     void clear() { folderIcon = folderPath = infoIcon = numOfTracks = {}; }
     UiElementHandle group, folderIcon, folderPath, infoIcon, numOfTracks;
 };
-struct CreateCarcoDefaultsView { UiElementHandle group, addIcon, addLabel, progressBar, numOfDefaults, completeIcon; };
 
-struct CarcoDefaultsView {
+struct CarcoDefaultsView {    
     BaseTracksFolderView baseTracksFolderView;
-    CreateCarcoDefaultsView createCarcoDefaultsView;
+    struct { UiElementHandle group, addIcon, addLabel, progressBar, numOfDefaults, completeIcon; } createCarcoDefaultsView;
 };
 
 CarcoDefaultsView g_carcoDefaultsView{};
@@ -213,6 +228,7 @@ ModResult updateCarcoDefaultsTab(ModContext*, void* data, ModError*) {
         if (view.numOfTracks == 0) {
             return MOD_OK;
         }
+        
         std::string tracksNumString = "Number of tracks in folder: " + std::to_string(Z2DxGetBaseTracksFolder().entries.size());
         check(svc_ui->elem_set_text(mod_ctx, view.numOfTracks, tracksNumString.c_str()), "Setting num of tracks text");
     }
@@ -256,7 +272,12 @@ ModResult buildCreateCarcoDefaultsGroup(ModContext*, UiElementHandle pane, void*
     
     const auto createRow = addRow(pane);
     std::string addIconStr = "add";
-    check(addRowItem(createRow, UI_CONTROL_ICON_BUTTON, "Begin Defaults Creation", addIconStr.c_str(), callCreateCarcoDefaults, &createView.addIcon), "Adding add icon to create row");
+
+    const auto isCreateCarcoDefaultsDisabled = [](ModContext* ctx, void* data) {
+        return Z2DxIsCarcoDefaultsCreationActive();
+    };
+
+    check(addRowItem(createRow, UI_CONTROL_ICON_BUTTON, "Begin Defaults Creation", addIconStr.c_str(), callCreateCarcoDefaults, &createView.addIcon, isCreateCarcoDefaultsDisabled), "Adding add icon to create row");
     std::string addIconLabel = "Click to begin defaults creation";
     check(svc_ui->pane_add_text(mod_ctx, createRow, addIconLabel.c_str(), &createView.addLabel), "Adding label to create row");
 
@@ -297,22 +318,6 @@ ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle, UiElementHandle lef
     group.build = buildConfigureTrackReplacementsGroup;
     group.user_data = &g_carcoDefaultsView;
     check(svc_ui->pane_add_group(mod_ctx, left, right, &group, nullptr), "Adding configure group");
-    // control = UI_CONTROL_DESC_INIT;
-    // control.kind = UI_CONTROL_BUTTON;
-    // control.label = "Set Carco Defaults";
-    // control.help_rml = "Configure track replacements with Carco Defaults";
-    // control.on_pressed = setCarcoDefaults;
-    // control.is_disabled = checkCarcoDefaultsExist;
-    // return add_control(left, control);
-    return MOD_OK;
-}
-
-ModResult buildTab(ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void* data, ModError* error) {
-    TrackType type = static_cast<TrackType>(reinterpret_cast<uintptr_t>(data));
-    const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(type).getTrackConfigs().size();
-    for (size_t i = 0; i < numOfTracks; i++) {
-        check(add_track_options(left, right, Z2DxGetConfig().getTrackConfig(type, i), error), "Adding General Area Options");
-    }
     return MOD_OK;
 }
 
@@ -334,6 +339,16 @@ void openMainMenu(ModContext*, void*) {
     tabs[4].user_data = reinterpret_cast<void*>(static_cast<uintptr_t>(TRACK_Miniboss));
     tabs[5].title = "Misc";
     tabs[5].user_data = reinterpret_cast<void*>(static_cast<uintptr_t>(TRACK_Misc));
+
+    const auto buildTab = [](ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void* data, ModError* error) {
+        TrackType type = static_cast<TrackType>(reinterpret_cast<uintptr_t>(data));
+        const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(type).getTrackConfigs().size();
+        for (size_t i = 0; i < numOfTracks; i++) {
+            check(add_track_options(left, right, Z2DxGetConfig().getTrackConfig(type, i), error), "Adding Track Replacement Options");
+        }
+        g_sectionBossNamesAdded.clear();
+        return MOD_OK;
+    };
 
     for (size_t i = 0; i < 6; i++) {
         tabs[i].build = buildTab;
@@ -470,14 +485,14 @@ std::string buildChecklist() {
     const auto checkBaseTrackAdded = [](std::string name) {
         std::string folderpath = Z2DxGetConfig().getBaseTracksFolderPath();
         if (folderpath == "") {
-            return name + " ";
+            return name + " | ";
         }
 
         if (checkBaseTrackExists(name, folderpath)) {
             return "[X] " + name + " | ";
         }
 
-        return name + " ";
+        return name + " | ";
     };
 
     return
@@ -487,7 +502,10 @@ std::string buildChecklist() {
         "appear beside each song you have already added in the folder!<br/><br/>"
         "- " + checkBaseTrackAdded("Armogohma") + "Twilit Arachnid Armogohma | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Blizzeta") + "Twilit Ice Mass Blizzeta | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("Colin_Kidnapped") + "Colin's Kidnapping and the Battle of Eldin Bridge | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Diababa") + "Twilit Parasite Diababa | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("End_Credits_1") + "End Credits (Part 1) | ZREO: Second Quest<br/>"
+        "- " + checkBaseTrackAdded("End_Credits_2") + "End Credits (Part 2) | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Faron_Light_Spirit") + "Light Spirit's Message | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Faron_Woods") + "Faron Woods | ZREO: Second Quest<br/>"
         "- " + checkBaseTrackAdded("Fyrus") + "Twilight Princess: Fyrus Orchestral Arrangement | The Noble Demon<br/>"
@@ -596,15 +614,6 @@ ModResult buildCarcoDefaultsGuide(ModContext*, UiWindowHandle, UiElementHandle l
     return svc_ui->pane_add_group(mod_ctx, left, right, &group, nullptr);
 }
 
-ModResult updateCarcoDefaultsChecklist(ModContext*, void*, ModError*) {
-    if (g_carcoDefaultsGuideView.checklist == 0) {
-        return MOD_OK;
-    }
-
-    std::string checklist = buildChecklist();
-    return svc_ui->elem_set_rml(mod_ctx, g_carcoDefaultsGuideView.checklist, checklist.c_str());
-}
-
 void openGuides(ModContext*, void*) {
     if (g_guide != 0) {
         return;
@@ -615,7 +624,14 @@ void openGuides(ModContext*, void*) {
     tabs[0].build = buildTrackReplacementGuide;
     tabs[1].title = "Carco Defaults";
     tabs[1].build = buildCarcoDefaultsGuide;
-    tabs[1].update = updateCarcoDefaultsChecklist;
+    tabs[1].update = [](ModContext*, void*, ModError*) {
+        if (g_carcoDefaultsGuideView.checklist == 0) {
+            return MOD_OK;
+        }
+
+        std::string checklist = buildChecklist();
+        return svc_ui->elem_set_rml(mod_ctx, g_carcoDefaultsGuideView.checklist, checklist.c_str());
+    };
 
     UiWindowDesc desc = UI_WINDOW_DESC_INIT;
     desc.tabs = tabs;
@@ -626,9 +642,7 @@ void openGuides(ModContext*, void*) {
         g_carcoDefaultsGuideView = {};
     };
 
-    if (svc_ui->window_push(mod_ctx, &desc, &g_guide) != MOD_OK) {
-        mods::log::debug("Failed to open guides");
-    }
+    check(svc_ui->window_push(mod_ctx, &desc, &g_guide), "Pushing guides window");
 }
 
 ModResult buildModPanel(ModContext*, UiElementHandle panel, void*, ModError* error) {    
@@ -637,38 +651,25 @@ ModResult buildModPanel(ModContext*, UiElementHandle panel, void*, ModError* err
     control.kind = UI_CONTROL_BUTTON;
     control.label = "Open Main Music Menu";
     control.on_pressed = openMainMenu;
-    ModResult result = add_control(panel, control);
-    if (result != MOD_OK) {
-        mods::set_error(error, result, "Failed to add music menu button");
-    }
+    check(add_control(panel, control), "Adding main menu button");
 
     // Add music player button
     control = UI_CONTROL_DESC_INIT;
     control.label = "Open Music Player";
     control.on_pressed = openMusicPlayer;
-    result = add_control(panel, control);
-    if (result != MOD_OK) {
-        mods::set_error(error, result, "Failed to add music player menu button");
-    }
+    check(add_control(panel, control), "Adding music player button");
 
     // Add Carco Defaults button
     control = UI_CONTROL_DESC_INIT;
     control.label = "Carco Defaults";
     control.on_pressed = openCarcoDefaults;
-    result = add_control(panel, control);
-    if (result != MOD_OK) {
-        mods::set_error(error, result, "Failed to add carco defaults menu button");
-    }
+    check(add_control(panel, control), "Adding Carco Defaults button");
 
     // Add guides button
     control = UI_CONTROL_DESC_INIT;
     control.label = "Guides";
     control.on_pressed = openGuides;
     return add_control(panel, control);
-}
-
-ModResult updateModPanel(ModContext*, void*, ModError*) {
-    return MOD_OK;
 }
 
 ModResult UiHandler::initialize() {
@@ -679,7 +680,6 @@ ModResult UiHandler::initialize() {
     // Build mod panel
     UiModsPanelDesc panel = UI_MODS_PANEL_DESC_INIT;
     panel.build = buildModPanel;
-    panel.update = updateModPanel;
     check(svc_ui->register_mods_panel(mod_ctx, &panel), "Registering mods panel");
 
     // Build music mod menu tab button
