@@ -169,6 +169,10 @@ void onBgmStart(ModContext*, void* args, void*, void*) {
             playTrack(GA_FARON_WOODS, TrackType::TRACK_GeneralArea);
             break;
 
+        case Z2BGM_FORTUNE:
+            playTrack(GA_FORTUNE_TELLER, TrackType::TRACK_GeneralArea);
+            break;
+
         case Z2BGM_DESERT:
             playTrack(GA_GERUDO_DESERT, TrackType::TRACK_GeneralArea);
             break;
@@ -213,12 +217,28 @@ void onBgmStart(ModContext*, void* args, void*, void*) {
             playTrack(GA_ORDON_VILLAGE, TrackType::TRACK_GeneralArea);
             break;
 
+        case Z2BGM_TOAL_NIGHT:
+            playTrack(GA_ORDON_VILLAGE_NIGHT, TrackType::TRACK_GeneralArea);
+            break;
+
         case Z2BGM_TWILIGHT:
             playTrack(GA_TWILIGHT, TrackType::TRACK_GeneralArea);
             break;
 
         case Z2BGM_SHOP01:
             playTrack(GA_SHOP, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_SNOW_MOUNTAIN:
+            playTrack(GA_SNOWPEAK, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_CARGO_GAME_TW:
+            playTrack(GA_ZORA_RIVER_TW, TrackType::TRACK_GeneralArea);
+            break;
+
+        case Z2BGM_ZORA_VILLAGE:
+            playTrack(GA_ZORA_DOMAIN, TrackType::TRACK_GeneralArea);
             break;
 
         // Dungeons
@@ -255,7 +275,7 @@ void onBgmStart(ModContext*, void* args, void*, void*) {
             break;
 
         case Z2BGM_DUNGEON_LV9_02:
-            playTrack(DUNG_HYRULE_CASTLE, TrackType::TRACK_Dungeon);
+            playTrack(DUNG_HYRULE_CASTLE_2, TrackType::TRACK_Dungeon);
             break;
 
         // Bosses
@@ -338,10 +358,27 @@ void onBgmStart(ModContext*, void* args, void*, void*) {
         // Misc
         case Z2BGM_GAME_OVER:
             Z2DxGetStreamMgr().stopBgmMusic();
+            playTrack(MISC_GAME_OVER, TrackType::TRACK_Misc);
             break;
 
         case Z2BGM_MIDNA_SOS:
             playTrack(MISC_MIDNAS_LAMENT, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_BATTLE_NORMAL:
+            playTrack(MISC_ENEMY_MUSIC, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_BRIDGE_ON_FIRE:
+            playTrack(MISC_BRIDGE_ON_FIRE, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_FISHING:
+            playTrack(MISC_FISHING, TrackType::TRACK_Misc):
+            break;
+
+        case Z2BGM_ROOM_2:
+            playTrack(MISC_OUR_CHILDREN_TAKEN, TrackType::TRACK_Misc);
             break;
     }
 }
@@ -465,7 +502,106 @@ HookAction onSubBgmStart(ModContext*, void* args, void*, void*) {
             playSubTrack(MB_OOK_BATTLE, TrackType::TRACK_Miniboss);
             break;
 
+        case Z2BGM_MAGNE_GORON_D01:
+            playSubTrack(MB_DANGORO_INTRO, TrackType::TRACK_Miniboss);
+            break;
+
+        case Z2BGM_MAGNE_GORON:
+            playSubTrack(MB_DANGORO_BATTLE, TrackType::TRACK_Miniboss);
+            break;
+
+        case Z2BGM_MAGNE_GORON_D02:
+            playSubTrack(MB_DANGORO_END, TrackType::TRACK_Miniboss);
+            break;
+
+        case Z2BGM_FACE_OFF_BATTLE:
+            playSubTrack(MB_KING_BULBLIN_BATTLE, TrackType::TRACK_Miniboss);
+            break;
+
+        case Z2BGM_DEKUTOAD_D01:
+            playSubTrack(MB_DEKU_TOAD_INTRO, TrackType::TRACK_Miniboss);
+            break;
+
+        case Z2BGM_DEKUTOAD:
+            playSubTrack(MB_DEKU_TOAD_BATTLE, TrackType::TRACK_Miniboss);
+            break;
+
+        case Z2BGM_IB_MBOSS_D01:
+            playSubTrack(MB_DARKNUT_INTRO, TrackType::TRACK_Miniboss);
+            break;
+
+        case Z2BGM_IB_MBOSS:
+            playSubTrack(MB_DARKNUT_BATTLE, TrackType::TRACK_Miniboss);
+            break;
+
         // Misc
+        case Z2BGM_ITEM_GET:
+            playSubTrack(MISC_ITEM_GET, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_ITEM_GET_MINI:
+            playSubTrack(MISC_ITEM_GET_MINI, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_COWBOY_GAME:
+            playSubTrack(MISC_GOATS_MINIGAME, TrackType::TRACK_Misc):
+            break
+
+        case Z2BGM_WILD_GOAT:
+            playSubTrack(MISC_WILD_GOAT, TrackType::TRACK_Misc);
+            break:
+
+        case Z2BGM_OPEN_BOX:
+            playSubTrack(MISC_BIG_KEY, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_ITEM_GET_ME:
+            playSubTrack(MISC_GET_RUPEE, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_EVENT01:
+            playSubTrack(MISC_SWORD_TUTORIAL, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_HEART_GET:
+            playSubTrack(MISC_HEART_CONTAINER, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_SUMO:
+            playSubTrack(MISC_SUMO_WRESTLING, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_SUMO_D1:
+            playSubTrack(MISC_SUMO_WRESTLING_INTRO_1, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_RODEO:
+            playSubTrack(MISC_TAMING_EPONA, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_STATUE_GAME:
+            playSubTrack(MISC_STATUE_PUZZLE, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_FISHING_BARE:
+            // playSubTrack();
+            break;
+
+        case Z2BGM_FISHING_HIT:
+            playSubTrack(MISC_FISH_ON, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_HOWL_UMAKUSA:
+            playSubTrack(MISC_HOWL_EPONA, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_HOWL_ZELDASONG:
+            playSubTrack(MISC_HOWL_ZELDAS_LULLABY, TrackType::TRACK_Misc);
+            break;
+
+        case Z2BGM_HOWL_LIGHT_PRLD:
+            playSubTrack(MISC_HOWL_PRELUDE_OF_LIGHT, TrackType::TRACK_Misc);
+            break;
     }
 
     return HOOK_CONTINUE;
