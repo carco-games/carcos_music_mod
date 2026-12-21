@@ -174,18 +174,22 @@ public:
     void setDynamicGanondorfMusic(bool value) { setOption<bool>(dynamicGanondorfMusic, value); }
 private:
     ConfigGroup generalAreaConfigs{{
-        {"Castle Town"}, {"Cave"}, {"Death Mountain"}, {"Faron Woods"},
-        {"Gerudo Desert"}, {"Hidden Village"}, {"Hyrule Field Day"},
-        {"Hyrule Field Night"}, {"Inside A House"}, {"Inside Death Mountain"},
-        {"Kakariko Graveyard"}, {"Kakariko Village"}, {"Kakariko Sanctuary"},
-        {"Lake Hylia"}, {"Lost Woods"}, {"Malo Mart"}, {"Ordon Ranch"},
-        {"Ordon Village"}, {"Twilight"}, {"Shop"}
+        {"Agitha's Castle"}, {"Castle Town"}, {"Castle Town Interior"},
+        {"Cave"}, {"Chudley's Emporium"}, {"Death Mountain"}, {"Falbi's House"},
+        {"Faron Woods"}, {"Fortune Teller"}, {"Gerudo Desert"}, {"Hidden Village"},
+        {"Hyrule Field Day"}, {"Hyrule Field Night"}, {"Inside A House"},
+        {"Inside Death Mountain"}, {"Kakariko Graveyard"}, {"Kakariko Village"},
+        {"Kakariko Sanctuary"}, {"Lake Hylia"}, {"Lost Woods"}, {"Malo Mart"},
+        {"Minigame Room"}, {"Ordon Ranch"}, {"Ordon Village"}, {"Ordon Village Night"}, 
+        {"Temple Of Time Entrance"}, {"Twilight"}, {"Shop"}, {"Snowpeak"},
+        {"Zora Domain"}, {"Zora River - Twilight"},
     }, 0};
 
     ConfigGroup dungeonConfigs{{
         {"Forest Temple"}, {"Goron Mines"}, {"Lakebed Temple"},
         {"Arbiter's Grounds"}, {"Snowpeak Ruins"}, {"Temple Of Time"},
-        {"City In The Sky"}, {"Palace Of Twilight"}, {"Hyrule Castle"}
+        {"City In The Sky"}, {"Palace Of Twilight"}, {"Hyrule Castle 1"},
+        {"Hyrule Castle 2"},
     }, 1};
 
     ConfigGroup bossConfigs{{

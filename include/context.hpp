@@ -38,30 +38,43 @@ enum TrackType {
     /* 0x3 */ TRACK_Miniboss,
     /* 0x4 */ TRACK_Cutscene,
     /* 0x5 */ TRACK_Misc,
+    /* 0x6 */ TRACK_Fanfare,
+    /* 0x7 */ TRACK_Wolf,
+    /* 0x8 */ TRACK_HowlingStone,
 };
 
 enum GeneralAreaTracks {
-    /* 0x00 */ GA_CASTLE_TOWN,
-    /* 0x01 */ GA_CAVE,
-    /* 0x02 */ GA_DEATH_MOUNTAIN,
-    /* 0x03 */ GA_FARON_WOODS,
-    /* 0x04 */ GA_GERUDO_DESERT,
-    /* 0x05 */ GA_HIDDEN_VILLAGE,
-    /* 0x06 */ GA_HYRULE_FIELD_DAY,
-    /* 0x07 */ GA_HYRULE_FIELD_NIGHT,
-    /* 0x08 */ GA_INSIDE_A_HOUSE,
-    /* 0x09 */ GA_INSIDE_DEATH_MOUNTAIN,
-    /* 0x0A */ GA_KAKARIKO_GRAVEYARD,
-    /* 0x0B */ GA_KAKARIKO_VILLAGE,
-    /* 0x0C */ GA_KAKARIKO_SANCTUARY,
-    /* 0x0D */ GA_LAKE_HYLIA,
-    /* 0x0E */ GA_LOST_WOODS,
-    /* 0x0F */ GA_MALO_MART,
-    /* 0x10 */ GA_ORDON_RANCH,
-    /* 0x11 */ GA_ORDON_VILLAGE,
-    /* 0x12 */ GA_TWILIGHT,
-    /* 0x13 */ GA_SHOP,
-    /* 0x14 */ GA_COUNT,
+    /* 0x00 */ GA_AGITHAS_CASTLE,
+    /* 0x01 */ GA_CASTLE_TOWN,
+    /* 0x02 */ GA_CASTLE_TOWN_INTERIOR,
+    /* 0x03 */ GA_CAVE,
+    /* 0x04 */ GA_CHUDLEYS_EMPORIUM,
+    /* 0x05 */ GA_DEATH_MOUNTAIN,
+    /* 0x06 */ GA_FALBIS_HOUSE
+    /* 0x07 */ GA_FARON_WOODS,
+    /* 0x08 */ GA_FORTUNE_TELLER,
+    /* 0x09 */ GA_GERUDO_DESERT,
+    /* 0x0A */ GA_HIDDEN_VILLAGE,
+    /* 0x0B */ GA_HYRULE_FIELD_DAY,
+    /* 0x0C */ GA_HYRULE_FIELD_NIGHT,
+    /* 0x0D */ GA_INSIDE_A_HOUSE,
+    /* 0x0E */ GA_INSIDE_DEATH_MOUNTAIN,
+    /* 0x0F */ GA_KAKARIKO_VILLAGE,
+    /* 0x10 */ GA_KAKARIKO_SANCTUARY,
+    /* 0x11 */ GA_LAKE_HYLIA,
+    /* 0x12 */ GA_LOST_WOODS,
+    /* 0x13 */ GA_MALO_MART,
+    /* 0x14 */ GA_MINIGAME_ROOM,
+    /* 0x15 */ GA_ORDON_RANCH,
+    /* 0x16 */ GA_ORDON_VILLAGE,
+    /* 0x17 */ GA_ORDON_VILLAGE_NIGHT,
+    /* 0x18 */ GA_TEMPLE_OF_TIME_ENTRANCE,
+    /* 0x19 */ GA_TWILIGHT,
+    /* 0x1A */ GA_SHOP,
+    /* 0x1B */ GA_SNOWPEAK,
+    /* 0x1C */ GA_ZORA_DOMAIN,
+    /* 0x1D */ GA_ZORA_RIVER_TW,
+    /* 0x1E */ GA_COUNT,
 };
 
 enum DungeonTracks {
@@ -73,8 +86,9 @@ enum DungeonTracks {
     /* 0x5 */ DUNG_TEMPLE_OF_TIME,
     /* 0x6 */ DUNG_CITY_IN_THE_SKY,
     /* 0x7 */ DUNG_PALACE_OF_TWILIGHT,
-    /* 0x8 */ DUNG_HYRULE_CASTLE,
-    /* 0x9 */ DUNG_COUNT,
+    /* 0x8 */ DUNG_HYRULE_CASTLE_1,
+    /* 0x9 */ DUNG_HYRULE_CASTLE_2
+    /* 0xA */ DUNG_COUNT,
 };
 
 enum BossTracks {
@@ -253,6 +267,42 @@ enum MiscTracks {
     /* 0x0A */ MISC_RESISTANCE,
     /* 0x0B */ MISC_YETO_AND_YETA,
     /* 0x0C */ MISC_POST_YETO_AND_YETA,
+};
+
+enum FanfareTracks {
+    /* 0x0 */ FF_ITEM_GET,
+    /* 0x1 */ FF_ITEM_GET_MINI,
+    /* 0x2 */ FF_BIG_KEY_CHEST,
+    /* 0x3 */ FF_GET_NEW_RUPEE,
+    /* 0x4 */ FF_HEART_CONTAINER,
+    /* 0x5 */ FF_FISHING_MISS,
+    /* 0x6 */ FF_FISHING_NEW_RECORD,
+    /* 0x7 */ FF_FISHING_AVERAGE,
+    /* 0x8 */ FF_FISHING_GARBAGE,
+    /* 0x9 */ FF_GET_GOLDEN_INSECT,
+    /* 0xA */ FF_GET_SCENT,
+    /* 0xB */ FF_GET_POE,
+    /* 0xC */ FF_GET_SMALL_RUPEE,
+    /* 0xD */ FF_GET_SKY_CHARACTER,
+};
+
+enum WolfTracks {
+    /* 0x00 */ WOLF_HAWK_GRASS,
+    /* 0x01 */ WOLF_EPONAS_SONG,
+    /* 0x02 */ WOLF_ZELDAS_LULLABY,
+    /* 0x03 */ WOLF_PRELUDE_OF_LIGHT,
+    /* 0x04 */ WOLF_PRELUDE_OF_LIGHT_DUET,
+    /* 0x05 */ WOLF_
+};
+
+enum HowlingStones {
+    /* 0x0 */ HS_SONG_OF_HEALING,
+    /* 0x1 */ HS_REQUIEM_OF_SPIRIT,
+    /* 0x2 */ HS_PRELUDE_OF_LIGHT,
+    /* 0x3 */ HS_ZELDAS_LULLABY,
+    /* 0x4 */ HS_HEROS_BALLAD,
+    /* 0x5 */ HS_WINDS_REQUIEM,
+    /* 0x6 */ HS_MAIN_THEME,
 };
 
 // Resistance: 33554517

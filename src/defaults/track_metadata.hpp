@@ -179,7 +179,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{8}}, {}, 10357
     },
     { // Hyrule Castle (Dungeon)
-        TRACK_Dungeon, DUNG_HYRULE_CASTLE, "d_lv09_01", "Hyrule_Castle",
+        TRACK_Dungeon, DUNG_HYRULE_CASTLE_1, "d_lv09_01", "Hyrule_Castle",
         {
             {Operation::TRIM, 92611, 161083},
             {Operation::LOOP_SETUP, 0, 1590, 0, 0, 0, 3608, 66882},
