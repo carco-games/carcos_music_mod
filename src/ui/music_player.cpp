@@ -527,7 +527,6 @@ ModResult updateMusicPlayerView(ModContext*, void* data, ModError*) {
 
     Z2DxTrackFile* track = Z2DxGetMPTrackFile();
     set(view.file, track ? track->name.c_str() : "No music selected");
-        // set(view.file, "Test");
     char info[180]{};
     if (track) {
         std::snprintf(info, sizeof(info), "%s · %u Hz · %s · %.1f MiB", track->decoder.format_name(),

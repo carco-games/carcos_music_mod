@@ -9,12 +9,12 @@ static Z2DxStreamMgr g_streamMgr;
 std::unique_ptr<Z2DxTrackFile> primaryTrack;
 std::unique_ptr<Z2DxTrackFile> secondaryTrack;
 
-void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType, uint32_t demoID) {
+void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType, uint32_t demoID, uint32_t originalID) {
     TrackConfig& trackConfig = Z2DxGetConfig().getTrackConfig(trackType, trackID);
 
     // Check if custom music should be played at all
     if (Z2DxGetPlayOriginal(trackConfig)) {
-        mods::log::debug("Abort track load. PlayOriginal is true");
+        mods::log::debug("Cancel track load. PlayOriginal is true");
         return;
     }
 
@@ -29,8 +29,6 @@ void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType, uint32_t demoI
     check(svc_file->check(mod_ctx, filePath.c_str()), "Accessing Track File");
     FileStreamHandle file{};
     check(svc_file->open(mod_ctx, filePath.c_str(), FILE_OPEN_READ, &file), "Opening file");
-    uint64_t size{};
-    const auto sizeResult = svc_file->size(mod_ctx, file, &size);
     svc_file->close(mod_ctx, file);
 
     auto next = std::make_unique<Z2DxTrackFile>();
@@ -45,6 +43,7 @@ void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType, uint32_t demoI
         primaryStream.setTrackFile(primaryTrack.get());
         primaryStream.configureStream(trackID, trackType, demoID);
         primaryStream.initPlayback();
+        primaryStream.setOriginalBgmID(originalID);
     } else if (!secondaryStream.isPlaying() && !secondaryStream.isPaused()) {
         mods::log::debug("Initializing secondary stream");
         secondaryTrack = std::move(next);
@@ -52,6 +51,7 @@ void Z2DxStreamMgr::loadTrack(int64_t trackID, int64_t trackType, uint32_t demoI
         secondaryStream.setTrackFile(secondaryTrack.get());
         secondaryStream.configureStream(trackID, trackType, demoID);
         secondaryStream.initPlayback();
+        secondaryStream.setOriginalBgmID(originalID);
     }
 }
 
@@ -61,13 +61,13 @@ void Z2DxStreamMgr::stopBgmMusic() {
 }
 
 void Z2DxStreamMgr::stopDemoMusic(uint32_t demoID) {
-    // If Demo30_01B and set to not loop, let automatic fade out take precedence
-    if (primaryStream.getDemoID() == D_ID_30_01B && !primaryStream.getShouldLoop()) {
-        return;
-    }
-    if (secondaryStream.getDemoID() == D_ID_30_01B && !secondaryStream.getShouldLoop()) {
-        return;
-    }
+    // // If Demo30_01B and set to not loop, let automatic fade out take precedence
+    // if (primaryStream.getDemoID() == D_ID_30_01B && !primaryStream.getShouldLoop()) {
+    //     return;
+    // }
+    // if (secondaryStream.getDemoID() == D_ID_30_01B && !secondaryStream.getShouldLoop()) {
+    //     return;
+    // }
 
     if (primaryStream.getDemoID() == demoID) {
         // mods::log::debug("Stopping cutscene music");
@@ -99,41 +99,27 @@ bool Z2DxStreamMgr::checkStreamPlaying(StreamType type) {
 }
 
 void Z2DxStreamMgr::checkDuck() {
-    bool duck = false;
+    bool duck{false};
 
     if (primaryStream.isPaused() && !secondaryStream.isPlaying()) {
-        // mods::log::debug("Primary stream is paused and secondary stream is not playing");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
         return;
     } else if (secondaryStream.isPaused() && !primaryStream.isPlaying()) {
-        // mods::log::debug("Secondary stream is paused and primary stream is not playing");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
         return;
     }
 
     u32 crossFadeFrames = 0;
-    // If primary stream is fading and secondary stream is not playing, crossfade in original audio
-    if ((primaryStream.getFadeOut() || primaryStream.getFadeIn()) && !secondaryStream.isPlaying() && !primaryStream.getFadeComplete()) {
+    // If primary stream is fading and secondary stream is not playing, and original audio is not stopping, crossfade in original audio
+    if ((primaryStream.getFadeOut() || primaryStream.getFadeIn()) && !secondaryStream.isPlaying() &&
+        !primaryStream.getFadeComplete() && (primaryStream.getOriginalBgmID() != currentlyFadingOgBgmID && primaryStream.getOriginalBgmID() != currentlyFadingOgSubBgmID)) {
         if (primaryStream.getStreamID() == BOSS_GANON_PHASE_1 || primaryStream.getStreamID() == BOSS_GANON_WARP) {
             crossFadeFrames = 15;
         }
-        // const bool fadingOut = primaryStream.getFadeOut();
-        // const float fadeDuration = fadingOut ? static_cast<float>(primaryStream.getFadeOutTimeMs()) : static_cast<float>(primaryStream.getFadeInTimeMs());
-        // if (fadeDuration <= 0.0f) {
-        //     // const float originalVolume = fadingOut ? 1.0f : 0.0f;
-        //     // Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(originalVolume, 0);
-        //     // Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(originalVolume, 0);
-        //     return;
-        // }
 
-        // const float fadeProgress = std::clamp(
-        //     primaryStream.getFadeElapsedMs() / fadeDuration, 0.0f, 1.0f
-        // );
-
-        // mods::log::debug("Primary stream is fading in or out and secondary stream is not playing. Setting original audio volume to 1.0f");
-        // const float originalVolume = fadingOut ? fadeProgress : 1.0f - fadeProgress;
+        mods::log::debug("Primary stream is fading in or out and secondary stream is not playing. Setting original audio volume to 1.0f");
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, crossFadeFrames);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, crossFadeFrames);
         return;
@@ -144,47 +130,15 @@ void Z2DxStreamMgr::checkDuck() {
         if (secondaryStream.getStreamID() == BOSS_GANON_PHASE_1 || secondaryStream.getStreamID() == BOSS_GANON_WARP) {
             crossFadeFrames = 15;
         }
-        // const bool fadingOut = secondaryStream.getFadeOut();
-        // const float fadeDuration = fadingOut ? static_cast<float>(secondaryStream.getFadeOutTimeMs()) : static_cast<float>(secondaryStream.getFadeInTimeMs());
-        // if (fadeDuration <= 0.0f) {
-        //     // const float originalVolume = fadingOut ? 1.0f : 0.0f;
-        //     // Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(originalVolume, 0);
-        //     // Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(originalVolume, 0);
-        //     return;
-        // }
 
-        // const float fadeProgress = std::clamp(
-        //     secondaryStream.getFadeElapsedMs() / fadeDuration, 0.0f, 1.0f
-        // );
-
-        // mods::log::debug("Secondary stream is fading in or out and primary stream is not playing. Setting original audio volume to 1.0f");
-        // const float originalVolume = fadingOut ? fadeProgress : 1.0f - fadeProgress;
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, crossFadeFrames);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, crossFadeFrames);
         return;
     }
 
-    // if ((primaryStream.isPlaying() && primaryStream.getFadeIn()) || (secondaryStream.isPlaying() && secondaryStream.getFadeIn())) {
-    //     duck = true;
-    // } else {
-    //     if (primaryStream.isPlaying()) {
-    //         duck |= Z2DxGetDuckOriginal(Z2DxGetTrackConfig(primaryStream.getStreamType(), primaryStream.getStreamID()));
-    //     }
-
-    //     if (secondaryStream.isPlaying()) {
-    //         duck |= Z2DxGetDuckOriginal(Z2DxGetTrackConfig(secondaryStream.getStreamType(), secondaryStream.getStreamID()));
-    //     }
-    // }
-
-    // // If original audio is playing and primary stream is fading in, crossfade audio
-    // if (primaryStream.getFadeIn() && !secondaryStream.isPlaying() && !primaryStream.getFadeComplete()) {
-
-    // }
-
     if (primaryStream.isPlaying()) {
         // Check track config 'duckOriginal' for current track playing in primary stream 
         if (Z2DxGetDuckOriginal(Z2DxGetTrackConfig(primaryStream.getStreamType(), primaryStream.getStreamID()))) {
-            // mods::log::debug("DuckOriginal track config is set to true");
             duck = true;
         }
 
@@ -214,8 +168,6 @@ void Z2DxStreamMgr::checkDuck() {
         Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
         Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
     }
-
-    // return false;
 }
 
 void Z2DxStreamMgr::update() {
@@ -228,6 +180,7 @@ void Z2DxStreamMgr::update() {
     if (primaryStream.getResetPending()) {
         mods::log::debug("Resetting primary stream");
         primaryStream.reset();
+
     }
 
     TrackConfig& secondaryConfig = Z2DxGetTrackConfig(secondaryStream.getStreamType(), secondaryStream.getStreamID());
@@ -263,16 +216,6 @@ void Z2DxStreamMgr::update() {
             secondaryStream.setVolume(secondaryStream.getMoveTargetVolume());
         }
     }
-
-    // if (!checkDuck()) {
-    //     mods::log::debug("Playing original audio");
-        // Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(1.0f, 0);
-        // Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(1.0f, 0);
-    // } else {
-    //     mods::log::debug("Ducking original audio");
-        // Z2GetAudioMgr()->mSoundMgr.getSeqMgr()->getParams()->moveVolume(0.0f, 0);
-        // Z2GetAudioMgr()->mSoundMgr.getStreamMgr()->getParams()->moveVolume(0.0f, 0);
-    // }
 }
 
 void Z2DxStreamMgr::shutdown() {
@@ -282,13 +225,10 @@ void Z2DxStreamMgr::shutdown() {
 }
 
 Z2DxStream* Z2DxStreamMgr::getStreamByIDAndType(int64_t id, int64_t type) {
-    // mods::log::debug("Looking up stream with type: {} and ID: {}", type, id);
-    // mods::log::debug("Current Primary Stream Info: Type: {} | ID: {}", primaryStream.getStreamType(), primaryStream.getStreamID());
     if (primaryStream.getStreamType() == type && primaryStream.getStreamID() == id) {
         return &primaryStream;
     }
 
-    // mods::log::debug("Current Secondar Stream Info: Type: {} | ID: {}", secondaryStream.getStreamType(), secondaryStream.getStreamID());
     if (secondaryStream.getStreamType() == type && secondaryStream.getStreamID() == id) {
         return &secondaryStream;
     }

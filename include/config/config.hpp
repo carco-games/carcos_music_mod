@@ -77,6 +77,16 @@ public:
     ConfigBase<int64_t>& getLoopStartPosMs() { return loopStartPosMs; }
     ConfigBase<int64_t>& getFadeInDurationMs() { return fadeInDurationMs; }
     ConfigBase<int64_t>& getFadeOutDurationMs() { return fadeOutDurationMs; }
+    void reset() {
+        playOriginal.set(true);
+        duckOriginal.set(true);
+        filepath.set("");
+        volume.set(70);
+        shouldLoop.set(false);
+        loopStartPosMs.set(0);
+        fadeInDurationMs.set(0);
+        fadeOutDurationMs.set(0);
+    }
 private:
     std::string name;
     int64_t trackType{-1};
@@ -108,6 +118,11 @@ public:
                 trackConfigs[i].setTrackType(trackType);
             }
         }
+        void resetConfigs() {
+            for (size_t i = 0; i < trackConfigs.size(); ++i) {
+                trackConfigs[i].reset();
+            }
+        }
     private:
         std::vector<TrackConfig> trackConfigs;
     };
@@ -131,6 +146,9 @@ public:
                 
             case TRACK_Misc:
                 return miscConfigs.getTrack(trackID);
+
+            case TRACK_Fanfare:
+                return fanfareConfigs.getTrack(trackID);
         }
     }
     
@@ -153,6 +171,9 @@ public:
                 
             case TRACK_Misc:
                 return miscConfigs;
+
+            case TRACK_Fanfare:
+                return fanfareConfigs;
         }
     }
 
@@ -174,18 +195,22 @@ public:
     void setDynamicGanondorfMusic(bool value) { setOption<bool>(dynamicGanondorfMusic, value); }
 private:
     ConfigGroup generalAreaConfigs{{
-        {"Castle Town"}, {"Cave"}, {"Death Mountain"}, {"Faron Woods"},
-        {"Gerudo Desert"}, {"Hidden Village"}, {"Hyrule Field Day"},
-        {"Hyrule Field Night"}, {"Inside A House"}, {"Inside Death Mountain"},
-        {"Kakariko Graveyard"}, {"Kakariko Village"}, {"Kakariko Sanctuary"},
-        {"Lake Hylia"}, {"Lost Woods"}, {"Malo Mart"}, {"Ordon Ranch"},
-        {"Ordon Village"}, {"Twilight"}, {"Shop"}
+        {"Agitha's Castle"}, {"Castle Town"}, {"Castle Town Interior"},
+        {"Cave"}, {"Chudley's Emporium"}, {"Death Mountain"}, {"Falbi's House"},
+        {"Faron Woods"}, {"Fortune Teller"}, {"Gerudo Desert"}, {"Hidden Village Intro"}, {"Hidden Village"},
+        {"Hyrule Field Day"}, {"Hyrule Field Night"}, {"Inside A House"},
+        {"Inside Death Mountain"}, {"Kakariko Village"},
+        {"Kakariko Sanctuary"}, {"Lake Hylia"}, {"Lost Woods"}, {"Malo Mart"},
+        {"Minigame Room"}, {"Ordon Ranch"}, {"Ordon Village"}, {"Ordon Village Night"}, 
+        {"Temple Of Time Entrance"}, {"Twilight"}, {"Shop"}, {"Snowpeak"},
+        {"Zora Domain"}, {"Zora River - Twilight"},
     }, 0};
 
     ConfigGroup dungeonConfigs{{
         {"Forest Temple"}, {"Goron Mines"}, {"Lakebed Temple"},
         {"Arbiter's Grounds"}, {"Snowpeak Ruins"}, {"Temple Of Time"},
-        {"City In The Sky"}, {"Palace Of Twilight"}, {"Hyrule Castle"}
+        {"City In The Sky"}, {"Palace Of Twilight"}, {"Hyrule Castle 1"},
+        {"Hyrule Castle 2"},
     }, 1};
 
     ConfigGroup bossConfigs{{
@@ -222,15 +247,21 @@ private:
         {"Ook - Battle", true},
         {"Ook - Vulnerable", true},
         {"Ook - Ending", true}, // BoomBoss_d02.ast
-        {"Dangoro - Intro", true}, {"Dangoro - Battle", true},
+        {"Dangoro - Intro", true}, {"Dangoro - Battle", true}, {"Dangoro - End", true},
         {"Twilit Bloat - Intro", true}, {"Twilit Bloat - Battle", true},
+        {"King Bulblin 2", true},
         {"Deku Toad - Intro", true}, {"Deku Toad - Battle", true},
         // Probably need to account for in-air change in music
-        {"Death Sword - Intro", true}, // e_variant_d01.ast 
+        {"King Bulblin 3", true},
+        {"Death Sword - Intro", true}, // e_variant_d01.ast
+        {"Death Sword - Battle", true},
+        {"Darkhammer - Intro", true}, {"Darkhammer - Battle", true},
         {"Darknut - Intro", true}, // e_tn_d01.ast
         {"Darknut - Battle", true},
+        {"Aeralfos - Intro", true}, {"Aeralfos - Battle", true},
         {"Phantom Zant - Intro 1", true}, {"Phantom Zant - Intro 2", true},
-        {"Phantom Zant - Battle", true},
+        {"Phantom Zant - Battle", true}, {"King Bulblin 4", true},
+        {"Darknut (Hyrule Castle) - Battle", true},
     }, 3};
 
     ConfigGroup cutsceneConfigs{{
@@ -288,20 +319,31 @@ private:
     }, 4};
 
     ConfigGroup miscConfigs{{
-        {"Title Screen"}, {"Children Taken"},
-        {"Flight By Fowl"}, {"Fyer Fixing Cannon"},
-        {"Get Hidden Skill"}, // ouigi_get.ast
-        {"Great Fairy Music"},
-        {"Midna's Lament"},
-        {"Menu Music"}, // menu_select.ast
-        {"Plumm Fruit Game"}, {"Talking To Impaz"}, // hiding_village_d02.ast
-        {"Resistance Helps Link at Hyrule Castle"},
+        {"Bridge On Fire"}, {"Canoe Ride"}, {"Children Taken"}, {"Enemy Music"}, {"Enemy Music (Twilight)"},
+        {"File Select"}, {"Fishing Hole"}, {"Fish On!"}, {"Flight By Fowl"}, {"Fyer Fixing Cannon"},
+        {"Game Over"}, {"Goats Minigame"}, {"Great Fairy"}, {"Hidden Skill Training"},
+        // {"Get Hidden Skill"}, // ouigi_get.ast
+        {"Midna's Lament"}, {"Monkey Chase"}, {"Oocoo's Theme"}, {"Plumm Fruit Game"}, {"Postman"},
+        {"Resistance"}, {"River Minigame"}, {"Roll Goal Minigame"}, {"Rutela 1"}, {"Rutela 2"},
+        {"Snowboarding"}, {"Snowboard - Lose"}, {"Snowboard - Win"}, {"STAR Minigame Intro"},
+        {"STAR Minigame"}, {"Statue Puzzle"}, {"Sumo Wrestling Intro (Bo)"}, {"Sumo Wrestling Intro (Gor Coron)"},
+        {"Sumo Wrestling"}, {"Sword Tutorial"}, {"Talking To Impaz"}, {"Talo Rescued"}, {"Taming Epona"},
+        {"Title Screen"}, {"Wild Goat"},
+        // {"Menu Music"}, // menu_select.ast
+        // {"Talking To Impaz"}, // hiding_village_d02.ast
         {"Yeto And Yeta Embrace"}, {"Post Yeto And Yeta Embrace"},
     }, 5};
 
+    ConfigGroup fanfareConfigs{{
+        {"Big Key Chest"}, {"Fishing - Average"}, {"Fishing - Garbage"}, {"Fishing - Miss"},
+        {"Fishing - New Record"}, {"Get Golden Insect"}, {"Get New Rupee"}, {"Get Poe"},
+        {"Get Scent"}, {"Get Sky Character"}, {"Get Small Rupee"}, {"Heart Container"},
+        {"Herding Game Won"}, {"Item Get"}, {"Small Item Get"}, {"STAR Game Won"},
+    }, 6};
+
     std::vector<ConfigGroup*> configGroups =
         {&generalAreaConfigs, &dungeonConfigs, &bossConfigs,
-         &minibossConfigs, &cutsceneConfigs, &miscConfigs};
+         &minibossConfigs, &cutsceneConfigs, &miscConfigs, &fanfareConfigs};
     ConfigVarHandle baseTracksFolderPath;
     Folder baseTracksFolder;
     ConfigVarHandle dynamicDiababaMusic;

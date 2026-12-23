@@ -17,17 +17,14 @@ public:
     void endPlayback();
     void reset();
 
-    // Playing
     bool isPlaying() { return playing; }
     void setPlaying(bool value) { playing = value; }
 
     bool isPaused() { return paused; }
     bool checkTrackPlaying(int64_t id) { return id == streamID && playing ? true : false; }
 
-    // Demo ID
     void setDemoID(uint32_t id) { demoID = id; }
 
-    // Volume
     int64_t getBaseVolume() { return baseVolume; }
     float getVolume() { return volume; }
     void setVolume(float value) { volume = value; }
@@ -52,51 +49,38 @@ public:
         streamType = 0;
     }
 
-    // isSubBgm
     bool getIsSubBgm() { return isSubBgm; }
     void setIsSubBgm(bool value) { isSubBgm = value; }
 
-    // Pitch
     int64_t getPitch() { return pitch; }
     void setPitch(int64_t value) { pitch = value; }
 
-    // Track File
     Z2DxTrackFile* getTrackFile() { return trackFile; }
     void setTrackFile(Z2DxTrackFile* track) { trackFile = track; }
 
-    // Current Frame
     uint64_t getCurrentFrame() { return currentFrame; }
 
-    // Should Loop
     bool getShouldLoop() { return shouldLoop; }
     void setShouldLoop(bool value) { shouldLoop = value; }
 
-    // Wrapped
     bool getWrapped() { return wrapped; }
     void setWrapped(bool value) { wrapped = value; }
 
-    // Fade
     bool getFadeOut() { return fadeOut; }
     bool getFadeIn() { return fadeIn; }
 
-    // Fade Complete
     bool getFadeComplete() { return fadeComplete; };
     void setFadeComplete(bool value) { fadeComplete = value; }
 
-    // Fade Time Ms
     int64_t getFadeOutTimeMs() { return fadeOutTimeMs; }
     int64_t getFadeInTimeMs() { return fadeInTimeMs; }
 
-    // Fade Elapsed Ms
     float getFadeElapsedMs() { return fadeElapsedMs; }
 
-    // Reset
     bool getResetPending() { return resetPending; }
 
-    // Stream rank for debugging
     void setStreamRank(std::string value) { streamRank = value; }
 
-    // Move
     void startMove(int64_t timeMs, float targetVolume) {
         move = true;
         moveTargetVolume = targetVolume;
@@ -118,11 +102,15 @@ public:
 
     bool getOverrideVolumeUpdate() { return overrideVolumeUpdate; }
     void setOverrideVolumeUpdate(bool value) { overrideVolumeUpdate = value; }
+
+    uint32_t getOriginalBgmID() { return originalBgmID; }
+    void setOriginalBgmID(uint32_t value) { originalBgmID = value; }
 private:
     static void streamCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
 
     int64_t streamID;
     int64_t streamType;
+    uint32_t originalBgmID{UINT32_MAX};
     bool isDemoTrack;
     int64_t demoID;
     bool isSubBgm{false};

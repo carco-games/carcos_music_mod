@@ -1,14 +1,29 @@
 cmake_minimum_required(VERSION 3.26)
-project(carcos_music_mod CXX)
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# The Dusklight version to build against: a release tag (e.g. "v1.5.0") or a commit SHA.
-if (NOT DUSKLIGHT_VERSION)
-    set(DUSKLIGHT_VERSION "77705f8bb95ef7b7dca4675b149c4bcb6a48da34")
+# IOS needs to compile miniaudio as Objective-C
+if (APPLE)
+	enable_language(OBJC)
+
+	set_source_files_properties(
+		vendor/miniaudio.c
+		PROPERTIES LANGUAGE OBJC
+	)
+endif()
+
+if (NOT DEFINED CMAKE_BUILD_TYPE AND NOT DEFINED ENV{CMAKE_BUILD_TYPE})
+    set(CMAKE_BUILD_TYPE "RelWithDebInfo" CACHE STRING "Build type")
 endif ()
+
+project(carcos_music_mod VERSION 0.9.0 LANGUAGES C CXX)
+
+if (NOT DUSKLIGHT_VERSION)
+    set(DUSKLIGHT_VERSION "v2.0.4")
+endif ()
+
 # Fetches the Dusklight sources into ./dusklight and provides DUSKLIGHT_DIR.
 # Use -DDUSKLIGHT_DIR= to point at an existing Dusklight checkout.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchDusklight.cmake")
@@ -41,6 +56,8 @@ set(BUILD_FB2K OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(vendor/vgmstream EXCLUDE_FROM_ALL)
 
+configure_file(mod.json.in "${CMAKE_CURRENT_BINARY_DIR}/mod.json" @ONLY NEWLINE_STYLE LF)
+
 add_mod(carcos_music_mod
         FEATURES game fmt          # add webgpu for GfxService
         SOURCES 
@@ -55,21 +72,31 @@ add_mod(carcos_music_mod
             src/Z2DxAudioLib/Z2DxStream.cpp
             src/Z2DxAudioLib/Z2DxStreamMgr.cpp
             vendor/miniaudio.c
-        MOD_JSON mod.json
+        MOD_JSON "${CMAKE_CURRENT_BINARY_DIR}/mod.json"
         RES_DIR res
 )
 
 target_link_libraries(carcos_music_mod PRIVATE libvgmstream)
 
+if (APPLE)
+	target_link_libraries(carcos_music_mod PRIVATE
+		"-framework AVFoundation"
+		"-framework AudioToolbox"
+		"-framework CoreFoundation"
+		"-framework Foundation"
+	)
+endif()
+
 if (UNIX AND NOT APPLE)
     target_link_libraries(carcos_music_mod PRIVATE
-        pthread
         m
+				${CMAKE_DL_LIBS}
     )
 
-    target_link_libraries(carcos_music_mod PRIVATE
-        ${CMAKE_DL_LIBS}    
-    )
+		if (NOT ANDROID)
+			find_package(Threads REQUIRED)
+    target_link_libraries(carcos_music_mod PRIVATE Threads::Threads)
+		endif()
 endif()
 
 target_include_directories(carcos_music_mod PRIVATE
@@ -79,19 +106,4 @@ target_include_directories(carcos_music_mod PRIVATE
     include/config
     include/ui
     include/Z2DxAudioLib
-)
-
-# For Testing
-add_custom_target(copy_mod ALL
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-        "$ENV{APPDATA}/TwilitRealm/Dusklight/mods"
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_BINARY_DIR}/mods/carcos_music_mod.dusk"
-        "$ENV{APPDATA}/TwilitRealm/Dusklight/mods/carcos_music_mod.dusk"
-
-    DEPENDS
-        "${CMAKE_BINARY_DIR}/mods/carcos_music_mod.dusk"
-
-    COMMENT "Copying carcos_music_mod.dusk to Dusklight mods folder"
 )

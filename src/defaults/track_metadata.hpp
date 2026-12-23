@@ -110,7 +110,7 @@ struct TrackMetadata {
     uint32_t loopStartPosMs = 0;
     uint32_t trackFadeOutMs = 0;
     uint32_t trackFadeInMs = 0; // Fades should be applied last
-    int64_t defaultVolume = 10;
+    int64_t defaultVolume = 30;
     bool shouldLoop = true;
     int64_t trackConfigFadeOutMs = 1000;
     int64_t trackConfigFadeInMs = 0;
@@ -179,7 +179,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         }, {{8}}, {}, 10357
     },
     { // Hyrule Castle (Dungeon)
-        TRACK_Dungeon, DUNG_HYRULE_CASTLE, "d_lv09_01", "Hyrule_Castle",
+        TRACK_Dungeon, DUNG_HYRULE_CASTLE_1, "d_lv09_01", "Hyrule_Castle",
         {
             {Operation::TRIM, 92611, 161083},
             {Operation::LOOP_SETUP, 0, 1590, 0, 0, 0, 3608, 66882},
@@ -283,7 +283,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 9858, 67820, 0, 2028},
             {Operation::INSERT_AST_CLIP, 0, 15889, 0, 613, 0, 0, 0, 15725},
             {Operation::INSERT_SILENCE, 75716, 77322}
-        }, {{3}}, {}, 0, 0, 0, 35, false
+        }, {{3}}, {}, 0, 0, 0, 50, false
     },
     { // Demo 18_02
         TRACK_Cutscene, DEMO_18_02, "demo18_02", "History_Of_Light_And_Shadow",
@@ -381,7 +381,7 @@ static const TrackMetadata TRACK_METADATA[] = {
         TRACK_GeneralArea, GA_FARON_WOODS, "faron_woods", "Faron_Woods",
         {
             {Operation::LOOP_SETUP, 22679, 24795, 2116, 0, 0, 0, 165311}
-        }, {}, {}, 24795, 0, 0, 7
+        }, {}, {}, 24795, 0, 0, 20
     },
     { // Fyrus Intro
         // to-do: refine intro end into phase 1 music
@@ -435,7 +435,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 48913, 167988},
             {Operation::TRIM, 0, 117445},
             {Operation::LOOP_SETUP, 3290, 3752, 462, 0, 0, 834, 116983}
-        }, {{3, true}}, {}, 3752
+        }, {{3, true}}, {}, 3752, 0, 0, 50
     },
     { // Hyrule Field
         TRACK_GeneralArea, GA_HYRULE_FIELD_DAY, "hyrule_field", "Hyrule_Field",
@@ -449,7 +449,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 35963, 277127},
             {Operation::TRIM, 0, 192157},
             {Operation::LOOP_SETUP, 35098, 36275, 1177, 0, 0, 2049, 190980}
-        }, {}, {}, 36275
+        }, {}, {}, 36275, 0, 0, 40
     },
     { // Lake Hylia
         TRACK_GeneralArea, GA_LAKE_HYLIA, "lake_hylia", "Lake_Hylia",
@@ -505,7 +505,7 @@ static const TrackMetadata TRACK_METADATA[] = {
             {Operation::TRIM, 13264, 166527},
             {Operation::LOOP_SETUP, 40127, 40595, 331, 0, 0, 3711, 151825},
             {Operation::TRIM, 0, 152156}
-        }, {}, {}, 40458
+        }, {}, {}, 40458, 0, 0, 50
     },
     { // Our Children Taken
         TRACK_Misc, MISC_CHILDREN_TAKEN, "our_children_taken", "Ralis",

@@ -61,17 +61,6 @@ WavLayout parseWav(const byteVec& bytes) {
         if (chunkSize > bytes.size() - chunkData) {
             char chunkId[5] = {};
             std::memcpy(chunkId, bytes.data() + offset, 4);
-
-            printf(
-                "INVALID WAV CHUNK: %s | Offset: %zu | "
-                "Declared size: %u | Available: %zu | File size: %zu\n",
-                chunkId,
-                offset,
-                chunkSize,
-                bytes.size() - chunkData,
-                bytes.size()
-            );
-
             throw std::runtime_error("Invalid WAV chunk size");
         }
 
@@ -314,16 +303,6 @@ byteVec overlay(const byteVec& baseBytes, const byteVec& clipBytes, uint32_t ins
     if (resultDataSize != originalDataSize) {
         updateWavSize(result, baseTrack.dataOffset - 4, resultDataSize, result.size() - 8);
     }
-
-    // i.e. if inserting the clip extends beyond the original base track end
-    // if (resultFrames > baseTrackFrames) {
-    //     const uint64_t additionalBytes = resultDataSize - baseTrack.dataSize;
-    //     const size_t dataEnd = baseTrack.dataOffset + baseTrack.dataSize;
-    //     result.insert(result.begin() + dataEnd, static_cast<size_t>(additionalBytes), std::byte{0});
-
-    //     updateWavSize(result, baseTrack.dataOffset - 4,
-    //         resultFrames * baseTrack.blockAlign, result.size() - 8);
-    // }
 
     const uint32_t channels = baseTrack.blockAlign / sizeof(float);
 
