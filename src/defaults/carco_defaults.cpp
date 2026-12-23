@@ -271,9 +271,7 @@ byteVec checkFades(const byteVec& sourceBytes, const uint32_t fadeInMs, const ui
     // Fade-in
     if (fadeInMs > 0) {
         const WavLayout wav = parseWav(result);
-        // const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
         const uint64_t fadeFrames = static_cast<uint64_t>(fadeInMs) * wav.sampleRate / 1000;
-        // applyFadeFrames(getWavDuration(sourceBytes), fadeInMs, "Fade-In");
         result = applyFadeFrames(result, 0, fadeFrames, true);
     }
 
@@ -283,8 +281,6 @@ byteVec checkFades(const byteVec& sourceBytes, const uint32_t fadeInMs, const ui
         const uint64_t totalFrames = wav.dataSize / wav.blockAlign;
         const uint64_t fadeFrames = static_cast<uint64_t>(fadeOutMs) * wav.sampleRate / 1000;
         result = applyFadeFrames(result, totalFrames - fadeFrames, totalFrames, false);
-        // const uint32_t durationMs = checkOpDuration(getWavDuration(result), fadeOutMs, "Fade-Out");
-        // result = applyFadeOut(result, durationMs - fadeOutMs, durationMs);
     }
 
     return result;
@@ -505,19 +501,13 @@ byteVec clipOp_insertAstClip(const byteVec& sourceBytes, const ClipMetadata& cli
 }
 
 byteVec clipOp_amplify(const byteVec& sourceBytes, const Amplifications& amp_metadata) {
-    // byteVec result = sourceBytes;
-
     if (amp_metadata.rise > 0) {
         return amplifyWav(sourceBytes, 0, amp_metadata.amplifyStartPosMs,
             amp_metadata.riseEndPosMs, true, false);
     }
     
-    // if (amp_metadata.amplifyAmnt > 0) {
-        return amplifyWav(sourceBytes, amp_metadata.amplifyAmnt, amp_metadata.amplifyStartPosMs,
-            amp_metadata.amplifyEndPosMs, false, amp_metadata.amplifyAll);
-    // }
-
-    // return result;
+    return amplifyWav(sourceBytes, amp_metadata.amplifyAmnt, amp_metadata.amplifyStartPosMs,
+        amp_metadata.amplifyEndPosMs, false, amp_metadata.amplifyAll);
 }
 
 std::string requestFilePath;

@@ -70,6 +70,7 @@ ModResult Config::registerCvars(ModError* error) {
             name.erase(std::remove(name.begin(), name.end(), '('), name.end());
             name.erase(std::remove(name.begin(), name.end(), ')'), name.end());
             name.erase(std::remove(name.begin(), name.end(), '&'), name.end());
+            name.erase(std::remove(name.begin(), name.end(), '!'), name.end());
 
             std::string cvarName = constructCvarName(name, "PlayOriginal");
             check(register_cvar<bool>(cvarName.c_str(), true, trackConfig.getPlayOriginal().getCvar(), error), "Registering PlayOriginal");

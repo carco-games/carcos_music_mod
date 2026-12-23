@@ -321,12 +321,17 @@ ModResult buildCarcoDefaultsTab(ModContext*, UiWindowHandle, UiElementHandle lef
     return MOD_OK;
 }
 
+void resetTabConfigs(ModContext*, void* data) {
+    TrackType type = static_cast<TrackType>(reinterpret_cast<uintptr_t>(data));
+    Z2DxGetConfig().getConfigGroup(type).resetConfigs();
+}
+
 void openMainMenu(ModContext*, void*) {
     if (g_mainMusicMenu != 0) {
         return;
     }
 
-    UiTabDesc tabs[6] = {UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT};
+    UiTabDesc tabs[7] = {UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT, UI_TAB_DESC_INIT};
     tabs[0].title = "Areas";
     tabs[0].user_data = reinterpret_cast<void*>(static_cast<uintptr_t>(TRACK_GeneralArea));
     tabs[1].title = "Dungeons";
@@ -339,9 +344,20 @@ void openMainMenu(ModContext*, void*) {
     tabs[4].user_data = reinterpret_cast<void*>(static_cast<uintptr_t>(TRACK_Miniboss));
     tabs[5].title = "Misc";
     tabs[5].user_data = reinterpret_cast<void*>(static_cast<uintptr_t>(TRACK_Misc));
+    tabs[6].title = "Fanfare";
+    tabs[6].user_data = reinterpret_cast<void*>(static_cast<uintptr_t>(TRACK_Fanfare));
 
     const auto buildTab = [](ModContext*, UiWindowHandle, UiElementHandle left, UiElementHandle right, void* data, ModError* error) {
         TrackType type = static_cast<TrackType>(reinterpret_cast<uintptr_t>(data));
+
+        UiControlDesc control = UI_CONTROL_DESC_INIT;
+        control.kind = UI_CONTROL_BUTTON;
+        control.label = "Reset Replacements";
+        control.help_rml = "Reset track replacement settings for every track in this tab";
+        control.on_pressed = resetTabConfigs;
+        control.user_data = reinterpret_cast<void*>(static_cast<uintptr_t>(type));
+        check(add_control(left, control), "Adding reset configs button");
+
         const size_t numOfTracks = Z2DxGetConfig().getConfigGroup(type).getTrackConfigs().size();
         for (size_t i = 0; i < numOfTracks; i++) {
             check(add_track_options(left, right, Z2DxGetConfig().getTrackConfig(type, i), error), "Adding Track Replacement Options");
@@ -350,13 +366,13 @@ void openMainMenu(ModContext*, void*) {
         return MOD_OK;
     };
 
-    for (size_t i = 0; i < 6; i++) {
+    for (size_t i = 0; i < std::size(tabs); i++) {
         tabs[i].build = buildTab;
     }
 
     UiWindowDesc desc = UI_WINDOW_DESC_INIT;
     desc.tabs = tabs;
-    desc.tab_count = 6;
+    desc.tab_count = 7;
     desc.on_closed = [](ModContext*, UiWindowHandle, void*) {
         g_mainMusicMenu = 0;
     };
@@ -674,7 +690,6 @@ ModResult buildModPanel(ModContext*, UiElementHandle panel, void*, ModError* err
 
 ModResult UiHandler::initialize() {
     // Register styles
-    // UiStyleHandle style{};
     check(svc_ui->register_styles_file(mod_ctx, UI_SCOPE_WINDOW, "player.rcss", nullptr), "Registering styles");
 
     // Build mod panel

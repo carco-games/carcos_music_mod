@@ -117,12 +117,7 @@ bool Z2DxStream::playback() {
 }
 
 void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
-    // mods::log::debug("Playback enabled: {}", playbackEnabled);
-    // mods::log::debug("Volume: {}", volume);
-    // mods::log::debug("Channels: {}", trackFile->decoder.channels());
-    // mods::log::debug("Sample rate: {}", trackFile->decoder.sample_rate());
     if (!playbackEnabled || !trackFile) {
-        // mods::log::debug("Filling samples with silence");
         const size_t sampleCount = static_cast<size_t>(frameCount) *
             (trackFile ? trackFile->decoder.channels() : 2);
 
@@ -151,6 +146,7 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
                 if (!shouldLoop) {
                     if (!fadeOut) {
                         playbackEnabled = false;
+                        mods::log::debug("Setting stream reset pending in render audio because 0 frames read and track doesn't loop or fade out");
                         resetPending = true;
                     }
                     break;
@@ -179,7 +175,6 @@ void Z2DxStream::renderAudio(float* output, ma_uint32 frameCount) {
             }
         }
     } catch (...) {
-        // std::fill_n(output, sampleCount, 0.0f);
         playbackEnabled = false;
     }
 }
@@ -192,14 +187,15 @@ void Z2DxStream::fadeOutStream(float targetVolume, int64_t fadeTimeMs) {
         fadeTargetVolume = targetVolume;
         if (fadeTimeMs != 0) {
             fadeOutTimeMs = fadeTimeMs;
+        } else if (fadeOutTimeMs == 0) {
+            fadeOutTimeMs = 1000;
         }
-
-        mods::log::debug("{} Stream: Fade Initialized: Start: {:.4f}, Target: {:.4f}, Duration: {}", streamRank, fadeStartVolume, fadeTargetVolume, fadeOutTimeMs);
     }
 
     if (paused) {
         mods::log::debug("{} Stream: Stream was paused, so fadeOut immediately ends playback", streamRank);
         playbackEnabled = false;
+        mods::log::debug("Setting stream reset pending because stream was paused in fadeOutStream");
         resetPending = true;
     }
 }
@@ -260,6 +256,8 @@ void Z2DxStream::reset() {
 
     isSubBgm = false;
 
+    originalBgmID = -1;
+
     trackFile = nullptr;
 
     pitch = 0;
@@ -297,16 +295,6 @@ void Z2DxStream::streamCallback(ma_device* device, void* output, const void*, ma
     auto* stream = static_cast<Z2DxStream*>(device->pUserData);
     auto* out = static_cast<float*>(output);
 
-    // mods::log::debug(
-    //     "Callback: paused={}, playing={}, enabled={}, volume={:.3f}, fadeIn={}, fadeOut={}",
-    //     stream->paused,
-    //     stream->playing,
-    //     stream->playbackEnabled,
-    //     stream->volume,
-    //     stream->fadeIn,
-    //     stream->fadeOutc
-    // );
-
     size_t sampleCount = static_cast<size_t>(frameCount) * device->playback.channels;
 
     if (!stream) {
@@ -324,7 +312,6 @@ void Z2DxStream::streamCallback(ma_device* device, void* output, const void*, ma
 
     float volume = stream->volume;
     if (stream->fadeOut || stream->fadeIn) {
-        // mods::log::debug("Fading out");
         const float elapsedMs = 1000.0f * static_cast<float>(frameCount) / device->sampleRate;
         stream->fadeElapsedMs += elapsedMs;
 
@@ -348,6 +335,7 @@ void Z2DxStream::streamCallback(ma_device* device, void* output, const void*, ma
                         stream->playing = false;
                         stream->pauseOnFadeOut = false;
                     } else {
+                        mods::log::debug("Setting stream reset pending from streamCallback");
                         stream->resetPending = true;
                     }
                 }
