@@ -24,7 +24,7 @@ static const UiElementHandle addRow(UiElementHandle parent, const char* style = 
     return row;
 }
 
-static const ModResult addRowItem(UiElementHandle pane, UiControlKind kind, const char* label, const char* icon_style, UiPressedFn on_pressed, UiElementHandle* out_elem, UiPredicateFn disabled_func = false) {
+static const ModResult addRowItem(UiElementHandle pane, UiControlKind kind, const char* label, const char* icon_style, UiPressedFn on_pressed, UiElementHandle* out_elem, UiPredicateFn disabled_func = nullptr) {
         UiControlDesc desc = UI_CONTROL_DESC_INIT;
         desc.kind = kind;
         desc.icon = icon_style;
